@@ -188,6 +188,7 @@ async function ensureAgenda(){
 async function onGame(d){
   if (!d){ lobbyMsg='That game no longer exists.'; return toLobby(); }
   gdoc=d;
+  checkReacts();
   if (!d.uids.includes(me.uid)){ lobbyMsg='You are not a player in that game.'; return toLobby(); }
   if (d.status==='cancelled'){ lobbyMsg='The game was cancelled.'; return toLobby(); }
   if (d.status==='lobby'){
@@ -223,7 +224,7 @@ function applyLock(){ // central bank: the Treasury has moved, so open the desk
 
 /* ---------- moves ---------- */
 function fiscalPatch(){
-  const g=G(); return JSON.stringify({fiscalMove:g.fiscalMove, choice:g.choice, whip:g.whip, iss:g.iss, pend:(g.pend||{}).fiscal||null, emPkg:!!g.emPkg, passShare:g.passShare??null, passApplied:!!g.passApplied, budgetNews:g.budgetNews||null, oppAction:g.oppAction||null, oppBloc:g.oppBloc||null, seed:g.seed, pol:g.pol});
+  const g=G(); return JSON.stringify({fiscalMove:g.fiscalMove, choice:g.choice, whip:g.whip, iss:g.iss, pend:(g.pend||{}).fiscal||null, emPkg:!!g.emPkg, passShare:g.passShare??null, passApplied:!!g.passApplied, budgetNews:g.budgetNews||null, oppAction:g.oppAction||null, oppBloc:g.oppBloc||null, seed:g.seed, pol:g.pol, mandF:g.mand?g.mand.fiscal:null});
 }
 async function fiscalDone(){
   const g=G();
@@ -239,7 +240,7 @@ async function fiscalDone(){
 }
 async function cbDone(i){
   const g=G(); if (busy) return; busy=true;
-  const cb={i, lolr:!!g.lolr, qe:g.qe||'hold', pend:(g.pend||{}).cb||null, breakPeg:!!g.breakPeg};
+  const cb={i, lolr:!!g.lolr, qe:g.qe||'hold', pend:(g.pend||{}).cb||null, breakPeg:!!g.breakPeg, mandC:g.mand?g.mand.cb:null};
   try { await B.createMove(gid, `${g.qn}_cb`, {by:me.uid, role:'cb', q:g.qn, data:JSON.stringify(cb), at:Date.now()}); }
   catch(e){ busy=false; notice='Your decision could not be sent; the clock had run out.'; return render(); }
   await resolveQuarter(cb); busy=false;
@@ -251,6 +252,7 @@ async function resolveQuarter(cb){
   const f=JSON.parse(fm.data), g=adopt(d.state);
   Object.assign(g, {fiscalMove:f.fiscalMove, choice:f.choice, whip:f.whip, iss:f.iss, emPkg:f.emPkg, passShare:f.passShare, passApplied:f.passApplied, budgetNews:f.budgetNews, oppAction:f.oppAction, oppBloc:f.oppBloc, seed:f.seed, pol:f.pol});
   g.pend={fiscal:f.pend, cb:cb.pend}; g.lolr=cb.lolr; g.qe=cb.qe; g.breakPeg=!!cb.breakPeg;
+  if (g.mand){ if (f.mandF) g.mand.fiscal=f.mandF; if (cb.mandC) g.mand.cb=cb.mandC; }
   setG(g);
   P().resolve({...g.fiscalMove, i:cb.i});   // runs the engine and renders the result
   const ng=G();
@@ -342,7 +344,7 @@ function vTitle(){
     <p><button class="play" id="m-play">Play</button></p>
     ${offlineSaved()?'<p><button class="ghostbtn" id="m-resume">Continue your game</button></p>':''}
     <div class="small">${me ? `<button class="ghostbtn" data-go="m-record">Your record</button><button class="ghostbtn" id="o-signout">Sign out (${esc(me.name)})</button>` : `<button class="ghostbtn" id="m-signin">Sign in to save stats</button>`}
-      <button class="ghostbtn" data-go="m-howto">How to play</button><button class="ghostbtn" id="m-motion">Motion: ${motionPref()?'on':'off'}</button></div>
+      <button class="ghostbtn" data-go="m-howto">How to play</button><button class="ghostbtn" id="m-motion">Motion: ${motionPref()?'on':'off'}</button><button class="ghostbtn" id="m-sound">Sound: ${P().SND.on()?'on':'off'}</button></div>
   </div></section>`;
 }
 function vHowto(){
@@ -437,6 +439,12 @@ function vWait(){
 }
 function vEndLoading(){ return `<section class="paper"><div class="mast"><span>Final edition</span><h1>The Basis Points Daily</h1><span></span></div><p>Counting the votes and opening the secret goals…</p></section>`; }
 
+const REACTS=['Bold move.','You\'ll regret that.','Trust the process.','The markets are watching.','Not my department.','Hold my coffee.','That\'s the spirit!','Inflation says hi.','See you at the election.','Good game.'];
+let reactOpen=false, lastReactSeen={};
+function reactBar(){ return reactOpen ? `<div class="reacts">${REACTS.map((t,k)=>`<button class="alt2" data-react="${k}">${esc(t)}</button>`).join('')}</div>` : ''; }
+async function sendReact(k){ reactOpen=false; const ex=document.querySelector('.reacts'); if (ex) ex.remove(); try { await B.updateGame(gid, {[`react_${me.uid}`]:{k, at:Date.now()}}); } catch(e){} toast(`You: ${REACTS[k]}`); }
+function toast(t){ const d=document.createElement('div'); d.className='toast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(), 4000); }
+function checkReacts(){ if (!gdoc || !me) return; const o=other(); const r=o&&gdoc[`react_${o}`]; if (!r) return; if (lastReactSeen[o]==null){ lastReactSeen[o]=r.at; return; } if (r.at>lastReactSeen[o]){ lastReactSeen[o]=r.at; toast(`${gdoc.names[o]||'Opponent'}: ${REACTS[r.k]||''}`); P().SND.tick(); } }
 function boardBoxF(){ const g=G(); return `<small>Leaderboard (${g.diff})</small>${boardHtml(g.diff)}`; }
 function extendBoxF(){
   const mine=gdoc[`ext_${me.uid}`], theirs=gdoc[`ext_${other()}`];
@@ -475,15 +483,18 @@ const NET = window.NET = {
     return `<span class="note">Waiting for the Treasury (${esc(gdoc.names[other()]||'')}) to move. Your desk opens as soon as they do.</span>`;
   },
   agendaDone(){ try { localStorage.setItem('bp_seen_'+gid,'1'); } catch(e){} const g=G(); g.phase=JSON.parse(gdoc.state).phase; if (role()==='fiscal' && gdoc.fiscalLockedQ===g.qn) g.phase='wait'; applyLock(); render(); },
-  topbarExtra(){ if (solo||local) return `<span>${solo?'Solo vs AI':'Same screen'}</span><span><button class="alt2 sm" id="o-quit">Menu</button></span>`; return (gdoc && gdoc.status==='playing' ? `<span>${ROLE_NAME[role()]}: ${esc(me.name)} vs ${esc(gdoc.names[other()]||'')}</span><span id="o-timer" class="timer"></span>` : '') + (notice?`<span class="notice">${esc(notice)}</span>`:''); },
+  reactBar,
+  topbarExtra(){ if (solo||local) return `<span>${solo?'Solo vs AI':'Same screen'}</span><span><button class="alt2 sm" id="o-quit">Menu</button></span>`; return (gdoc && gdoc.status==='playing' ? `<span>${ROLE_NAME[role()]}: ${esc(me.name)} vs ${esc(gdoc.names[other()]||'')}</span><span id="o-timer" class="timer"></span><span><button class="alt2 sm" id="o-react">React</button></span>` : '') + (notice?`<span class="notice">${esc(notice)}</span>`:''); },
   toLobby, scrollTop(){ return true; },
   bind(){
     const on=(id,fn)=>{ const el=$('#'+id); if (el) el.onclick=fn; };
     on('o-signin', async()=>{ if (!$('#o-age').checked){ $('#o-err').textContent='Please confirm you are 13 or older.'; return; } try { await B.signIn(); } catch(e){ $('#o-err').textContent='Sign-in did not finish: '+(e.code||e.message); } });
     on('o-signout', async()=>{ await B.signOut(); go('m-title'); });
     on('m-play', ()=>go('m-play'));
+    on('o-react', ()=>{ reactOpen=!reactOpen; const bar=document.querySelector('header.bar'); const ex=document.querySelector('.reacts'); if (ex) ex.remove(); if (reactOpen && bar) bar.insertAdjacentHTML('afterend', reactBar()); for (const b of document.querySelectorAll('[data-react]')) b.onclick=()=>sendReact(+b.dataset.react); });
     on('m-signin', ()=>{ pendingAfterSignIn=()=>go('m-title'); signReason='Sign in to save your stats and replays, and to play online.'; go('m-signin'); });
     on('m-resume', resumeOffline);
+    on('m-sound', ()=>{ P().SND.toggle(); if (P().SND.on()) P().SND.bell(); render(); });
     on('m-motion', ()=>{ try { localStorage.setItem('bp_motion', motionPref()?'off':'on'); } catch(e){} applyMotion(); render(); });
     for (const b of document.querySelectorAll('[data-go]')) b.onclick=()=>go(b.dataset.go);
     for (const b of document.querySelectorAll('[data-pick]')) b.onclick=()=>{ nav.ctx=b.dataset.pick; if (nav.ctx==='host') return needSignIn('Sign in to host an online game.', ()=>go('m-modes')); go('m-modes'); };

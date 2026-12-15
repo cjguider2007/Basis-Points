@@ -153,6 +153,13 @@ body.nomotion .chart .ln{stroke-dashoffset:0}
 .seg label:has(input:focus-visible){outline:3px solid var(--blu)}
 .bar button{background:transparent;color:var(--dink);border:1px solid var(--dmut);min-height:32px;padding:2px 12px;font-size:14px}
 @media(max-width:520px){.title .rule span:first-child,.title .rule span:last-child{display:none}.title .rule{justify-content:center}}
+.grades{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:8px 0 14px}
+.grades>div{background:var(--paper);padding:10px;text-align:center}.grades span{display:block;font-size:13px;color:var(--mut)}.grades small{display:block;font-size:12px;color:var(--mut)}
+.grades .g{display:block;font:900 44px/1.1 "Source Serif 4",serif}.gA,.gB{color:var(--cool)}.gD,.gF{color:var(--hot)}
+.report h4{margin:14px 0 4px}.strike{color:#f2a900;font-weight:600}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:20px;z-index:50;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.3);animation:slideIn .25s ease-out}
+.reacts{display:flex;flex-wrap:wrap;gap:6px;padding:8px 0}.reacts button{min-height:34px;padding:4px 10px;font-size:14px}
+@media(max-width:600px){.grades{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <main id="app"><section class="paper"><div class="mast"><span></span><h1>Basis Points</h1><span></span></div><p>Loading the presses…</p></section></main>
 <script>
