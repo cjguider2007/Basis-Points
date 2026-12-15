@@ -6,7 +6,7 @@ const OPPOSITION = {
   technocrat:{n:'Technocrat', d:'Hammers the government on debt and competence.'},
   hardliner:{n:'Hardliner', d:'Blocks everything. Budgets pass smaller.'}
 };
-const POL = {speed:.35, ruling:.1, honeymoon:4, seatsStart:56, elections:[6,12], amp:3, noise:3, attack:1.5, perf:1.2};
+const POL = {speed:.35, ruling:.1, honeymoon:4, seatsStart:56, elections:[6,12], amp:3, noise:3, attack:1.5, perf:1.2, curve:.35};
 const clampN = (v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 function newPolitics(profileKey, pickFn){
   const ap={}; for (const b of BLOCS) ap[b.k]=52;
@@ -26,9 +26,12 @@ function blocTargets(E, pol){
     business: 57 + 4*r.y - 3*dt - 1*(r.i-n) - 2*r.fg
   };
   // voters reward a well-run economy: average quarterly score over the past year (10 is perfect)
-  const sc=yr.map(x=>x.score).filter(x=>x!=null), perf = sc.length ? POL.perf*(sc.reduce((a,x)=>a+x,0)/sc.length - 5) : 0;
+  // in a campaign era voters grade on a curve: crisis damage counts for less, and the score is judged against the era's difficulty
+  const era = P.scoreAdj!=null && P.scoreAdj!==0, eraAdj = era ? P.scoreAdj/20 : 0;
+  if (era) for (const k in t) t[k] = 57 + POL.curve*(t[k]-57) + (P.apAdj||0);
+  const sc=yr.map(x=>x.score).filter(x=>x!=null), perf = sc.length ? POL.perf*(sc.reduce((a,x)=>a+x,0)/sc.length + eraAdj - 5) : 0;
   for (const k in t) t[k] += perf;
-  const drag = POL.ruling*pol.qInOffice - (pol.honey>0?POL.honeymoon:0) + hang;
+  const drag = POL.ruling*pol.qInOffice - (pol.honey>0?POL.honeymoon:0) + hang*(era?POL.curve:1);
   for (const k in t) t[k] = clampN(t[k]-drag, 5, 95);
   return t;
 }

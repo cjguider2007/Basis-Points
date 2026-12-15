@@ -60,6 +60,22 @@ const last = E => E.h[E.h.length-1];
 const q = (E,n) => E.h[n+1]; // quarter n (1-based) lives at index n+1
 
 /* ---------- game kinds: scenarios, campaign chain, endless ---------- */
+const COUNTRIES = {
+  emerging:{name:'Republic of Volatilia', short:'Volatilia', cur:'the Swing', capital:'Port Margin', paper:'The Volatilia Ticker', party:'Forward Volatilia',
+    opp:{populist:"People's Promise Party", technocrat:'Spreadsheet Alliance', hardliner:'Iron Purse Front'}, crest:'zig', col:['#c8102e','#f2a900'], kind:'small emerging economy'},
+  mid:{name:'Grand Duchy of Basispointe', short:'Basispointe', cur:'the Point', capital:'Quarter Hall', paper:'The Basispointe Bulletin', party:'Steady Hands Coalition',
+    opp:{populist:'Free Lunch Party', technocrat:'Sensible Graphs League', hardliner:'Balanced Books Brigade'}, crest:'pct', col:['#1f4e79','#d4af37'], kind:'mid-size advanced economy'},
+  large:{name:'Federation of Printmoria', short:'Printmoria', cur:'the Printmark', capital:'Pressworks', paper:'The Printmoria Press', party:'Union of Prudent Provinces',
+    opp:{populist:'Bread & Circuses Party', technocrat:'Technocratic Centre', hardliner:'Hard Money Caucus'}, crest:'press', col:['#2e6b3a','#e8e3d3'], kind:'large reserve-currency economy'}
+};
+const country = () => COUNTRIES[G.profile] || COUNTRIES.mid;
+function crest(c=country(), size=34){
+  const [a,b]=c.col, icon = c.crest==='zig' ? `<polyline points="7,25 12,14 17,22 22,10 27,18" fill="none" stroke="${b}" stroke-width="3" stroke-linejoin="round"/>`
+    : c.crest==='pct' ? `<text x="17" y="27" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="20" fill="${b}">%</text>`
+    : `<circle cx="17" cy="19" r="8.5" fill="${b}"/><text x="17" y="24" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="13" fill="${a}">P</text>`;
+  return `<svg class="crest" width="${size}" height="${size*40/34}" viewBox="0 0 34 40" aria-hidden="true"><path d="M2 2H32V20Q32 34 17 38Q2 34 2 20Z" fill="${a}" stroke="currentColor" stroke-width="1.5"/>${icon}</svg>`;
+}
+const paperTitle = () => `${crest()}<em class="pname">${esc(country().paper)}</em>`;
 const LEN = () => G.endless ? 1e9 : (G.len||12);
 const PL = () => (G && G.played) || (G && G.len) || 12;
 const endlessMult = () => 1 + .15*Math.floor(((G.qn||1)-1)/4);
@@ -99,37 +115,37 @@ Object.assign(CARDS, {
 });
 const SCEN = {
   depression:{title:'The Long Slide', era:'The Great Depression, United States', years:'1929–1933', profile:'mid', len:16,
-    tierAdj:-184, start:{i:5, pi:0, C:.6, d:16, imb:2.8, y:1}, peg:{anchor:5, name:'gold standard'}, crit:{ucrit:20},
+    tierAdj:-184, apAdj:8, start:{i:5, pi:0, C:.6, d:16, imb:2.8, y:1}, peg:{anchor:5, name:'gold standard'}, crit:{ucrit:20},
     script:{2:'sc_crash', 4:'sc_tariff', 6:'bankrun', 10:'sc_goldrun', 15:'sc_holiday'},
     intro:'A decade of boom has share prices at records, and the currency is tied to gold. Bankers say the good times are permanent.',
     reveal:['This was the start of the Great Depression in the United States. Stocks crashed on Black Thursday and Black Tuesday in October 1929, falling 25% in two days.','The Smoot-Hawley Tariff was signed in June 1930 and trading partners retaliated. A banking crisis began in November 1930, with over 800 banks closed by January 1931. In late 1931 the Fed raised rates to defend the currency while over 2,100 banks were suspended.','By the inauguration on March 4, 1933, unemployment had reached 25%, and a national bank holiday began on March 6.']},
   oil:{title:'Black Gold', era:'The first oil shock, United States', years:'1971–1975', profile:'mid', len:16,
-    tierAdj:-62, start:{i:5, pi:4.5, C:.6, d:35, y:.5}, crit:{picrit:18},
+    tierAdj:-62, apAdj:-10, start:{i:5, pi:4.5, C:.6, d:35, y:.5}, crit:{picrit:18},
     script:{1:'sc_controls', 10:'sc_embargo'},
     intro:'Inflation is creeping up and the government has just frozen wages and prices. The fuel that runs the economy comes from abroad.',
     reveal:['This was the United States from 1971 to 1975. On August 15, 1971, the government froze wages and prices and ended the dollar\'s convertibility into gold; exchange rates went from fixed to floating over 1972 and 1973.','War began on October 6, 1973, and Arab oil producers announced an embargo on October 19. Oil reached $11.65 a barrel in January 1974, up from $2.90 before the embargo. Inflation hit 11% in 1974.','A recession ran from November 1973 to March 1975, and unemployment peaked at 9% in May 1975.']},
   volcker:{title:'Breaking the Fever', era:'The Great Disinflation, United States', years:'1979–1982', profile:'mid', len:14,
-    tierAdj:-140, start:{i:10, pi:10, C:.25, d:30, y:.5}, crit:{picrit:18},
+    tierAdj:-140, apAdj:17, start:{i:10, pi:10, C:.25, d:30, y:.5}, crit:{picrit:18},
     script:{1:'oil', 3:'sc_slump', 6:'oil', 9:'sc_slump2'},
     intro:'Inflation has been high for a decade and nobody believes it will come down. A new central bank chief has just taken the job.',
     reveal:['This was the United States under Fed chair Paul Volcker, who took office in August 1979. Iran\'s revolution had set off a second oil shock: oil went from about $13 a barrel in mid-1979 to $34 by mid-1980.','On October 6, 1979, the Fed switched to controlling bank reserves and money growth. A recession ran from January to July 1980, the funds rate hit a record 20% late that year, and a deeper recession followed from July 1981 to November 1982.','Unemployment peaked at 10.8% in November and December 1982, and CPI inflation was below 4% by the end of the year.']},
   bubble:{title:'Bubble Trouble', era:'Japan\'s asset bubble', years:'1989–1992', profile:'large', len:16,
-    start:{i:2.5, pi:1, C:.75, d:60, imb:2.4, y:1},
+    apAdj:-3, start:{i:2.5, pi:1, C:.75, d:60, imb:2.4, y:1},
     script:{3:'sc_froth', 6:'sc_burst', 10:'bankrun'},
     intro:'Share and land prices have tripled in a few years. Everyone is rich on paper, and the central bank has kept rates low.',
     reveal:['This was Japan\'s bubble. The Bank of Japan began raising rates from 2.5% in May 1989, and the Nikkei closed at its all-time high of 38,915.87 on December 29, 1989.','Rate hikes ended at 6% in August 1990; on October 1 the Nikkei fell below 20,000, about half its peak. In July 1991 a bank failed and needed deposit-insurance help for the first time.','What followed became the "lost decade": a tax rise in 1997, public money for 21 major banks in 1998, falling prices from mid-1998, zero interest rates from February 1999, and quantitative easing from March 2001.']},
   peg:{title:'One to One', era:'Argentina\'s convertibility crisis', years:'1998–2002', profile:'emerging', len:16,
-    tierAdj:-178, start:{i:6, pi:1, C:.45, d:40, y:-.5}, peg:{anchor:6, name:'one-to-one dollar peg'}, crit:{ucrit:22, dcrit:200},
+    tierAdj:-178, apAdj:-11, start:{i:6, pi:1, C:.45, d:40, y:-.5}, peg:{anchor:6, name:'one-to-one dollar peg'}, crit:{ucrit:22, dcrit:200},
     script:{1:'sc_slump', 10:'sc_attack', 14:'sc_freeze', 15:'sc_float'},
     intro:'The currency has been worth exactly one dollar for years, and that promise ended hyperinflation. Now the economy is sliding and the peg ties the central bank\'s hands.',
     reveal:['This was Argentina. The peso had been convertible one-to-one with the dollar since 1991, and a depression began in mid-1998. Deposit flight began during a political crisis in October 2000.','A bank run accelerated on November 28, 2001. Withdrawals were capped at 250 pesos or dollars a week from December 1, the IMF suspended $1.3 billion in aid, the president resigned on December 20, and the country defaulted in the last week of December, one of the largest sovereign defaults in history.','The convertibility law was repealed on January 6, 2002, the peso was devalued, and dollar deposits were forcibly converted at 1.4 pesos per dollar in February.']},
   gfc:{title:'Too Big to Fail', era:'The global financial crisis, United States', years:'2007–2009', profile:'large', len:10,
-    tierAdj:-63, start:{i:5.25, pi:2.5, C:.8, d:62, imb:2.9, y:.5},
+    tierAdj:-63, apAdj:5, start:{i:5.25, pi:2.5, C:.8, d:62, imb:2.9, y:.5},
     script:{1:'sc_subprime', 3:'bankrun', 5:'sc_lehman', 7:'bipartisan'},
     intro:'A housing boom built on easy mortgages is starting to crack. The banks say the losses are contained.',
     reveal:['This was the United States financial crisis. Subprime failures spread in 2007, and the Fed began cutting from 5.25% in September; the rate was 3% by January 30, 2008. Bear Stearns was sold to JPMorgan in a Fed-backed rescue in March.','In September 2008 Fannie Mae and Freddie Mac were taken over, Lehman Brothers filed for bankruptcy, AIG got an $85 billion rescue, and the House rejected the first bailout bill. The $700 billion TARP was signed on October 3, quantitative easing began in November, and the rate was cut to 0 to 0.25% on December 16.','A $787 billion stimulus passed in February 2009, and unemployment peaked at 10.0%.']},
   transitory:{title:'Transitory', era:'The post-pandemic inflation, United States', years:'2022–2023', profile:'large', len:8,
-    tierAdj:-43, start:{i:.25, pi:6, C:.7, d:95, y:1},
+    tierAdj:-43, apAdj:4, start:{i:.25, pi:6, C:.7, d:95, y:1},
     script:{1:'oil', 5:'sc_svb'},
     intro:'Rates are near zero and prices are rising faster than in decades. Officials have been calling it temporary.',
     reveal:['This was the United States in 2022 and 2023. Russia invaded Ukraine in February 2022, adding an energy shock, and the Fed made its first hike, 0.25 points, on March 16.','A 0.75-point hike on June 15 was the largest since 1994, and CPI inflation peaked at 9.1% that June. Silicon Valley Bank failed on March 10, 2023; deposits were guaranteed beyond the insured limit two days later, and the Fed still raised rates on March 22.','By July 2023 the rate was 5.25 to 5.5% after 11 hikes, and inflation was 3% in June.']}
@@ -141,7 +157,7 @@ function applyStart(E, s, carry){
   if (carry){ if (carry.C!=null) st.C=carry.C; if (carry.d!=null) st.d=carry.d; if (carry.imb!=null) st.imb=carry.imb; }
   const y=st.y||0, C=st.C, d=st.d, tp = P.tp0 + P.tpd*Math.max(0,d-P.thr)**2 + P.tpc*(1-C);
   P.d0=d; P.C0=C; Object.assign(P, s.crit||{});
-  P.scoreAdj = -(s.tierAdj||0); // harder eras get points back so every era is judged on the same 150/170/188 lines
+  P.scoreAdj = -(s.tierAdj||0); P.apAdj = s.apAdj||0; // apAdj: tuned so sensible play wins the Q6 election about 65% of the time // harder eras get points back so every era is judged on the same 150/170/188 lines
   for (const r of E.h){ Object.assign(r, {i:st.i, pi:st.pi, pie:st.pi, C, d, imb:st.imb||0, y, u:P.nairu-P.ok*y, tp, ly:st.i+tp, rd:st.i+tp, rl:st.i+tp, rg:st.i-st.pi-P.rs}); }
   E.tpStart = tp;
 }
@@ -218,8 +234,9 @@ function setupGame(o){
   if (G.endless){ newMandates(1); G.mandHits={fiscal:0,cb:0,n:0}; }
   G.card = drawFor(1); G.next = drawFor(2); if (CARDS[G.card].pol==='bipartisan') G.pol.bipartisan=true;
   const lead = sc ? {h:sc.title.toUpperCase()+': '+(chain?`Era ${chain.idx+1} of ${SCEN_ORDER.length}`:'A scenario'), s:sc.intro+(chain&&chain.idx>0?' You inherit the debt and credibility the last era left behind.':'')+` ${sc.len} quarters. Elections every 6 quarters.`}
-    : G.endless ? {h:'Basis Points Daily Launches; Nobody Knows When It Ends', s:'Endless mode: play until the economy collapses. Shocks grow every 4 quarters. Each desk gets a new public mandate every 4 quarters. Elections every 6 quarters.'}
-    : {h:'Basis Points Daily Launches; Economy Assumes It Is Fine', s:'Both of you have just taken office. The Treasury moves first each quarter. Elections come after Q6 and Q12.'};
+    : G.endless ? {h:`${country().paper.replace(/^The /,'')} Launches; Nobody Knows When It Ends`, s:'Endless mode: play until the economy collapses. Shocks grow every 4 quarters. Each desk gets a new public mandate every 4 quarters. Elections every 6 quarters.'}
+    : {h:`${country().paper.replace(/^The /,'')} Launches; Economy Assumes It Is Fine`, s:'Both of you have just taken office. The Treasury moves first each quarter. Elections come after Q6 and Q12.'};
+  const cn=country(); lead.s += ` Setting: the ${cn.name}, a ${cn.kind}. Capital: ${cn.capital}. Currency: ${cn.cur}.`;
   G.news=[lead];
   return G;
 }
@@ -248,7 +265,7 @@ function vInterlude(){
 }
 function vExtend(){
   const online=NETON();
-  return `<section class="paper"><div class="mast"><span>Special edition</span><h1>The Basis Points Daily</h1><span>After Q${G.qn}</span></div>
+  return `<section class="paper"><div class="mast"><span>Special edition</span><h1>${paperTitle()}</h1><span>After Q${G.qn}</span></div>
     <div class="front one"><article class="lead"><h2>Q${G.qn} is in the books. Four more quarters?</h2>
     <p>${G.mode==='duo'?'Both players have to agree. If either says no, the game ends here and the economy runs its 8 ghost quarters.':'Play four more quarters, or end here and let the economy run its 8 ghost quarters.'} Scores are scaled to the game's length, so a longer game doesn't inflate your total. Secret goals are judged over the whole game.</p>
     ${online ? NET.extendBox() : `<p><button id="ext-yes">${G.mode==='duo'?'We both agree: 4 more':'Play 4 more'}</button> <button class="alt2" id="ext-no">End the game</button></p>`}</article></div></section>`;
@@ -256,7 +273,7 @@ function vExtend(){
 function vEndEndless(){
   const E=G.E, t=totals(E, G.played), n=G.played, h=G.mandHits||{fiscal:0,cb:0,n:0}, lastR=q(E,n);
   const cause = lastR && lastR.status!=='OK' ? lastR.status : 'You called it';
-  return `<section class="paper"><div class="mast"><span>Final edition</span><h1>The Basis Points Daily</h1><span>${esc(E.P.name)} · endless</span></div>
+  return `<section class="paper"><div class="mast"><span>Final edition</span><h1>${paperTitle()}</h1><span>${esc(country().name)} · endless</span></div>
     <div class="front"><article class="lead"><small>The run is over</small><h2 class="tier">${n} quarters</h2><p>That's ${f1(n/4)} years in charge. Ended by: <b>${esc(cause)}</b>.</p>
       <div class="bars"><div><span>Quarters survived</span><b>${n}</b></div><div><span>Average score per quarter</span><b>${f1(n?t.inPlay/n:0)}</b></div><div><span>Shocks at the end</span><b>×${f2(endlessMult())}</b></div></div></article>
     <article class="event"><small>Mandates</small><p>Treasury hit ${h.fiscal} of ${h.n}. Central bank hit ${h.cb} of ${h.n}.</p>
@@ -389,7 +406,7 @@ function aiFiscalTurn(){
   const E=G.E, c=CARDS[G.card];
   G.iss = aiIss();
   G.choice = c.choice ? 'b' : null;
-  if (G.pol.votePending) G.whip = last(E).C<.3 ? 'against' : 'for';
+  if (G.pol.votePending){ const r=last(E), P=E.P, faith = G.scen ? Math.min(.25, P.C0-.15) : .25; G.whip = (r.C<faith && (r.pi>P.tgt+1.5 || r.i>P.rs+P.tgt)) ? 'against' : 'for'; } // same test as the AI government
   G.fiscalMove = G.pol.inOffice ? (isBudget()? passBudget(aiBudget(E)) : aiBudget(E)) : aiMove();
   G.passApplied=true;
   if (isBudget()){ G.budgetNews = budgetHead(G.fiscalMove, G.passShare??1); G.phase='budget'; render(); }
@@ -398,7 +415,7 @@ function aiFiscalTurn(){
 
 /* ---------- turn flow ---------- */
 const isBudget = () => G.qn % 4 === 1;
-const govName = () => G.pol.inOffice ? 'Your government' : 'The AI government';
+const govName = () => G.pol.inOffice ? `Your government (${country().party})` : `The AI government (${country().opp[G.pol.opp]})`;
 function passBudget(m){
   // the legislature passes a share of the proposed change, depending on seats
   const p=last(G.E), share = G.emPkg ? 1 : budgetShare(G.pol, G.pol.bipartisan);
@@ -609,7 +626,7 @@ function topbar(){
   if (!G.E) return '';
   const E=G.E, r=last(E), t=totals(E, G.played ?? Math.min(12,E.h.length-2));
   const qLabel = G.phase==='end' ? 'Final' : G.endless ? `Q${G.qn} · endless, shocks ×${f2(endlessMult())}` : `Q${G.qn} of ${LEN()}`;
-  return `<header class="bar"><b>Basis Points</b><span>${qLabel}</span><span>${esc(E.P.name)}</span><span>${G.diff[0].toUpperCase()+G.diff.slice(1)}</span>${G.mode&&G.mode!=='duo'?`<span>${G.mode==='soloF'?'Solo: Treasury':'Solo: central bank'}</span>`:''}${window.NET?NET.topbarExtra():''}<span>${G.diff==='hard'&&G.phase!=='end'?'Score hidden until the end':`Score <b>${f1(t.inPlay)}</b>`}</span></header>`;
+  return `<header class="bar"><b>Basis Points</b><span>${qLabel}</span><span>${esc(country().short)}</span><span>${G.diff[0].toUpperCase()+G.diff.slice(1)}</span>${G.mode&&G.mode!=='duo'?`<span>${G.mode==='soloF'?'Solo: Treasury':'Solo: central bank'}</span>`:''}${window.NET?NET.topbarExtra():''}<span>${G.diff==='hard'&&G.phase!=='end'?'Score hidden until the end':`Score <b>${f1(t.inPlay)}</b>`}</span></header>`;
 }
 function dataTiles(){
   const E=G.E, P=E.P, r=last(E), prev=E.h[E.h.length-2], rq=G.read[G.qn-1];
@@ -647,7 +664,7 @@ function pollBox(full){
   const pol=G.pol, ov=approvalOverall(pol), nextE=(Math.ceil(G.qn/6)*6<=LEN())?Math.ceil(G.qn/6)*6:null;
   const bars = full ? `<div class="blocs">${BLOCS.map(b=>`<div><span>${b.n} <small>${pol.sizes[b.k]}% of voters</small></span><i style="width:${pol.ap[b.k].toFixed(0)}%"></i><b>${pol.ap[b.k].toFixed(0)}%</b></div>`).join('')}</div>` : '';
   return `<div class="polls"><small>Polls</small><p><b>${govName()}: ${ov.toFixed(0)}% approval</b> · ${pol.seats} of 100 seats · ${nextE?`election after Q${nextE}`:'no more elections'}${pol.inOffice?'':' · <b>Treasury player in opposition</b>'}</p>${bars}
-  <p class="note">${pol.inOffice?`Opposition party: ${esc(OPPOSITION[pol.opp].n)}. ${esc(OPPOSITION[pol.opp].d)}`:'The Treasury player leads the opposition.'}</p></div>`;
+  <p class="note">${pol.inOffice?`Opposition: ${esc(country().opp[pol.opp])} (${esc(OPPOSITION[pol.opp].n.toLowerCase())}). ${esc(OPPOSITION[pol.opp].d)}`:'The Treasury player leads the opposition.'}</p></div>`;
 }
 function whipBox(){
   if (!G.pol.votePending) return '';
@@ -660,7 +677,7 @@ function vFront(){
   const c=CARDS[G.card];
   const lead = G.news[0], rest=G.news.slice(1);
   return `<section class="paper">
-    <div class="mast"><span>Quarter ${G.qn}</span><h1>The Basis Points Daily</h1><span>${esc(G.E.P.name)}</span></div>
+    <div class="mast"><span>Quarter ${G.qn}</span><h1>${paperTitle()}</h1><span>${esc(country().capital)} edition · price 2 ${esc(country().cur.replace('the ',''))}s</span></div>
     <div class="front">
       ${G.qn>1?`<div class="stripwrap"><small>Last quarter's numbers</small>${resultStrip()}</div>`:''}
       <article class="lead"><h2>${esc(lead.h)}</h2>${lead.s?`<p>${esc(lead.s)}</p>`:''}${rest.map(n=>`<h4>${esc(n.h)}</h4>${n.s?`<p>${esc(n.s)}</p>`:''}`).join('')}</article>
@@ -771,7 +788,7 @@ function vOpp(){
 function vElection(){
   const el=G.lastElection, res=el.res, pol=G.pol;
   const govSeats=res.seats, msg = el.playerWon ? (el.wasIn?'The Treasury player stays in office.':'The Treasury player is back in power.') : (el.wasIn?'The Treasury player is now in opposition. An AI government sets fiscal policy until the next election.':'The AI government stays in power.');
-  return `<section class="paper"><div class="mast"><span>Election night</span><h1>The Basis Points Daily</h1><span>After Q${G.qn-1}</span></div>
+  return `<section class="paper"><div class="mast"><span>Election night</span><h1>${paperTitle()}</h1><span>After Q${G.qn-1}</span></div>
     <div class="front"><article class="lead"><small>Results</small><h2>${esc(G.news[0].h)}</h2><p>${msg}</p>
       <div class="seatbar"><i style="width:${govSeats}%"></i><i style="width:${100-govSeats}%"></i></div><div class="seatkey"><span>${el.wasIn?'Your party':'AI government'}: ${govSeats} seats</span><span>${el.wasIn?'Opposition':'Your party'}: ${100-govSeats} seats</span></div></article>
     <article class="event"><small>How the blocs voted</small>${pollBoxBefore()}</article></div>
@@ -788,7 +805,7 @@ function vCBOut(){
   `+deskShell('cb', '<p>The acting chief decides this quarter. Your desk reopens when you return.</p>', '', `<button id="lock-c">Let the acting chief decide</button>`, false);
 }
 function vBudget(){
-  return `<section class="paper"><div class="mast"><span>Special edition</span><h1>The Basis Points Daily</h1><span>Q${G.qn}</span></div>
+  return `<section class="paper"><div class="mast"><span>Special edition</span><h1>${paperTitle()}</h1><span>Q${G.qn}</span></div>
     <div class="front one"><article class="lead"><small>Breaking</small><h2>${esc(G.budgetNews)}</h2><p>${G.emPkg?'The emergency package is public. The central bank sets rates knowing it.':'The annual budget is public. The central bank sets rates knowing it.'}</p></article></div>
     <p class="go"><button id="go-pc">${NETON() && NET.role()==='fiscal' ? 'Send to the central bank' : 'Central bank\'s turn'}</button></p></section>`;
 }
@@ -867,7 +884,7 @@ function vEnd(){
   let verdict = t.fails? 'The country collapsed. Nobody wins.' : t.tier==='Lost Decade' ? 'A lost decade. Nobody wins, whatever the secret goals say.' : f.ok&&c.ok ? 'Both of you win.' : f.ok ? 'The Treasury wins.' : c.ok ? 'The central bank wins.' : 'Nobody hit their goal.';
   if (NETON() && !t.fails && t.tier!=='Lost Decade'){ const me = NET.role()==='fiscal'?f:c; verdict = (f.ok&&c.ok?'You both win. ':me.ok?'You win. ':'You missed your secret goal. ') + (f.ok&&!c.ok?'The Treasury wins.':c.ok&&!f.ok?'The central bank wins.':f.ok&&c.ok?'':'Nobody hit their goal.'); }
   else if (G.mode!=='duo' && !t.fails && t.tier!=='Lost Decade'){ const me = G.mode==='soloF'?f:c; verdict = me.ok ? 'You win.' : 'You missed your secret goal.'; }
-  return `<section class="paper"><div class="mast"><span>Final edition</span><h1>The Basis Points Daily</h1><span>${esc(P.name)}</span></div>
+  return `<section class="paper"><div class="mast"><span>Final edition</span><h1>${paperTitle()}</h1><span>${esc(country().name)}</span></div>
     <div class="front"><article class="lead"><small>National verdict</small><h2 class="tier">${esc(t.tier)}</h2><p>${verdict}</p>
       <div class="bars">${[['Score in play',t.inPlay],['Ghost quarters (autopilot after you left)',t.ghost],['Legacy bonus',t.bonus],...(P.scoreAdj?[['Era difficulty adjustment',P.scoreAdj]]:[]),...(E.h.length-2!==20?[['Scaled to a 20-quarter game','×'+f2(20/(E.h.length-2))]]:[])].map(b=>`<div><span>${b[0]}</span><b>${typeof b[1]==="string"?b[1]:f1(b[1])}</b></div>`).join('')}<div class="tot"><span>Total (Golden Age ${P.gold}+, Steady Hands ${P.steady}+, Muddled Through ${P.muddled}+)</span><b>${f1(t.total)}</b></div></div></article>
     <article class="event"><small>Secret goals revealed</small>
@@ -888,7 +905,7 @@ function vReplay(){
   const c=CARDS[x.card];
   const fis = x.aiGov ? `AI government (you were in opposition${x.opp?`; your move: ${x.opp}${x.opp==='campaign'?' with '+x.oppBloc:''}`:''})` : (G.mode==='soloC'?'AI Treasury':'Treasury');
   const pl = arr => arr.map(p=>`${p.by==='cb'?'Central bank':'Treasury'}: ${PLEDGES[p.type].t} through Q${p.to}`).join('; ');
-  return `<section class="paper"><div class="mast"><span>The full record</span><h1>The Basis Points Daily</h1><span>Q${x.q} of ${L.length}</span></div>
+  return `<section class="paper"><div class="mast"><span>The full record</span><h1>${paperTitle()}</h1><span>Q${x.q} of ${L.length}</span></div>
     <div class="replaynav"><button id="rp-prev" class="alt2" ${k===0?'disabled':''}>Previous</button><select id="rp-q" aria-label="Quarter">${L.map((y,j)=>`<option value="${j}" ${j===k?'selected':''}>Quarter ${y.q}</option>`).join('')}</select><button id="rp-next" class="alt2" ${k===L.length-1?'disabled':''}>Next</button></div>
     <div class="front"><article class="lead"><small>Quarter ${x.q} · event: ${esc(c.name)}${x.choice?` · response: ${esc(c.choice[x.choice].label.toLowerCase())}`:''}</small>
       <h4>${esc(fis)}</h4><p>Taxes ${d(x.prev.tax,x.m.tax,' pts')} · spending ${d(x.prev.base,x.m.base,' pts')} · infrastructure ${d(x.prev.inv,x.m.inv,' pts')} · borrowing ${ISS[x.iss||'bal'][0].toLowerCase()}${x.auction?' · <b>failed auction</b>':''}${x.emPkg?' · <b>emergency package</b>':''}${x.whip?` · whip: ${x.whip==='against'?'remove the chief':'keep the chief'}`:''}</p>

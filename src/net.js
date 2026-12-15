@@ -13,7 +13,7 @@ const FIREBASE_CONFIG = {
 };
 const TURN_MS = 5*60*1000, GRACE_MS = 3000;
 const ROLE_NAME = {fiscal:'Treasury', cb:'Central bank'};
-const PROFILE_NAME = {emerging:'Small emerging', mid:'Mid-size advanced', large:'Large reserve currency'};
+const PROFILE_NAME = {emerging:'Republic of Volatilia (small emerging)', mid:'Grand Duchy of Basispointe (mid-size advanced)', large:'Federation of Printmoria (large reserve currency)'};
 
 /* ---------- backends ---------- */
 function firebaseBackend(){
