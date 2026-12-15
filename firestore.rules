@@ -1,0 +1,57 @@
+rules_version = '2';
+// Basis Points security rules. Paste into Firebase console > Firestore Database > Rules, then Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function game(g) { return get(/databases/$(database)/documents/games/$(g)).data; }
+    function moveExists(g, id) { return exists(/databases/$(database)/documents/games/$(g)/moves/$(id)); }
+
+    match /games/{g} {
+      // Public game state: anyone signed in can read it (needed to find a game by its code).
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.uids == [request.auth.uid]
+        && request.resource.data.status == 'lobby';
+      // Players update the game; a newcomer may only add themselves to an open lobby.
+      allow update: if signedIn() && (
+        request.auth.uid in resource.data.uids
+        || (resource.data.status == 'lobby'
+            && resource.data.uids.size() < 2
+            && request.resource.data.uids == resource.data.uids.concat([request.auth.uid])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uids', 'roles', 'names'])));
+      allow delete: if false;
+
+      // Sealed moves, named "<quarter>_<role>". Create-only: nobody can change a locked move.
+      match /moves/{m} {
+        allow create: if signedIn()
+          && request.auth.uid in game(g).uids
+          && request.resource.data.by == request.auth.uid
+          && (game(g).roles[request.auth.uid] == m.split('_')[1]
+              || request.time.toMillis() > game(g).deadline);   // fill in for a player whose clock ran out
+        // Readable by its writer, or by the other player once both moves for that quarter exist.
+        allow read: if signedIn() && request.auth.uid in game(g).uids && (
+          resource.data.by == request.auth.uid
+          || game(g).status == 'ended'
+          || (moveExists(g, m.split('_')[0] + '_fiscal') && moveExists(g, m.split('_')[0] + '_cb')));
+        allow update, delete: if false;
+      }
+
+      // Secret goals: private to their owner until the game ends.
+      match /secrets/{u} {
+        allow create: if signedIn() && request.auth.uid == u && request.auth.uid in game(g).uids;
+        allow read: if signedIn() && (request.auth.uid == u
+          || (request.auth.uid in game(g).uids && game(g).status == 'ended'));
+        allow update, delete: if false;
+      }
+    }
+
+    // Each player's stats and saved games are private to them.
+    match /users/{u} {
+      allow read, write: if signedIn() && request.auth.uid == u;
+      match /games/{g} {
+        allow read, write: if signedIn() && request.auth.uid == u;
+      }
+    }
+  }
+}
