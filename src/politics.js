@@ -6,7 +6,7 @@ const OPPOSITION = {
   technocrat:{n:'Technocrat', d:'Hammers the government on debt and competence.'},
   hardliner:{n:'Hardliner', d:'Blocks everything. Budgets pass smaller.'}
 };
-const POL = {speed:.35, ruling:.1, honeymoon:4, seatsStart:56, elections:[6,12], amp:3, noise:3, attack:1.5};
+const POL = {speed:.35, ruling:.1, honeymoon:4, seatsStart:56, elections:[6,12], amp:3, noise:3, attack:1.5, perf:1.2};
 const clampN = (v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 function newPolitics(profileKey, pickFn){
   const ap={}; for (const b of BLOCS) ap[b.k]=52;
@@ -25,6 +25,9 @@ function blocTargets(E, pol){
     young: 57 - 10*du - 1*(r.i-n) + 3*r.inv - 1*Math.abs(r.pi-P.tgt),
     business: 57 + 4*r.y - 3*dt - 1*(r.i-n) - 2*r.fg
   };
+  // voters reward a well-run economy: average quarterly score over the past year (10 is perfect)
+  const sc=yr.map(x=>x.score).filter(x=>x!=null), perf = sc.length ? POL.perf*(sc.reduce((a,x)=>a+x,0)/sc.length - 5) : 0;
+  for (const k in t) t[k] += perf;
   const drag = POL.ruling*pol.qInOffice - (pol.honey>0?POL.honeymoon:0) + hang;
   for (const k in t) t[k] = clampN(t[k]-drag, 5, 95);
   return t;
@@ -74,12 +77,14 @@ function checkConfidence(E, pol, qn, cardTrigger, o={}){
   return false;
 }
 // govWhip/oppWhip: 'for' | 'against'. Opposition seats default to voting against in proportion to lost credibility.
-function holdConfidenceVote(E, pol, qn, govWhip, oppWhip){
+function holdConfidenceVote(E, pol, qn, govWhip, oppWhip, o={}){
   const C=E.h[E.h.length-1].C, govSeats=pol.seats, oppSeats=100-govSeats; // pol.seats is always the government's
   const against = (govWhip==='against'?govSeats:0) + (oppWhip==='against'?oppSeats: oppWhip==='for'?0 : oppSeats*(1-C));
-  const removed = against>50;
+  // two strikes: the first lost vote puts the chief on notice (credibility hit, rate moves capped); the second can remove
+  const lost = against>50, struck = lost && ((pol.strikes||0)===0 || o.noRemove), removed = lost && !struck;
+  if (struck){ pol.strikes=(pol.strikes||0)+1; pol.rateCap=qn+4; }
   pol.votePending=false; pol.lastVote=qn;
-  const v={q:qn, against:Math.round(against), forV:100-Math.round(against), removed, govWhip, oppWhip, reason:pol.voteReason};
+  const v={q:qn, against:Math.round(against), forV:100-Math.round(against), removed, struck, govWhip, oppWhip, reason:pol.voteReason};
   pol.votes.push(v);
   if (removed) pol.cbOut={since:qn};
   return v;

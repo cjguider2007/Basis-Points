@@ -3,7 +3,7 @@ R='/home/claude/basis-points/site'; os.makedirs(R, exist_ok=True)
 t=open('template.html').read()
 eng=open('engine.js').read()+'\n'+open('politics.js').read(); ui=open('ui.js').read()
 local=t.replace('/*ENGINE*/',eng).replace('/*UI*/',ui)
-open(R+'/local.html','w').write(local)
+open(R+'/local.html','w').write('<!DOCTYPE html><meta charset="utf-8"><title>Basis Points</title><meta http-equiv="refresh" content="0; url=./"><a href="./">Basis Points has moved to the main page.</a>')
 css=""".code{font:700 44px "IBM Plex Mono",monospace;letter-spacing:.15em;margin:8px 0}
 .timer{font-variant-numeric:tabular-nums}.timer.low{color:var(--hot);font-weight:700}
 .notice{display:block;width:100%;background:#e8a33d;color:#111;padding:6px 10px;border-radius:4px;font-weight:600}
