@@ -806,8 +806,8 @@ function finishBudget(tax){ // combine the prime minister's plan with the financ
   const prop={tax, base:plan.base, inv:plan.inv};
   const budget = isBudget() || G.emPkg;
   G.fiscalMove = budget ? passBudget(prop) : prop; G.passApplied=true;
-  if (G.emPkg){ G.pol.emergency.fiscal--; G.budgetNews = `3 A.M. EMERGENCY: Government Rushes Out Package; Spending Now ${f1(G.fiscalMove.base+G.fiscalMove.inv)}% of GDP`; }
-  else if (isBudget()) G.budgetNews = budgetHead(G.fiscalMove, G.passShare);
+  if (G.emPkg){ G.pol.emergency.fiscal--; G.budgetNews = `3 A.M. EMERGENCY: ${parties().gov} Rushes Out Package; Spending Now ${f1(G.fiscalMove.base+G.fiscalMove.inv)}% of GDP`; }
+  else if (isBudget()) G.budgetNews = partyize(budgetHead(G.fiscalMove, G.passShare));
 }
 function lockFM(){
   G.iss = document.querySelector('input[name=iss]:checked')?.value || G.iss || 'bal';
@@ -917,11 +917,11 @@ function rateHead(prev, i){
 function fiscalHead(p, m, budget){
   const dt=m.tax-p.tax, ds=m.base-p.base, di=m.inv-p.inv;
   if (budget) return spun()? 'Government Gets Everything It Wanted, Grows Suspicious' : `Budget Passes: Spending ${f1(m.base+m.inv)}% of GDP, Taxes ${f1(m.tax)}%; Opposition Asleep`;
-  if (di>0.05) return spun()? 'Ribbon-Cutting Scissors Sold Out' : `Infrastructure Spending Up ${f1(di)} Points of GDP; Ribbon-Cutting Scissors Sold Out`;
-  if (ds>0.05) return spun()? 'Government Opens Every Tap in the Building' : `Spending Up ${f1(ds)} Points of GDP; Government Opens the Taps`;
-  if (ds<-0.05) return spun()? 'Austerity Arrives, Brings Own Lunch' : `Spending Cut ${f1(-ds)} Points of GDP; Ministers Share Single Stapler`;
-  if (dt<-0.05) return spun()? 'Government Hands Out Tax Relief, Bill to Follow' : `Taxes Cut ${f1(-dt)} Points of GDP; Economists Begin Counting on Fingers`;
-  if (dt>0.05) return spun()? 'Government Checks Your Pockets' : `Taxes Raised ${f1(dt)} Points of GDP; Nation Discovers Couch Cushion Savings`;
+  if (di>0.05) return spun()? 'Ribbon-Cutting Scissors Sold Out' : `Government Lifts Infrastructure Spending ${f1(di)} Points of GDP; Ribbon-Cutting Scissors Sold Out`;
+  if (ds>0.05) return spun()? 'Government Opens Every Tap in the Building' : `Government Opens the Taps: Spending Up ${f1(ds)} Points of GDP`;
+  if (ds<-0.05) return spun()? 'Austerity Arrives, Brings Own Lunch' : `Government Cuts Spending ${f1(-ds)} Points of GDP; Ministers Share Single Stapler`;
+  if (dt<-0.05) return spun()? 'Government Hands Out Tax Relief, Bill to Follow' : `Government Cuts Taxes ${f1(-dt)} Points of GDP; Economists Begin Counting on Fingers`;
+  if (dt>0.05) return spun()? 'Government Checks Your Pockets' : `Government Raises Taxes ${f1(dt)} Points of GDP; Nation Discovers Couch Cushion Savings`;
   return spun()? 'Treasury Takes a Nap' : 'Treasury Changes Nothing, Calls It "Discipline"';
 }
 
@@ -1034,6 +1034,9 @@ function aiFiscalTurn(){
 
 /* ---------- turn flow ---------- */
 const isBudget = () => G.qn % 4 === 1;
+// party names for headlines: who governs and who opposes right now
+function parties(){ const pol=G.pol, c=country(); if (!pol.govP){ const ai=c.opp[pol.opp]; pol.govP = pol.inOffice ? c.party : ai; pol.oppP = pol.inOffice ? ai : c.party; } return {gov:pol.govP, opp:pol.oppP}; }
+function partyize(h, P){ P=P||parties(); return String(h).replace(/\bAI Government\b/g, P.gov).replace(/\bTreasury(?= [A-Z]|\?)/g, P.gov).replace(/\bGovernment\b/g, P.gov).replace(/\bOpposition\b/g, P.opp); }
 const govName = () => G.pol.inOffice ? `Your government (${country().party})` : `The AI government (${country().opp[G.pol.opp]})`;
 function passBudget(m){
   // the legislature passes a share of the proposed change, depending on seats
@@ -1052,7 +1055,7 @@ function lockFiscal(){
   const budget = isBudget() || G.emPkg;
   G.fiscalMove = budget ? passBudget(prop) : prop; G.passApplied=true;
   if (G.emPkg){ G.pol.emergency.fiscal--; G.budgetNews = spun()? 'Somebody Panicked Last Night' : `3 A.M. EMERGENCY: Treasury Rushes Out Package; Spending Now ${f1(G.fiscalMove.base+G.fiscalMove.inv)}% of GDP; Pajamas Confirmed`; G.phase='budget'; }
-  else if (isBudget()){ G.budgetNews = budgetHead(G.fiscalMove, G.passShare); G.phase='budget'; }
+  else if (isBudget()){ G.budgetNews = partyize(budgetHead(G.fiscalMove, G.passShare)); G.phase='budget'; }
   else return toCB();
   render();
 }
@@ -1065,7 +1068,7 @@ function lockOpp(){
   if (c.choice && c.choice.aiPick) G.choice=c.choice.aiPick;
   G.passApplied=false;
   G.fiscalMove = aiMove();
-  if (isBudget()){ G.budgetNews = budgetHead(G.fiscalMove, G.passShare); G.phase='budget'; render(); }
+  if (isBudget()){ G.budgetNews = partyize(budgetHead(G.fiscalMove, G.passShare)); G.phase='budget'; render(); }
   else toCB();
 }
 const aiIss = () => last(G.E).C<.4 ? 'long' : 'bal';
@@ -1080,7 +1083,7 @@ function budgetHead(m, share){
   const p=last(G.E), moved=Math.abs(m.tax-p.tax)+Math.abs(m.base-p.base)+Math.abs(m.inv-p.inv)>.05;
   if (!moved) return spun()? 'Treasury Takes a Nap' : 'Budget Changes Nothing; Treasury Calls It "Discipline"';
   if (share>=.999) return fiscalHead(p, m, true);
-  return spun()? 'Lawmakers Take Budget for a Long Walk' : `Budget Passes With ${Math.round(share*100)}% of Plan Left; Rest Found in Committee Shredder`;
+  return spun()? 'Lawmakers Take Budget for a Long Walk' : `Government's Budget Passes With ${Math.round(share*100)}% of Plan Left; Opposition Feeds Rest to Shredder`;
 }
 function lockCB(){
   const i = G.pol.cbOut ? dovishRate(G.E) : +$('#rate').value;
@@ -1168,17 +1171,19 @@ function resolve(m){
   if (qn===2 && G.aiP){ const cb=G.aiP.cb, fs=G.aiP.fis; news.push(cb ? {h:`Profile: The Central Bank Chief Is ${AI_CB[cb].n.replace(/^an? /,'').replace(/\b\w/g,x=>x.toUpperCase())}`, s:`Two quarters in, the pattern is clear: your AI counterpart is ${AI_CB[cb].n}.`} : {h:`Profile: The Finance Minister Is ${AI_FIS[fs].n.replace(/^an? /,'').replace(/\b\w/g,x=>x.toUpperCase())}`, s:`Two quarters in, the pattern is clear: your AI counterpart is ${AI_FIS[fs].n}.`}); }
   if (r.status!=='OK') news.push({h:`${r.status.toUpperCase()}: Country in Trouble`, s:'A hard fail. The game will end in Collapse.'});
   let elect=null;
+  const P0 = parties();
   if (qn%6===0 && qn<=LEN() && r.status==='OK'){
     const res = runElection(pol, gauss()), wasIn=pol.inOffice;
     const playerWon = wasIn ? res.govWins : !res.govWins;
     pol.results.push({q:qn, gov:res.gov, seats:res.seats, wasIn, playerWon, govWon:res.govWins, blocs:{...pol.ap}});
-    if (res.govWins) pol.seats=res.seats; else { pol.seats=100-res.seats; if (!(isMulti() && G.multi.n===4)) pol.inOffice=!pol.inOffice; pol.qInOffice=0; pol.honey=2; for (const b of BLOCS) pol.ap[b.k]=52; }
+    if (res.govWins) pol.seats=res.seats; else { pol.seats=100-res.seats; if (!(isMulti() && G.multi.n===4)) pol.inOffice=!pol.inOffice; pol.qInOffice=0; pol.honey=2; pol.govP=P0.opp; pol.oppP=P0.gov; for (const b of BLOCS) pol.ap[b.k]=52; }
     if (isMulti()){ const oldFm=seatOf('fm'); let note=multiReshuffle(res.govWins, wasIn);
       if (G.reshuffle && !G.endless && qn>=LEN()){ applyReshuffle(oldFm); note=note.replace('is choosing a finance minister', `keeps ${pName(oldFm)} as finance minister`); }
       pol.results[pol.results.length-1].note=note; if (note) news.push({h:'Cabinet Shake-Up', s:note}); }
     elect = {res, wasIn, playerWon};
-    news.unshift({h: playerWon ? (wasIn? `Government Re-elected With ${res.seats} Seats; Promises Kept Count Remains Classified` : `Treasury Player Storms Back to Power With ${100-res.seats} Seats`) : (wasIn? `Government Falls: Opposition Wins ${100-res.seats} Seats, Inherits Every Problem` : `AI Government Hangs On With ${res.seats} Seats`), s:''});
+    news.unshift({h: res.govWins ? (spun() ? `${P0.gov} Hangs On With ${res.seats} Seats; ${P0.opp} Demands Recount of Its Feelings` : `${P0.gov} Re-elected With ${res.seats} Seats; Promises Kept Count Remains Classified`) : (spun() ? `${P0.opp} Storms to Power With ${100-res.seats} Seats; Finds Keys Under Mat` : `${P0.gov} Falls: ${P0.opp} Wins ${100-res.seats} Seats, Inherits Every Problem`), s:''});
   }
+  for (const n of news) n.h = partyize(n.h, P0);
   (G.log=G.log||[]).push({q:qn, qe:G.qe||'hold', iss:G.iss||'bal', auction:!!fx.auction, card:G.card, choice:G.choice, prev:{tax:p.tax,base:p.base,inv:p.inv,i:p.i}, m:{tax:m.tax,base:m.base,inv:m.inv,i:m.i},
     emPkg:!!G.emPkg, lolr:!!G.lolr, acting, aiGov:!wasIn, opp:oppHuman?G.oppAction:null, oppBloc:G.oppBloc, whip:G.whip, made:made.map(x=>({...x})), broken:broken.map(x=>({...x})),
     out:{pi:r.pi,y:r.y,u:r.u,C:r.C,d:r.d}, approval:approvalOverall(pol), seats:pol.seats, news:news.map(n=>n.h)});
