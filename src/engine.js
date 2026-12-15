@@ -60,10 +60,15 @@ function step(E, m, shock={}){
   r.rd = r.sh*r.i + (1-r.sh)*r.rl;      // short debt pays the policy rate right away
   r.d = p.d*(1+(r.rd-r.ng)/400) - r.pb/4;
   r.fg = Math.max(0, r.d*(r.rd-r.ng)/100 - r.pb);
-  const miss = Math.abs(r.pi-(shock.sup||0)-T);
+  // shock.credTgt: in an inherited crisis, markets judge progress (inflation a point below a year ago), not the final target
+  const lean = shock.credTgt!=null && r.rg>0; // the bank is leaning against inflation (positive real rate)
+  const supX = lean ? r.G : (shock.sup||0); // in scenarios markets look through the whole supply shock, if the bank is leaning against it
+  let dev = r.pi-supX-T;
+  if (lean && dev>0) dev = Math.max(0, r.pi-supX-Math.max(T, shock.credTgt));
+  const miss = Math.abs(dev);
   // markets also judge the reaction: inflation off target while the real rate leans the wrong way costs extra credibility
-  const gap = r.pi-(shock.sup||0)-T, behind = (gap>P.band && r.rg<=0) || (gap<-P.band && r.rg>=0);
-  r.C = Math.min(1,Math.max(0, p.C + P.cg + (shock.pegged ? 0 : (miss<=P.band ? P.cr : -P.cl*(miss-P.band)) - (behind ? P.cb : 0)) - (shock.lolr ? .1 : 0) - (shock.credHit||0) - (m.qe==='buy' && gap>P.band ? .03 : 0)));
+  const gap = dev, behind = (gap>P.band && r.rg<=0) || (gap<-P.band && r.rg>=0 && r.i>.05); // no blame for failing to cut below zero
+  r.C = Math.min(1,Math.max(0, p.C + P.cg + (shock.pegged ? 0 : (miss<=P.band ? P.cr : -P.cl*(miss-P.band)*(r.i<=.05 && gap<0 ? .5 : 1)) - (behind ? P.cb : 0)) - (shock.lolr ? .1 : 0) - (shock.credHit||0) - (m.qe==='buy' && gap>P.band ? .03 : 0)));
   r.loss = (r.pi-T)**2 + P.lam*r.y**2 + P.mu*r.fg;
   r.score = Math.max(P.base - r.loss, -P.base); // floor each quarter at -10 so totals stay readable
   r.status = r.d>P.dcrit ? 'Debt crisis' : r.pi>P.picrit ? 'Inflation crisis' : r.u>P.ucrit ? 'Depression' : 'OK';

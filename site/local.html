@@ -150,10 +150,15 @@ function step(E, m, shock={}){
   r.rd = r.sh*r.i + (1-r.sh)*r.rl;      // short debt pays the policy rate right away
   r.d = p.d*(1+(r.rd-r.ng)/400) - r.pb/4;
   r.fg = Math.max(0, r.d*(r.rd-r.ng)/100 - r.pb);
-  const miss = Math.abs(r.pi-(shock.sup||0)-T);
+  // shock.credTgt: in an inherited crisis, markets judge progress (inflation a point below a year ago), not the final target
+  const lean = shock.credTgt!=null && r.rg>0; // the bank is leaning against inflation (positive real rate)
+  const supX = lean ? r.G : (shock.sup||0); // in scenarios markets look through the whole supply shock, if the bank is leaning against it
+  let dev = r.pi-supX-T;
+  if (lean && dev>0) dev = Math.max(0, r.pi-supX-Math.max(T, shock.credTgt));
+  const miss = Math.abs(dev);
   // markets also judge the reaction: inflation off target while the real rate leans the wrong way costs extra credibility
-  const gap = r.pi-(shock.sup||0)-T, behind = (gap>P.band && r.rg<=0) || (gap<-P.band && r.rg>=0);
-  r.C = Math.min(1,Math.max(0, p.C + P.cg + (shock.pegged ? 0 : (miss<=P.band ? P.cr : -P.cl*(miss-P.band)) - (behind ? P.cb : 0)) - (shock.lolr ? .1 : 0) - (shock.credHit||0) - (m.qe==='buy' && gap>P.band ? .03 : 0)));
+  const gap = dev, behind = (gap>P.band && r.rg<=0) || (gap<-P.band && r.rg>=0 && r.i>.05); // no blame for failing to cut below zero
+  r.C = Math.min(1,Math.max(0, p.C + P.cg + (shock.pegged ? 0 : (miss<=P.band ? P.cr : -P.cl*(miss-P.band)*(r.i<=.05 && gap<0 ? .5 : 1)) - (behind ? P.cb : 0)) - (shock.lolr ? .1 : 0) - (shock.credHit||0) - (m.qe==='buy' && gap>P.band ? .03 : 0)));
   r.loss = (r.pi-T)**2 + P.lam*r.y**2 + P.mu*r.fg;
   r.score = Math.max(P.base - r.loss, -P.base); // floor each quarter at -10 so totals stay readable
   r.status = r.d>P.dcrit ? 'Debt crisis' : r.pi>P.picrit ? 'Inflation crisis' : r.u>P.ucrit ? 'Depression' : 'OK';
@@ -237,13 +242,17 @@ function budgetShare(pol, bipartisan){
   return clampN(s, .25, 1);
 }
 // confidence-vote trigger check after a quarter resolves
-function checkConfidence(E, pol, qn, cardTrigger){
+function checkConfidence(E, pol, qn, cardTrigger, o={}){
   const P=E.P, r=E.h[E.h.length-1];
-  pol.missStreak = Math.abs(r.pi-P.tgt)>1.5 ? pol.missStreak+1 : 0;
+  // o.pegged: rates are set by the peg, so misses don't count. o.scenario: judge the chief against the crisis it inherited.
+  const yearAgo=E.h[Math.max(0,E.h.length-5)], improving = Math.abs(r.pi-P.tgt) < Math.abs(yearAgo.pi-P.tgt)-.5;
+  pol.missStreak = (!o.pegged && Math.abs(r.pi-P.tgt)>1.5 && !(o.scenario && improving)) ? pol.missStreak+1 : 0;
   if (pol.cbOut || pol.votePending || qn-pol.lastVote<4) return false;
+  if (o.scenario && qn<=4) return false; // a new chief gets a year in a crisis they inherited
+  const faith = o.scenario ? Math.min(.25, P.C0-.15) : .25;
   let reason='';
   if (pol.missStreak>=4) reason='Inflation has missed target by more than 1.5 points for a year';
-  else if (r.C<.25) reason='Markets have lost faith in the central bank';
+  else if (r.C<faith) reason='Markets have lost faith in the central bank';
   else if (cardTrigger) reason='The opposition\'s "Rates Too High!" campaign forced a vote';
   if (reason){ pol.votePending=true; pol.voteReason=reason; return true; }
   return false;
@@ -369,17 +378,17 @@ Object.assign(CARDS, {
 });
 const SCEN = {
   depression:{title:'The Long Slide', era:'The Great Depression, United States', years:'1929–1933', profile:'mid', len:16,
-    tierAdj:-229, start:{i:5, pi:0, C:.6, d:16, imb:2.8, y:1}, peg:{anchor:5, name:'gold standard'}, crit:{ucrit:20},
+    tierAdj:-184, start:{i:5, pi:0, C:.6, d:16, imb:2.8, y:1}, peg:{anchor:5, name:'gold standard'}, crit:{ucrit:20},
     script:{2:'sc_crash', 4:'sc_tariff', 6:'bankrun', 10:'sc_goldrun', 15:'sc_holiday'},
     intro:'A decade of boom has share prices at records, and the currency is tied to gold. Bankers say the good times are permanent.',
     reveal:['This was the start of the Great Depression in the United States. Stocks crashed on Black Thursday and Black Tuesday in October 1929, falling 25% in two days.','The Smoot-Hawley Tariff was signed in June 1930 and trading partners retaliated. A banking crisis began in November 1930, with over 800 banks closed by January 1931. In late 1931 the Fed raised rates to defend the currency while over 2,100 banks were suspended.','By the inauguration on March 4, 1933, unemployment had reached 25%, and a national bank holiday began on March 6.']},
   oil:{title:'Black Gold', era:'The first oil shock, United States', years:'1971–1975', profile:'mid', len:16,
-    tierAdj:-224, start:{i:5, pi:4.5, C:.6, d:35, y:.5}, crit:{picrit:18},
+    tierAdj:-62, start:{i:5, pi:4.5, C:.6, d:35, y:.5}, crit:{picrit:18},
     script:{1:'sc_controls', 10:'sc_embargo'},
     intro:'Inflation is creeping up and the government has just frozen wages and prices. The fuel that runs the economy comes from abroad.',
     reveal:['This was the United States from 1971 to 1975. On August 15, 1971, the government froze wages and prices and ended the dollar\'s convertibility into gold; exchange rates went from fixed to floating over 1972 and 1973.','War began on October 6, 1973, and Arab oil producers announced an embargo on October 19. Oil reached $11.65 a barrel in January 1974, up from $2.90 before the embargo. Inflation hit 11% in 1974.','A recession ran from November 1973 to March 1975, and unemployment peaked at 9% in May 1975.']},
   volcker:{title:'Breaking the Fever', era:'The Great Disinflation, United States', years:'1979–1982', profile:'mid', len:14,
-    tierAdj:-306, start:{i:10, pi:10, C:.25, d:30, y:.5}, crit:{picrit:18},
+    tierAdj:-140, start:{i:10, pi:10, C:.25, d:30, y:.5}, crit:{picrit:18},
     script:{1:'oil', 3:'sc_slump', 6:'oil', 9:'sc_slump2'},
     intro:'Inflation has been high for a decade and nobody believes it will come down. A new central bank chief has just taken the job.',
     reveal:['This was the United States under Fed chair Paul Volcker, who took office in August 1979. Iran\'s revolution had set off a second oil shock: oil went from about $13 a barrel in mid-1979 to $34 by mid-1980.','On October 6, 1979, the Fed switched to controlling bank reserves and money growth. A recession ran from January to July 1980, the funds rate hit a record 20% late that year, and a deeper recession followed from July 1981 to November 1982.','Unemployment peaked at 10.8% in November and December 1982, and CPI inflation was below 4% by the end of the year.']},
@@ -389,17 +398,17 @@ const SCEN = {
     intro:'Share and land prices have tripled in a few years. Everyone is rich on paper, and the central bank has kept rates low.',
     reveal:['This was Japan\'s bubble. The Bank of Japan began raising rates from 2.5% in May 1989, and the Nikkei closed at its all-time high of 38,915.87 on December 29, 1989.','Rate hikes ended at 6% in August 1990; on October 1 the Nikkei fell below 20,000, about half its peak. In July 1991 a bank failed and needed deposit-insurance help for the first time.','What followed became the "lost decade": a tax rise in 1997, public money for 21 major banks in 1998, falling prices from mid-1998, zero interest rates from February 1999, and quantitative easing from March 2001.']},
   peg:{title:'One to One', era:'Argentina\'s convertibility crisis', years:'1998–2002', profile:'emerging', len:16,
-    tierAdj:-104, start:{i:6, pi:1, C:.45, d:40, y:-.5}, peg:{anchor:6, name:'one-to-one dollar peg'}, crit:{ucrit:22, dcrit:200},
+    tierAdj:-178, start:{i:6, pi:1, C:.45, d:40, y:-.5}, peg:{anchor:6, name:'one-to-one dollar peg'}, crit:{ucrit:22, dcrit:200},
     script:{1:'sc_slump', 10:'sc_attack', 14:'sc_freeze', 15:'sc_float'},
     intro:'The currency has been worth exactly one dollar for years, and that promise ended hyperinflation. Now the economy is sliding and the peg ties the central bank\'s hands.',
     reveal:['This was Argentina. The peso had been convertible one-to-one with the dollar since 1991, and a depression began in mid-1998. Deposit flight began during a political crisis in October 2000.','A bank run accelerated on November 28, 2001. Withdrawals were capped at 250 pesos or dollars a week from December 1, the IMF suspended $1.3 billion in aid, the president resigned on December 20, and the country defaulted in the last week of December, one of the largest sovereign defaults in history.','The convertibility law was repealed on January 6, 2002, the peso was devalued, and dollar deposits were forcibly converted at 1.4 pesos per dollar in February.']},
   gfc:{title:'Too Big to Fail', era:'The global financial crisis, United States', years:'2007–2009', profile:'large', len:10,
-    tierAdj:-67, start:{i:5.25, pi:2.5, C:.8, d:62, imb:2.9, y:.5},
+    tierAdj:-63, start:{i:5.25, pi:2.5, C:.8, d:62, imb:2.9, y:.5},
     script:{1:'sc_subprime', 3:'bankrun', 5:'sc_lehman', 7:'bipartisan'},
     intro:'A housing boom built on easy mortgages is starting to crack. The banks say the losses are contained.',
     reveal:['This was the United States financial crisis. Subprime failures spread in 2007, and the Fed began cutting from 5.25% in September; the rate was 3% by January 30, 2008. Bear Stearns was sold to JPMorgan in a Fed-backed rescue in March.','In September 2008 Fannie Mae and Freddie Mac were taken over, Lehman Brothers filed for bankruptcy, AIG got an $85 billion rescue, and the House rejected the first bailout bill. The $700 billion TARP was signed on October 3, quantitative easing began in November, and the rate was cut to 0 to 0.25% on December 16.','A $787 billion stimulus passed in February 2009, and unemployment peaked at 10.0%.']},
   transitory:{title:'Transitory', era:'The post-pandemic inflation, United States', years:'2022–2023', profile:'large', len:8,
-    tierAdj:-154, start:{i:.25, pi:6, C:.7, d:95, y:1},
+    tierAdj:-43, start:{i:.25, pi:6, C:.7, d:95, y:1},
     script:{1:'oil', 5:'sc_svb'},
     intro:'Rates are near zero and prices are rising faster than in decades. Officials have been calling it temporary.',
     reveal:['This was the United States in 2022 and 2023. Russia invaded Ukraine in February 2022, adding an energy shock, and the Fed made its first hike, 0.25 points, on March 16.','A 0.75-point hike on June 15 was the largest since 1994, and CPI inflation peaked at 9.1% that June. Silicon Valley Bank failed on March 10, 2023; deposits were guaranteed beyond the insured limit two days later, and the Fed still raised rates on March 22.','By July 2023 the rate was 5.25 to 5.5% after 11 hikes, and inflation was 3% in June.']}
@@ -708,6 +717,7 @@ function resolve(m){
   else if (pol.inOffice && isBudget() && !G.passApplied) m = {...m, ...passBudget(m)};
   const fx = cardFx(c, G.choice);
   const pegNews=[];
+  if (G.scen){ const ya=q(E, Math.max(0, qn-4)); fx.credTgt = ya.pi-1; }
   if (G.peg && G.peg.on){
     if (c.pegUp){ G.peg.anchor += c.pegUp; }
     m = {...m, i:G.peg.anchor}; fx.pegged=true;
@@ -759,14 +769,15 @@ function resolve(m){
   updateApproval(E, pol, mods);
   pol.minRetirees = Math.min(pol.minRetirees??100, pol.inOffice?pol.ap.retirees:100);
   if (pol.votePending){
-    const aiGov = r.C<.25 ? 'against' : 'for';
+    const faith = G.scen ? Math.min(.25, E.P.C0-.15) : .25;
+    const aiGov = (r.C<faith && (r.pi>E.P.tgt+1.5 || r.i>E.P.rs+E.P.tgt)) ? 'against' : 'for'; // the AI blames the bank for inflation or tight money, not for a slump it can't fix
     const v = holdConfidenceVote(E, pol, qn, pol.inOffice?G.whip:aiGov, pol.inOffice?undefined:G.whip);
     news.push({h: v.removed ? (spun()?'Central Bank Gets a New Boss Who Says Yes':`Central Bank Chief Ousted, ${v.against} to ${v.forV}; Replacement "Loves Low Rates"`) : (spun()?'Central Bank Chief Clings On':`Central Bank Chief Survives, ${v.forV} to ${v.against}; Thank-You Notes Notably Short`),
       s:`${v.reason}. ${pol.inOffice?'The governing party':'The opposition'}, on the Treasury player's orders, voted ${G.whip==='against'?'to remove the chief':'to keep the chief'}.`});
     if (G.whip==='against' && pol.inOffice) news.push({h: spun()?'Et Tu, Treasury?':'Government Orders Party to Oust Its Own Central Banker; Friendship Status Unclear', s:''});
   }
   if (pol.cbOut && qn-pol.cbOut.since>=4 && Math.abs(r.pi-E.P.tgt)<=1){ pol.cbOut=null; news.push({h:'Old Central Bank Chief Returns as Inflation Settles; Acting Chief Takes Long Vacation', s:'The central bank player is back at the desk.'}); }
-  if (checkConfidence(E, pol, qn, G.card==='ratesHigh')) news.push({h:'Lawmakers to Vote on Central Bank Chief; Chief Updates Resume', s:pol.voteReason+'. The vote is held next quarter.'});
+  if (checkConfidence(E, pol, qn, G.card==='ratesHigh', {pegged:!!(G.peg&&G.peg.on), scenario:!!G.scen})) news.push({h:'Lawmakers to Vote on Central Bank Chief; Chief Updates Resume', s:pol.voteReason+'. The vote is held next quarter.'});
   news.push(...pnews, ...pegNews);
   if (r.status!=='OK') news.push({h:`${r.status.toUpperCase()}: Country in Trouble`, s:'A hard fail. The game will end in Collapse.'});
   let elect=null;

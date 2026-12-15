@@ -58,13 +58,17 @@ function budgetShare(pol, bipartisan){
   return clampN(s, .25, 1);
 }
 // confidence-vote trigger check after a quarter resolves
-function checkConfidence(E, pol, qn, cardTrigger){
+function checkConfidence(E, pol, qn, cardTrigger, o={}){
   const P=E.P, r=E.h[E.h.length-1];
-  pol.missStreak = Math.abs(r.pi-P.tgt)>1.5 ? pol.missStreak+1 : 0;
+  // o.pegged: rates are set by the peg, so misses don't count. o.scenario: judge the chief against the crisis it inherited.
+  const yearAgo=E.h[Math.max(0,E.h.length-5)], improving = Math.abs(r.pi-P.tgt) < Math.abs(yearAgo.pi-P.tgt)-.5;
+  pol.missStreak = (!o.pegged && Math.abs(r.pi-P.tgt)>1.5 && !(o.scenario && improving)) ? pol.missStreak+1 : 0;
   if (pol.cbOut || pol.votePending || qn-pol.lastVote<4) return false;
+  if (o.scenario && qn<=4) return false; // a new chief gets a year in a crisis they inherited
+  const faith = o.scenario ? Math.min(.25, P.C0-.15) : .25;
   let reason='';
   if (pol.missStreak>=4) reason='Inflation has missed target by more than 1.5 points for a year';
-  else if (r.C<.25) reason='Markets have lost faith in the central bank';
+  else if (r.C<faith) reason='Markets have lost faith in the central bank';
   else if (cardTrigger) reason='The opposition\'s "Rates Too High!" campaign forced a vote';
   if (reason){ pol.votePending=true; pol.voteReason=reason; return true; }
   return false;
