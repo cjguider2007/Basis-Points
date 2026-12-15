@@ -17,7 +17,7 @@ service cloud.firestore {
       allow update: if signedIn() && (
         request.auth.uid in resource.data.uids
         || (resource.data.status == 'lobby'
-            && resource.data.uids.size() < 2
+            && resource.data.uids.size() < resource.data.get('np', 2)
             && request.resource.data.uids == resource.data.uids.concat([request.auth.uid])
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uids', 'roles', 'names'])));
       allow delete: if false;
@@ -29,11 +29,14 @@ service cloud.firestore {
           && request.resource.data.by == request.auth.uid
           && (game(g).roles[request.auth.uid] == m.split('_')[1]
               || request.time.toMillis() > game(g).deadline);   // fill in for a player whose clock ran out
-        // Readable by its writer, or by the other player once both moves for that quarter exist.
+        // Readable by its writer; by the finance minister for the prime minister's plan;
+        // by everyone once the quarter's budget and rate are both sealed.
         allow read: if signedIn() && request.auth.uid in game(g).uids && (
           resource.data.by == request.auth.uid
           || game(g).status == 'ended'
-          || (moveExists(g, m.split('_')[0] + '_fiscal') && moveExists(g, m.split('_')[0] + '_cb')));
+          || (m.split('_')[1] == 'pm' && game(g).roles[request.auth.uid] == 'fm')
+          || (moveExists(g, m.split('_')[0] + '_fiscal') && moveExists(g, m.split('_')[0] + '_cb'))
+          || (moveExists(g, m.split('_')[0] + '_fm') && moveExists(g, m.split('_')[0] + '_cb')));
         allow update, delete: if false;
       }
 

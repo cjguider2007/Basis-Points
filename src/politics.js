@@ -43,7 +43,7 @@ function updateApproval(E, pol, mods={}){
     let a = pol.ap[b.k] + POL.speed*(t[b.k]-pol.ap[b.k]) + (mods.all||0) + ((mods.bloc||{})[b.k]||0);
     pol.ap[b.k] = clampN(a, 2, 98);
   }
-  if (!pol.inOffice){ pol.qInOffice++; if (pol.honey>0) pol.honey--; return null; } // the human player is the opposition: no AI attack ads
+  if (!pol.inOffice || pol.humanOpp){ pol.qInOffice++; if (pol.honey>0) pol.honey--; return null; } // the human player is the opposition: no AI attack ads
   // opposition attack ads hit the least happy large bloc
   const big = BLOCS.filter(b=>pol.sizes[b.k]>=20).sort((x,y)=>pol.ap[x.k]-pol.ap[y.k])[0];
   pol.ap[big.k] = clampN(pol.ap[big.k]-POL.attack, 2, 98);
