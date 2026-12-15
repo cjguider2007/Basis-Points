@@ -2,8 +2,8 @@
 
 A two-player macroeconomics game: one player runs the central bank, the other runs the Treasury of a fictional country.
 
-- **Play online:** https://cjguider2007.github.io/basis-points/ (Google sign-in, invite a friend with a code)
-- **One-screen version:** https://cjguider2007.github.io/basis-points/local.html (pass the device, or play solo against the AI)
+- **Play online:** https://cjguider2007.github.io/Basis-Points/ (Google sign-in, invite a friend with a code)
+- **One-screen version:** https://cjguider2007.github.io/Basis-Points/local.html (pass the device, or play solo against the AI)
 
 ## Layout
 - `site/` is what gets published. Every push to `main` publishes it through GitHub Actions.
