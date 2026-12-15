@@ -47,7 +47,10 @@ function firebaseBackend(){
     },
     async getStats(uid){ const s=await F.getDoc(F.doc(db,'users',uid)); return s.exists()?s.data():null; },
     async myGames(uid){ const s=await F.getDocs(F.collection(db,'users',uid,'games')); return s.docs.map(d=>({id:d.id, ...d.data()})).sort((a,b)=>b.at-a.at); },
-    async deleteData(uid){ const s=await F.getDocs(F.collection(db,'users',uid,'games')); for (const d of s.docs) await F.deleteDoc(d.ref); await F.deleteDoc(F.doc(db,'users',uid)); }
+    async saveBoard(id, e){ const r=F.doc(db,'leaderboard',id); await F.runTransaction(db, async tx => { const s=await tx.get(r); if (s.exists() && s.data().quarters>=e.quarters) return; tx.set(r, e); }); },
+    async getBoard(diff){ const s=await F.getDocs(F.query(F.collection(db,'leaderboard'), F.where('diff','==',diff))); return s.docs.map(d=>d.data()); },
+    async deleteData(uid){ for (const d of ['easy','normal','hard']) for (const m of ['solo','duo']) { try { await F.deleteDoc(F.doc(db,'leaderboard',`${uid}_${d}_${m}`)); } catch(e){} }
+      const s=await F.getDocs(F.collection(db,'users',uid,'games')); for (const d of s.docs) await F.deleteDoc(d.ref); await F.deleteDoc(F.doc(db,'users',uid)); }
   };
 }
 // Test backend: a tiny local server holds the data; this mimics the Firestore rules so two tabs can play.
@@ -71,10 +74,13 @@ function mockBackend(user){
     async saveResult(uid,gid,rec,name){ try { await api('create',{k:`users/${uid}/games/${gid}`, v:rec}); } catch(e){ return; } await api('put',{k:'users/'+uid, v:bumpStats((await get('users/'+uid))||{}, rec, name)}); },
     async getStats(uid){ return get('users/'+uid); },
     async myGames(uid){ const l=await api('list',{prefix:`users/${uid}/games/`}); return l.map(x=>({id:x.k.split('/').pop(), ...x.v})).sort((a,b)=>b.at-a.at); },
-    async deleteData(uid){ const l=await api('list',{prefix:`users/${uid}`}); for (const x of l) await api('del',{k:x.k}); }
+    async saveBoard(id,e){ const o=await get('leaderboard/'+id); if (o && o.quarters>=e.quarters) return; await api('put',{k:'leaderboard/'+id, v:e}); },
+    async getBoard(diff){ const l=await api('list',{prefix:'leaderboard/'}); return l.map(x=>x.v).filter(v=>v.diff===diff); },
+    async deleteData(uid){ const l=(await api('list',{prefix:`users/${uid}`})).concat(await api('list',{prefix:`leaderboard/${uid}_`})); for (const x of l) await api('del',{k:x.k}); }
   };
 }
 function bumpStats(st, rec, name){
+  if (rec.endless) return {...st, name, played:(st.played||0)+1, bestEndless:Math.max(st.bestEndless||0, rec.quarters), byRole:st.byRole||{}, wins:st.wins||0, best:st.best??null, updated:rec.at};
   const by = {...(st.byRole||{})}; const r = {...(by[rec.role]||{played:0,wins:0})}; r.played++; if (rec.won) r.wins++; by[rec.role]=r;
   return {name, played:(st.played||0)+1, wins:(st.wins||0)+(rec.won?1:0), best:Math.max(st.best??-1e9, rec.total), byRole:by, updated:rec.at};
 }
@@ -108,26 +114,27 @@ function adopt(state){ // replace local G with the shared state, keeping my secr
 
 /* ---------- lobby actions ---------- */
 async function createGame(){
-  const rl=$('#o-role').value, pr=$('#o-pr').value, df=$('#o-df').value;
+  const rl=$('#o-role').value, pr=$('#o-pr').value, df=$('#o-df').value, kind=$('#o-kind').value;
+  if (kind.startsWith('chain')){ lobbyMsg='Campaign mode is solo only for now. Pick a single scenario to play it with a friend.'; return showLobby(); }
   const myRole = rl==='random' ? cryptoPick(['fiscal','cb']) : rl;
   const id=randomId(), code=randomCode();
-  await B.createGame(id, {code, status:'lobby', hostUid:me.uid, uids:[me.uid], roles:{[me.uid]:myRole}, names:{[me.uid]:me.name}, profile:pr, diff:df, ver:0, q:0, state:'', fiscalLockedQ:0, budget:'', deadline:0, created:Date.now()});
+  await B.createGame(id, {code, status:'lobby', hostUid:me.uid, uids:[me.uid], roles:{[me.uid]:myRole}, names:{[me.uid]:me.name}, profile:pr, diff:df, kind, ver:0, q:0, state:'', fiscalLockedQ:0, budget:'', deadline:0, created:Date.now()});
   openGame(id);
 }
-function startSolo(){
-  const BP=P(), rl=$('#o-role').value, pr=$('#o-pr').value, df=$('#o-df').value;
-  const r = rl==='random' ? cryptoPick(['fiscal','cb']) : rl, md = r==='fiscal'?'soloF':'soloC';
+function startSolo(opt){
+  const BP=P(), o = opt || {role:$('#o-role').value, profile:$('#o-pr').value, diff:$('#o-df').value, kind:$('#o-kind').value};
+  const r = o.role==='random' ? cryptoPick(['fiscal','cb']) : o.role, md = r==='fiscal'?'soloF':'soloC';
+  let kind=o.kind; if (kind==='chain-new'){ try { localStorage.removeItem(chainKey()); } catch(e){} kind='chain'; }
   solo=true; endReady=false; saved=false; notice='';
   setG({seed: crypto.getRandomValues(new Uint32Array(1))[0]||1});
-  const g = {phase: md==='soloC'?'agenda-cb':'agenda-fiscal', mode:md, profile:pr, diff:df, seed:G().seed, qn:1, E:BP.newEconomy(pr,df), later:{}, used:{}, log:[], moves:[], iss:'bal', qe:'hold', read:{}, news:[], budgetNews:null, soloId:randomId()};
-  setG(g);
-  g.pol = BP.newPolitics(pr, BP.pick);
-  g.est = {rs:g.E.P.rs + BP.DIFFICULTY[df].est*BP.gauss(), nairu:g.E.P.nairu + BP.DIFFICULTY[df].est*BP.gauss()};
+  const g = BP.setupGame({mode:md, profile:o.profile, diff:o.diff, kind, seed:G().seed, chainProg: kind==='chain' ? BP.chainProgress() : null});
+  g.soloId=randomId();
   g.agenda = {fiscal:cryptoPick(BP.AGENDAS.fiscal).id, cb:cryptoPick(BP.AGENDAS.cb).id};
-  g.card = BP.draw(); g.next = BP.draw(); if (BP.CARDS[g.card].pol==='bipartisan') g.pol.bipartisan=true;
-  g.news = [{h:'Basis Points Daily Launches; Economy Assumes It Is Fine', s:`You run the ${ROLE_NAME[r]}; an AI runs the ${ROLE_NAME[r==='fiscal'?'cb':'fiscal']}. Elections come after Q6 and Q12. No clock in solo games.`}];
+  g.news[0].s += ` You run the ${ROLE_NAME[r]}; an AI runs the ${ROLE_NAME[r==='fiscal'?'cb':'fiscal']}. No clock in solo games.`;
+  g.phase = md==='soloC'?'agenda-cb':'agenda-fiscal';
   render();
 }
+const chainKey = () => 'bp_chain_'+(me?me.uid:'x');
 function resumeSolo(){ try { const g=JSON.parse(localStorage.getItem('bp_solo_'+me.uid)); if (!g) return; solo=true; endReady=false; saved=false; setG(g); render(); } catch(e){} }
 const soloSaved = () => { try { return !!localStorage.getItem('bp_solo_'+me.uid); } catch(e){ return false; } };
 async function joinGame(code){
@@ -153,13 +160,11 @@ async function cancelGame(){ if (gdoc && gdoc.status==='lobby') await B.updateGa
 async function startAsHost(){
   const BP=P(), d=gdoc;
   setG({seed: crypto.getRandomValues(new Uint32Array(1))[0]||1});
-  const g = {phase:'front', mode:'duo', online:true, profile:d.profile, diff:d.diff, seed:G().seed, qn:1, E:BP.newEconomy(d.profile,d.diff), later:{}, used:{}, log:[], moves:[], iss:'bal', qe:'hold', read:{}, news:[], budgetNews:null};
-  setG(g);
-  g.pol = BP.newPolitics(d.profile, BP.pick);
-  g.est = {rs:g.E.P.rs + BP.DIFFICULTY[d.diff].est*BP.gauss(), nairu:g.E.P.nairu + BP.DIFFICULTY[d.diff].est*BP.gauss()};
-  g.card = BP.draw(); g.next = BP.draw(); if (BP.CARDS[g.card].pol==='bipartisan') g.pol.bipartisan=true;
-  g.news = [{h:'Basis Points Daily Launches; Economy Assumes It Is Fine', s:`${d.names[d.uids.find(u=>d.roles[u]==='fiscal')]} runs the Treasury; ${d.names[d.uids.find(u=>d.roles[u]==='cb')]} runs the central bank. The Treasury moves first each quarter. Elections come after Q6 and Q12. Each turn has a 5-minute clock.`}];
-  try { await B.publish(gid, 0, {state:publicState(), ver:1, q:1, status:'playing', fiscalLockedQ:0, budget:'', deadline:Date.now()+TURN_MS}); } catch(e){ /* the other tab started it */ }
+  const g = BP.setupGame({mode:'duo', profile:d.profile, diff:d.diff, kind:d.kind||'standard', seed:G().seed});
+  g.online=true;
+  const fN=d.names[d.uids.find(u=>d.roles[u]==='fiscal')], cN=d.names[d.uids.find(u=>d.roles[u]==='cb')];
+  g.news[0].s = `${fN} runs the Treasury; ${cN} runs the central bank. ` + g.news[0].s + ' Each turn has a 5-minute clock.';
+  try { await B.publish(gid, 0, {state:publicState(), ver:1, q:1, phase:'front', status:'playing', fiscalLockedQ:0, budget:'', deadline:Date.now()+TURN_MS}); } catch(e){ /* the other tab started it */ }
 }
 async function ensureAgenda(){
   if (myAgenda) return;
@@ -191,6 +196,7 @@ async function onGame(d){
     applyLock();
     return render();
   }
+  if (G() && G().phase==='extend'){ if (gdoc.uids.every(u=>gdoc[`ext_${u}`]!=null)) decideExtend(false); return render(); }
   if (applyLock()) render(); else updTimer();
 }
 async function rejoinPhase(g){
@@ -223,7 +229,7 @@ async function fiscalDone(){
 }
 async function cbDone(i){
   const g=G(); if (busy) return; busy=true;
-  const cb={i, lolr:!!g.lolr, qe:g.qe||'hold', pend:(g.pend||{}).cb||null};
+  const cb={i, lolr:!!g.lolr, qe:g.qe||'hold', pend:(g.pend||{}).cb||null, breakPeg:!!g.breakPeg};
   try { await B.createMove(gid, `${g.qn}_cb`, {by:me.uid, role:'cb', q:g.qn, data:JSON.stringify(cb), at:Date.now()}); }
   catch(e){ busy=false; notice='Your decision could not be sent; the clock had run out.'; return render(); }
   await resolveQuarter(cb); busy=false;
@@ -234,15 +240,13 @@ async function resolveQuarter(cb){
   if (!fm){ notice='Waiting for the Treasury move to arrive…'; setTimeout(()=>resolveQuarter(cb), 1500); return; }
   const f=JSON.parse(fm.data), g=adopt(d.state);
   Object.assign(g, {fiscalMove:f.fiscalMove, choice:f.choice, whip:f.whip, iss:f.iss, emPkg:f.emPkg, passShare:f.passShare, passApplied:f.passApplied, budgetNews:f.budgetNews, oppAction:f.oppAction, oppBloc:f.oppBloc, seed:f.seed, pol:f.pol});
-  g.pend={fiscal:f.pend, cb:cb.pend}; g.lolr=cb.lolr; g.qe=cb.qe;
+  g.pend={fiscal:f.pend, cb:cb.pend}; g.lolr=cb.lolr; g.qe=cb.qe; g.breakPeg=!!cb.breakPeg;
   setG(g);
   P().resolve({...g.fiscalMove, i:cb.i});   // runs the engine and renders the result
   const ng=G();
   try {
-    await B.publish(gid, d.ver, {state:publicState(), ver:d.ver+1, q:ng.qn, status: ng.phase==='end'?'ended':'playing', fiscalLockedQ:0, budget:'', deadline:Date.now()+TURN_MS});
-    localVer=d.ver+1;
-    if (ng.phase==='end'){ await loadEnd(); render(); }
-  } catch(e){ console.warn('publish', e); localVer=-1; if (gdoc) onGame(gdoc); }
+    await publishNow(d); return;
+  } catch(e){ console.warn('publish', e); }
 }
 // defaults when the clock runs out
 async function defaultFiscal(){
@@ -256,7 +260,7 @@ async function defaultFiscal(){
 }
 async function defaultCB(){
   const g=adopt(gdoc.state), r=P().last(g.E);
-  const cb={i:r.i, lolr:false, qe:'hold', pend:null};
+  const cb={i:g.peg&&g.peg.on?g.peg.anchor:r.i, lolr:false, qe:'hold', pend:null, breakPeg:false};
   try { await B.createMove(gid, `${g.qn}_cb`, {by:me.uid, role:'cb', q:g.qn, data:JSON.stringify(cb), at:Date.now(), auto:true}); }
   catch(e){ return; }
   notice='The central bank ran out of time, so the rate was held.';
@@ -269,6 +273,7 @@ async function tick(){
   if (Date.now() < gdoc.deadline + GRACE_MS) return;
   const q=gdoc.q; firing=true;
   try {
+    if (gdoc.phase==='extend'){ await decideExtend(true); return; }
     if (gdoc.fiscalLockedQ!==q && role()==='cb') await defaultFiscal();
     else if (gdoc.fiscalLockedQ===q && role()==='fiscal') await defaultCB();
   } finally { firing=false; }
@@ -279,7 +284,7 @@ function updTimer(){
   const s=Math.ceil(t/1000); el.textContent=`${turnLabel()} · ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
   el.classList.toggle('low', s<=60);
 }
-function turnLabel(){ if (!gdoc) return ''; const mine = (gdoc.fiscalLockedQ===gdoc.q) === (role()==='cb'); return mine ? 'Your turn' : `${ROLE_NAME[gdoc.fiscalLockedQ===gdoc.q?'cb':'fiscal']}'s turn`; }
+function turnLabel(){ if (!gdoc) return ''; if (gdoc.phase==='extend') return 'Vote to continue'; const mine = (gdoc.fiscalLockedQ===gdoc.q) === (role()==='cb'); return mine ? 'Your turn' : `${ROLE_NAME[gdoc.fiscalLockedQ===gdoc.q?'cb':'fiscal']}'s turn`; }
 
 /* ---------- end of game ---------- */
 async function loadEnd(){
@@ -291,12 +296,28 @@ async function loadEnd(){
   if (!saved){ saved=true; saveStats(g).catch(e=>console.warn('stats',e)); }
 }
 async function saveStats(g){
-  const BP=P(), t=BP.totals(g.E, g.played), a=BP.AGENDAS[role()].find(x=>x.id===g.agenda[role()]);
+  const BP=P(), t=BP.totals(g.E, g.played);
+  if (g.endless){
+    const rec={role:role(), endless:true, quarters:g.played, total:Math.round(t.inPlay*10)/10, won:false, tier:`Endless: ${g.played} quarters`, profile:g.profile, diff:g.diff, at:Date.now(), vs:solo?'AI':(gdoc.names[other()]||''), solo, state:publicState()};
+    await B.saveResult(me.uid, solo?g.soloId:gid, rec, me.name);
+    await B.saveBoard(`${me.uid}_${g.diff}_${solo?'solo':'duo'}`, {uid:me.uid, name:me.name, quarters:g.played, avg:Math.round((g.played?t.inPlay/g.played:0)*10)/10, diff:g.diff, mode:solo?'solo':'duo', role:role(), profile:g.profile, vs:rec.vs, at:rec.at});
+    board[g.diff]=null; loadBoard(g.diff);
+    return;
+  }
+  const a=BP.AGENDAS[role()].find(x=>x.id===g.agenda[role()]);
   const won = ['Golden Age','Steady Hands','Muddled Through'].includes(t.tier) && t.fails===0 && a.check(g.E,g);
   const rec = {role:role(), won, tier:t.tier, total:Math.round(t.total*10)/10, profile:g.profile, diff:g.diff, at:Date.now(), vs:solo?'AI':(gdoc.names[other()]||''), solo, goal:a.t, state:publicState()};
   await B.saveResult(me.uid, solo?g.soloId:gid, rec, me.name);
 }
 
+/* ---------- leaderboard ---------- */
+const board={}, boardLoading={}; let boardDiff='normal';
+async function loadBoard(diff){ if (boardLoading[diff]) return; boardLoading[diff]=true; try { const l=await B.getBoard(diff); board[diff]=l.sort((a,b)=>b.quarters-a.quarters||b.avg-a.avg).slice(0,10); } catch(e){ board[diff]=[]; console.warn(e); } boardLoading[diff]=false; if (['o-lobby','end'].includes(G()&&G().phase)) render(); }
+function boardHtml(diff){
+  const l=board[diff]; if (!l){ loadBoard(diff); return '<p class="note">Loading…</p>'; }
+  if (!l.length) return '<p class="note">No runs yet on this difficulty.</p>';
+  return `<ol class="board">${l.map(e=>`<li><b>${e.quarters}</b> quarters · ${esc(e.name)} ${e.mode==='duo'?`+ ${esc(e.vs||'')}`:'(solo)'} · avg ${P().f1(e.avg)}</li>`).join('')}</ol>`;
+}
 /* ---------- views ---------- */
 function vSignin(){
   return `<section class="paper"><div class="mast"><span>Online edition</span><h1>Basis Points</h1><span>Two players, two screens</span></div>
@@ -311,7 +332,7 @@ function vSignin(){
 function vLobby(){
   const BP=P(); let resume='';
   const pj = params.get('join')||'';
-  const st = stats ? `<p>Played <b>${stats.played}</b> · won <b>${stats.wins}</b> (${stats.played?Math.round(stats.wins/stats.played*100):0}%) · best score <b>${BP.f1(stats.best)}</b></p>
+  const st = stats ? `<p>Played <b>${stats.played}</b> · won <b>${stats.wins}</b> (${stats.played?Math.round(stats.wins/stats.played*100):0}%) · best score <b>${stats.best==null?'–':BP.f1(stats.best)}</b></p>
       <p class="note">As Treasury: ${(stats.byRole?.fiscal?.wins)||0} of ${(stats.byRole?.fiscal?.played)||0} won · As central bank: ${(stats.byRole?.cb?.wins)||0} of ${(stats.byRole?.cb?.played)||0} won</p>` : '<p class="note">No finished games yet.</p>';
   const hist = (history||[]).slice(0,10).map((h,k)=>`<li>${new Date(h.at).toLocaleDateString()} · ${ROLE_NAME[h.role]} vs ${esc(h.vs||'?')} · ${esc(h.tier)} · ${h.won?'<b>won</b>':'lost'} <button class="alt2 sm" data-replay="${k}">Replay</button></li>`).join('');
   return `<section class="paper"><div class="mast"><span>Signed in as ${esc(me.name)}</span><h1>Basis Points</h1><span><button class="alt2 sm" id="o-signout">Sign out</button></span></div>
@@ -319,6 +340,7 @@ function vLobby(){
     <article class="lead"><h2>Start a game</h2><p class="note">Online games need a friend with the code. Solo games pit you against an AI on the other desk.</p>
       <label class="sel" for="o-role">You play<select id="o-role"><option value="fiscal">Treasury</option><option value="cb">Central bank</option><option value="random">Random</option></select></label>
       <label class="sel" for="o-pr">Economy<select id="o-pr">${Object.entries(PROFILE_NAME).map(([k,t])=>`<option value="${k}" ${k==='mid'?'selected':''}>${t}</option>`).join('')}</select></label>
+      <label class="sel" for="o-kind">Game<select id="o-kind">${P().KIND_OPTS().map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}${P().chainProgress().idx>0?'<option value="chain-new">Campaign: start over from era 1</option>':''}</select></label>
       <label class="sel" for="o-df">Difficulty<select id="o-df">${['easy','normal','hard'].map(d=>`<option value="${d}" ${d==='normal'?'selected':''}>${d[0].toUpperCase()+d.slice(1)}</option>`).join('')}</select></label>
       <p><button id="o-create">Create game and get a code</button> <button class="alt2" id="o-solo">Play solo against the AI</button></p>
       ${soloSaved()?'<p><button class="alt2" id="o-solo-resume">Continue my solo game</button></p>':''}
@@ -329,6 +351,9 @@ function vLobby(){
       ${resumeId()?'<p><button class="alt2" id="o-resume">Back to my current game</button></p>':''}
     </article>
     <article class="event"><small>Your record</small>${st}${hist?`<ul class="hist">${hist}</ul>`:''}
+      <small>Endless leaderboard</small>
+      <p>${['easy','normal','hard'].map(d=>`<button class="alt2 sm ${d===boardDiff?'on':''}" data-board="${d}">${d[0].toUpperCase()+d.slice(1)}</button>`).join(' ')}</p>${boardHtml(boardDiff)}
+      ${stats&&stats.bestEndless?`<p class="note">Your best endless run: ${stats.bestEndless} quarters.</p>`:''}
       <details><summary>Delete my stats and account</summary><p class="note">Removes your saved results, replays and sign-in. This can't be undone.</p><button class="alt2" id="o-delete">Delete everything</button></details>
       <p class="note"><a href="local.html">One-screen version</a></p></article>
   </div></section>`;
@@ -350,10 +375,37 @@ function vWait(){
 }
 function vEndLoading(){ return `<section class="paper"><div class="mast"><span>Final edition</span><h1>The Basis Points Daily</h1><span></span></div><p>Counting the votes and opening the secret goals…</p></section>`; }
 
+function boardBoxF(){ const g=G(); return `<small>Leaderboard (${g.diff})</small>${boardHtml(g.diff)}`; }
+function extendBoxF(){
+  const mine=gdoc[`ext_${me.uid}`], theirs=gdoc[`ext_${other()}`];
+  const st = v => v===true?'yes':v===false?'no':'not yet';
+  return `<p>You: <b>${st(mine)}</b> · ${esc(gdoc.names[other()]||'Other player')}: <b>${st(theirs)}</b></p>
+    ${mine==null?'<p><button id="o-ext-yes">Vote yes: 4 more</button> <button class="alt2" id="o-ext-no">Vote no: end the game</button></p>':'<p class="note">Waiting for the other vote. A missing vote counts as no when the clock runs out.</p>'}`;
+}
+async function voteExtend(yes){ try { await B.updateGame(gid, {[`ext_${me.uid}`]:yes}); } catch(e){ console.warn(e); } }
+let deciding=false;
+async function decideExtend(force){
+  if (deciding || !gdoc || gdoc.hostUid!==me.uid) return;
+  const v=gdoc.uids.map(u=>gdoc[`ext_${u}`]);
+  if (!force && v.some(x=>x==null)) return;
+  deciding=true;
+  const d=gdoc, g=adopt(d.state); setG(g);
+  P().extendDecision(v.every(x=>x===true));
+  await publishNow(d);
+  deciding=false;
+}
+async function publishNow(d){
+  const ng=G(), f={state:publicState(), ver:d.ver+1, q:ng.qn, phase:ng.phase, status: ng.phase==='end'?'ended':'playing', fiscalLockedQ:0, budget:'', deadline:Date.now()+TURN_MS};
+  for (const u of d.uids) f[`ext_${u}`]=null;
+  try { await B.publish(gid, d.ver, f); localVer=d.ver+1; if (ng.phase==='end'){ await loadEnd(); render(); } }
+  catch(e){ console.warn('publish', e); localVer=-1; if (gdoc) onGame(gdoc); }
+}
+async function endRun(){ const d=gdoc, g=adopt(d.state); setG(g); P().endPlay(); await publishNow(d); }
+function chainNext(){ if (solo){ const g=G(); startSolo({role:g.mode==='soloF'?'fiscal':'cb', profile:g.profile, diff:g.diff, kind:'chain'}); } }
 const VIEWS = {'o-signin':vSignin, 'o-lobby':vLobby, 'o-waitjoin':vWaitJoin, 'o-loading':vLoading, wait:vWait};
 const NET = window.NET = {
   _dbg(){ return {gdoc, localVer, role:role(), phase:G()&&G().phase, qn:G()&&G().qn}; },
-  role, fiscalDone, cbDone,
+  role, fiscalDone, cbDone, endRun, chainNext, chainKey, boardBox:boardBoxF, extendBox:extendBoxF,
   live(){ return !!gid && !solo; },
   view(phase){ if (phase==='end' && !endReady && !G().fromStats && !solo) return vEndLoading; return VIEWS[phase] || null; },
   frontGo(){
@@ -370,7 +422,9 @@ const NET = window.NET = {
     on('o-create', ()=>{ lobbyMsg=''; createGame().catch(e=>{ lobbyMsg='Could not create the game: '+(e.code||e.message); showLobby(); }); });
     on('o-join', ()=>{ lobbyMsg=''; joinGame($('#o-code').value).catch(e=>{ lobbyMsg='Could not join: '+(e.code||e.message); showLobby(); }); });
     on('o-resume', ()=>openGame(resumeId()));
-    on('o-solo', startSolo); on('o-solo-resume', resumeSolo);
+    on('o-solo', ()=>startSolo());
+    on('o-ext-yes', ()=>voteExtend(true)); on('o-ext-no', ()=>voteExtend(false));
+    for (const b of document.querySelectorAll('[data-board]')) b.onclick=()=>{ boardDiff=b.dataset.board; render(); }; on('o-solo-resume', resumeSolo);
     on('o-quit', ()=>{ toLobby(); });
     if (solo && G() && G().E){
       const g=G();

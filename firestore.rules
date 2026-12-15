@@ -46,6 +46,14 @@ service cloud.firestore {
       }
     }
 
+    // Endless leaderboard: anyone signed in can read; each player writes only their own entries.
+    match /leaderboard/{id} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.resource.data.uid == request.auth.uid
+        && id.matches(request.auth.uid + '_.*');
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
     // Each player's stats and saved games are private to them.
     match /users/{u} {
       allow read, write: if signedIn() && request.auth.uid == u;

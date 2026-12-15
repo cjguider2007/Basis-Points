@@ -9,7 +9,8 @@ css=""".code{font:700 44px "IBM Plex Mono",monospace;letter-spacing:.15em;margin
 .notice{display:block;width:100%;background:#e8a33d;color:#111;padding:6px 10px;border-radius:4px;font-weight:600}
 .hist{padding-left:18px}.hist li{margin:6px 0}button.sm{min-height:34px;padding:4px 10px;font-size:14px}
 .sel input{font:16px "IBM Plex Sans";min-height:44px;padding:6px 10px;border:2px solid var(--line);background:var(--paper);color:var(--ink);text-transform:uppercase;letter-spacing:.1em;width:10em}
-details{margin:12px 0}summary{cursor:pointer;font-weight:600}
+details{margin:12px 0}.board{padding-left:20px}.board li{margin:4px 0}button.on{background:var(--ink);color:var(--paper)}
+.reveal{border-top:4px double var(--line);margin-top:18px;padding-top:10px}.reveal h3{margin:4px 0 8px}summary{cursor:pointer;font-weight:600}
 """
 on=t.replace('</style>', css+'</style>',1).replace('/*ENGINE*/',eng).replace('/*UI*/',ui)
 on=on.replace('<main id="app">','<script>window.BP_ONLINE=true</script>\n<main id="app">',1)

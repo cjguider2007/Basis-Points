@@ -27,7 +27,7 @@ function step(E, m, shock={}){
   r.G=P.rho*p.G+(shock.sup||0);
   r.D=E.dp*p.D+(shock.dem||0);
   r.imp=(r.sp-p.sp)-P.tm*(r.tax-p.tax);
-  r.pie=p.C*T+(1-p.C)*p.pi;
+  r.pie=p.C*T+(1-p.C)*Math.max(p.pi,-1); // wages rarely fall fast, so expectations of deflation bottom out near -1%
   r.rg=r.i-r.pie-P.rs;
   const trig = p.imb>P.ithr;
   r.bust = trig ? -P.bm*p.imb : 0;
@@ -63,7 +63,7 @@ function step(E, m, shock={}){
   const miss = Math.abs(r.pi-(shock.sup||0)-T);
   // markets also judge the reaction: inflation off target while the real rate leans the wrong way costs extra credibility
   const gap = r.pi-(shock.sup||0)-T, behind = (gap>P.band && r.rg<=0) || (gap<-P.band && r.rg>=0);
-  r.C = Math.min(1,Math.max(0, p.C + P.cg + (miss<=P.band ? P.cr : -P.cl*(miss-P.band)) - (behind ? P.cb : 0) - (shock.lolr ? .1 : 0) - (shock.credHit||0) - (m.qe==='buy' && gap>P.band ? .03 : 0)));
+  r.C = Math.min(1,Math.max(0, p.C + P.cg + (shock.pegged ? 0 : (miss<=P.band ? P.cr : -P.cl*(miss-P.band)) - (behind ? P.cb : 0)) - (shock.lolr ? .1 : 0) - (shock.credHit||0) - (m.qe==='buy' && gap>P.band ? .03 : 0)));
   r.loss = (r.pi-T)**2 + P.lam*r.y**2 + P.mu*r.fg;
   r.score = Math.max(P.base - r.loss, -P.base); // floor each quarter at -10 so totals stay readable
   r.status = r.d>P.dcrit ? 'Debt crisis' : r.pi>P.picrit ? 'Inflation crisis' : r.u>P.ucrit ? 'Depression' : 'OK';
@@ -79,7 +79,8 @@ function totals(E, played=12){
   const inPlay=q.slice(0,played).reduce((a,r)=>a+r.score,0), ghost=q.slice(played).reduce((a,r)=>a+r.score,0);
   const bonus=20*(q.length?q[q.length-1].gain:0);
   const fails=q.filter(r=>r.status!=='OK').length;
-  const total=inPlay+ghost+bonus;
+  // scale to the standard 20 quarters (12 in play + 8 ghost) so longer or shorter games compare fairly
+  const total=(q.length && q.length!==20 ? (inPlay+ghost)*20/q.length : inPlay+ghost)+bonus+(P.scoreAdj||0);
   const tier = fails>0?'Collapse': total>=P.gold?'Golden Age': total>=P.steady?'Steady Hands': total>=P.muddled?'Muddled Through':'Lost Decade';
   return {inPlay,ghost,bonus,total,fails,tier};
 }
