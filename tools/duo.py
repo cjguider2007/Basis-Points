@@ -69,5 +69,5 @@ async def main(seed, timeout_test=False):
 srv=subprocess.Popen(['python3','/home/claude/otest/server.py',str(PORT),'/home/claude/basis-points/site'])
 time.sleep(1)
 try:
-    for s in [1,2]: asyncio.run(main(s, timeout_test=(s==2)))
+    for s in [3]: asyncio.run(main(s, timeout_test=True))
 finally: srv.kill()

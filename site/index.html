@@ -435,7 +435,8 @@ function pledgeCtl(by){
 function readPledge(by){ const t=$('#pledge')?.value; G.pend=G.pend||{}; G.pend[by]= t ? {type:t, len:+$('#plen').value} : null; }
 const humanF = () => G.mode!=='soloC';
 const humanC = () => G.mode!=='soloF';
-function toCB(){ if (window.NET) return NET.fiscalDone(); if (humanC()) G.phase = G.mode==='duo'?'pass-cb':'cb'; else return aiCB(); render(); }
+const NETON = () => !!(window.NET && NET.live());
+function toCB(){ if (NETON()) return NET.fiscalDone(); if (humanC()) G.phase = G.mode==='duo'?'pass-cb':'cb'; else return aiCB(); render(); }
 function aiCB(){
   const E=G.E, P=E.P, d=G.read[G.qn-1]||last(E);
   let i = G.pol.cbOut ? dovishRate(E) : Math.max(0, Math.min(20, Math.round((P.rs+d.pi+.5*(d.pi-P.tgt)+.5*d.y)*4)/4));
@@ -508,7 +509,7 @@ function lockCB(){
   G.lolr = !G.pol.cbOut && !!$('#lolr')?.checked;
   G.qe = G.pol.cbOut ? 'hold' : (document.querySelector('input[name=qe]:checked')?.value || 'hold');
   if (!G.pol.cbOut) readPledge('cb');
-  if (window.NET) return NET.cbDone(i);
+  if (NETON()) return NET.cbDone(i);
   resolve({...G.fiscalMove, i});
 }
 function resolve(m){
@@ -706,7 +707,7 @@ function vFront(){
       <article class="event"><small>This quarter</small><h2>${esc(c.head[spun()?1:0])}</h2>${cardBox()}${warnLine()}${pledgeList()}${pollBox(false)}</article>
     </div>
     <div class="fig"><h4>The economy so far</h4><div data-chart="main" class="chart"></div></div>
-    <p class="go">${window.NET ? NET.frontGo() : `<button id="go-f">${humanF()?'Treasury\'s turn':'Central bank\'s turn'}</button>`}</p>
+    <p class="go">${NETON() ? NET.frontGo() : `<button id="go-f">${humanF()?'Treasury\'s turn':'Central bank\'s turn'}</button>`}</p>
   </section>`;
 }
 function vPass(who){
@@ -786,7 +787,7 @@ function vCBOut(){
 function vBudget(){
   return `<section class="paper"><div class="mast"><span>Special edition</span><h1>The Basis Points Daily</h1><span>Q${G.qn}</span></div>
     <div class="front one"><article class="lead"><small>Breaking</small><h2>${esc(G.budgetNews)}</h2><p>${G.emPkg?'The emergency package is public. The central bank sets rates knowing it.':'The annual budget is public. The central bank sets rates knowing it.'}</p></article></div>
-    <p class="go"><button id="go-pc">${window.NET && NET.role()==='fiscal' ? 'Send to the central bank' : 'Central bank\'s turn'}</button></p></section>`;
+    <p class="go"><button id="go-pc">${NETON() && NET.role()==='fiscal' ? 'Send to the central bank' : 'Central bank\'s turn'}</button></p></section>`;
 }
 const QE={buy:['Buy bonds','+3 points of GDP. Pushes long rates down (0.05 per point held), helps borrowers and the Treasury, but feeds the bubble meter; costs credibility if inflation is already above target.'],hold:['Hold','Keep the balance sheet where it is.'],sell:['Sell bonds','\u22123 points of GDP. Pushes long rates back up; a quiet way to tighten.']};
 function qeBox(){
@@ -855,14 +856,14 @@ function vAgenda(who){
   const a = AGENDAS[who].find(x=>x.id===G.agenda[who]);
   return `<section class="pass"><h2>${who==='fiscal'?'Treasury':'Central bank'}: your secret goal</h2>
     <p class="secret">${esc(a.t)}</p><p>${G.mode==='duo'?'':'Your AI partner plays the other desk. '}You win only if the country ends Muddled Through or better and your own goal is met. Keep this to yourself; it is revealed at the end.</p>
-    <button id="go-ag">${window.NET?'Got it':who==='fiscal'&&G.mode==='duo'?'Got it. Pass to the Central Bank':'Got it. Start the game'}</button></section>`;
+    <button id="go-ag">${NETON()?'Got it':who==='fiscal'&&G.mode==='duo'?'Got it. Pass to the Central Bank':'Got it. Start the game'}</button></section>`;
 }
 function vEnd(){
   const E=G.E, t=totals(E, G.played), P=E.P;
   const res = who => { const a=AGENDAS[who].find(x=>x.id===G.agenda[who]); const ok=['Golden Age','Steady Hands','Muddled Through'].includes(t.tier) && a.check(E,G); return {a, ok}; };
   const f=res('fiscal'), c=res('cb');
   let verdict = t.fails? 'The country collapsed. Nobody wins.' : t.tier==='Lost Decade' ? 'A lost decade. Nobody wins, whatever the secret goals say.' : f.ok&&c.ok ? 'Both of you win.' : f.ok ? 'The Treasury wins.' : c.ok ? 'The central bank wins.' : 'Nobody hit their goal.';
-  if (window.NET && !t.fails && t.tier!=='Lost Decade'){ const me = NET.role()==='fiscal'?f:c; verdict = (f.ok&&c.ok?'You both win. ':me.ok?'You win. ':'You missed your secret goal. ') + (f.ok&&!c.ok?'The Treasury wins.':c.ok&&!f.ok?'The central bank wins.':f.ok&&c.ok?'':'Nobody hit their goal.'); }
+  if (NETON() && !t.fails && t.tier!=='Lost Decade'){ const me = NET.role()==='fiscal'?f:c; verdict = (f.ok&&c.ok?'You both win. ':me.ok?'You win. ':'You missed your secret goal. ') + (f.ok&&!c.ok?'The Treasury wins.':c.ok&&!f.ok?'The central bank wins.':f.ok&&c.ok?'':'Nobody hit their goal.'); }
   else if (G.mode!=='duo' && !t.fails && t.tier!=='Lost Decade'){ const me = G.mode==='soloF'?f:c; verdict = me.ok ? 'You win.' : 'You missed your secret goal.'; }
   return `<section class="paper"><div class="mast"><span>Final edition</span><h1>The Basis Points Daily</h1><span>${esc(P.name)}</span></div>
     <div class="front"><article class="lead"><small>National verdict</small><h2 class="tier">${esc(t.tier)}</h2><p>${verdict}</p>
@@ -917,8 +918,8 @@ function render(){
 function bind(){
   const on=(id,fn)=>{const el=$('#'+id); if(el) el.onclick=fn;};
   on('new', newGame);
-  on('go-ag', ()=>{ if (window.NET) return NET.agendaDone(); G.phase = (G.phase==='agenda-fiscal' && humanC()) ? 'agenda-cb' : 'front'; render(); });
-  on('go-f', ()=>{ if (window.NET){ G.phase='fiscal'; return render(); } if (!humanF()) return aiFiscalTurn(); G.phase = G.mode==='duo'?'pass-fiscal':'fiscal'; render(); });
+  on('go-ag', ()=>{ if (NETON()) return NET.agendaDone(); G.phase = (G.phase==='agenda-fiscal' && humanC()) ? 'agenda-cb' : 'front'; render(); });
+  on('go-f', ()=>{ if (NETON()){ G.phase='fiscal'; return render(); } if (!humanF()) return aiFiscalTurn(); G.phase = G.mode==='duo'?'pass-fiscal':'fiscal'; render(); });
   on('go-fd', ()=>{ G.phase='fiscal'; render(); });
   on('go-pc', ()=>toCB());
   on('go-cd', ()=>{ G.phase='cb'; render(); });

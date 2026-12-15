@@ -83,11 +83,11 @@ function bumpStats(st, rec, name){
 const params = new URLSearchParams(location.search);
 const mockUser = params.get('mockuser');
 const B = mockUser ? mockBackend({uid:mockUser, name:mockUser[0].toUpperCase()+mockUser.slice(1)}) : firebaseBackend();
-let me=null, gid=null, gdoc=null, unwatch=null, localVer=-1, myAgenda=null, endReady=false, saved=false, busy=false, notice='', lobbyMsg='', stats=null, history=null;
+let solo=false, me=null, gid=null, gdoc=null, unwatch=null, localVer=-1, myAgenda=null, endReady=false, saved=false, busy=false, notice='', lobbyMsg='', stats=null, history=null;
 const P = () => window.BP;
 const $ = s => document.querySelector(s);
 const esc = s => P().esc(s);
-const role = () => gdoc && me ? gdoc.roles[me.uid] : null;
+const role = () => solo ? (G().mode==='soloF'?'fiscal':'cb') : gdoc && me ? gdoc.roles[me.uid] : null;
 const other = () => gdoc ? gdoc.uids.find(u=>u!==me.uid) : null;
 const setG = g => { P().G = g; };
 const G = () => P().G;
@@ -114,6 +114,22 @@ async function createGame(){
   await B.createGame(id, {code, status:'lobby', hostUid:me.uid, uids:[me.uid], roles:{[me.uid]:myRole}, names:{[me.uid]:me.name}, profile:pr, diff:df, ver:0, q:0, state:'', fiscalLockedQ:0, budget:'', deadline:0, created:Date.now()});
   openGame(id);
 }
+function startSolo(){
+  const BP=P(), rl=$('#o-role').value, pr=$('#o-pr').value, df=$('#o-df').value;
+  const r = rl==='random' ? cryptoPick(['fiscal','cb']) : rl, md = r==='fiscal'?'soloF':'soloC';
+  solo=true; endReady=false; saved=false; notice='';
+  setG({seed: crypto.getRandomValues(new Uint32Array(1))[0]||1});
+  const g = {phase: md==='soloC'?'agenda-cb':'agenda-fiscal', mode:md, profile:pr, diff:df, seed:G().seed, qn:1, E:BP.newEconomy(pr,df), later:{}, used:{}, log:[], moves:[], iss:'bal', qe:'hold', read:{}, news:[], budgetNews:null, soloId:randomId()};
+  setG(g);
+  g.pol = BP.newPolitics(pr, BP.pick);
+  g.est = {rs:g.E.P.rs + BP.DIFFICULTY[df].est*BP.gauss(), nairu:g.E.P.nairu + BP.DIFFICULTY[df].est*BP.gauss()};
+  g.agenda = {fiscal:cryptoPick(BP.AGENDAS.fiscal).id, cb:cryptoPick(BP.AGENDAS.cb).id};
+  g.card = BP.draw(); g.next = BP.draw(); if (BP.CARDS[g.card].pol==='bipartisan') g.pol.bipartisan=true;
+  g.news = [{h:'Basis Points Daily Launches; Economy Assumes It Is Fine', s:`You run the ${ROLE_NAME[r]}; an AI runs the ${ROLE_NAME[r==='fiscal'?'cb':'fiscal']}. Elections come after Q6 and Q12. No clock in solo games.`}];
+  render();
+}
+function resumeSolo(){ try { const g=JSON.parse(localStorage.getItem('bp_solo_'+me.uid)); if (!g) return; solo=true; endReady=false; saved=false; setG(g); render(); } catch(e){} }
+const soloSaved = () => { try { return !!localStorage.getItem('bp_solo_'+me.uid); } catch(e){ return false; } };
 async function joinGame(code){
   code=(code||'').trim().toUpperCase(); if (!code){ lobbyMsg='Type the 6-letter code your friend sent.'; return showLobby(); }
   const f=await B.findLobby(code);
@@ -277,8 +293,8 @@ async function loadEnd(){
 async function saveStats(g){
   const BP=P(), t=BP.totals(g.E, g.played), a=BP.AGENDAS[role()].find(x=>x.id===g.agenda[role()]);
   const won = ['Golden Age','Steady Hands','Muddled Through'].includes(t.tier) && t.fails===0 && a.check(g.E,g);
-  const rec = {role:role(), won, tier:t.tier, total:Math.round(t.total*10)/10, profile:g.profile, diff:g.diff, at:Date.now(), vs:gdoc.names[other()]||'', goal:a.t, state:publicState()};
-  await B.saveResult(me.uid, gid, rec, me.name);
+  const rec = {role:role(), won, tier:t.tier, total:Math.round(t.total*10)/10, profile:g.profile, diff:g.diff, at:Date.now(), vs:solo?'AI':(gdoc.names[other()]||''), solo, goal:a.t, state:publicState()};
+  await B.saveResult(me.uid, solo?g.soloId:gid, rec, me.name);
 }
 
 /* ---------- views ---------- */
@@ -300,11 +316,12 @@ function vLobby(){
   const hist = (history||[]).slice(0,10).map((h,k)=>`<li>${new Date(h.at).toLocaleDateString()} · ${ROLE_NAME[h.role]} vs ${esc(h.vs||'?')} · ${esc(h.tier)} · ${h.won?'<b>won</b>':'lost'} <button class="alt2 sm" data-replay="${k}">Replay</button></li>`).join('');
   return `<section class="paper"><div class="mast"><span>Signed in as ${esc(me.name)}</span><h1>Basis Points</h1><span><button class="alt2 sm" id="o-signout">Sign out</button></span></div>
   <div class="front">
-    <article class="lead"><h2>Start a game</h2>
+    <article class="lead"><h2>Start a game</h2><p class="note">Online games need a friend with the code. Solo games pit you against an AI on the other desk.</p>
       <label class="sel" for="o-role">You play<select id="o-role"><option value="fiscal">Treasury</option><option value="cb">Central bank</option><option value="random">Random</option></select></label>
       <label class="sel" for="o-pr">Economy<select id="o-pr">${Object.entries(PROFILE_NAME).map(([k,t])=>`<option value="${k}" ${k==='mid'?'selected':''}>${t}</option>`).join('')}</select></label>
       <label class="sel" for="o-df">Difficulty<select id="o-df">${['easy','normal','hard'].map(d=>`<option value="${d}" ${d==='normal'?'selected':''}>${d[0].toUpperCase()+d.slice(1)}</option>`).join('')}</select></label>
-      <p><button id="o-create">Create game and get a code</button></p>
+      <p><button id="o-create">Create game and get a code</button> <button class="alt2" id="o-solo">Play solo against the AI</button></p>
+      ${soloSaved()?'<p><button class="alt2" id="o-solo-resume">Continue my solo game</button></p>':''}
       <h2>Join a game</h2>
       <label class="sel" for="o-code">Code from your friend<input id="o-code" maxlength="6" autocomplete="off" autocapitalize="characters" value="${esc(pj)}" placeholder="ABC123"></label>
       <p class="err">${esc(lobbyMsg)}</p>
@@ -337,13 +354,14 @@ const VIEWS = {'o-signin':vSignin, 'o-lobby':vLobby, 'o-waitjoin':vWaitJoin, 'o-
 const NET = window.NET = {
   _dbg(){ return {gdoc, localVer, role:role(), phase:G()&&G().phase, qn:G()&&G().qn}; },
   role, fiscalDone, cbDone,
-  view(phase){ if (phase==='end' && !endReady && !G().fromStats) return vEndLoading; return VIEWS[phase] || null; },
+  live(){ return !!gid && !solo; },
+  view(phase){ if (phase==='end' && !endReady && !G().fromStats && !solo) return vEndLoading; return VIEWS[phase] || null; },
   frontGo(){
     if (role()==='fiscal') return `<button id="go-f">Your turn: open the Treasury desk</button>`;
     return `<span class="note">Waiting for the Treasury (${esc(gdoc.names[other()]||'')}) to move. Your desk opens as soon as they do.</span>`;
   },
   agendaDone(){ try { localStorage.setItem('bp_seen_'+gid,'1'); } catch(e){} const g=G(); g.phase=JSON.parse(gdoc.state).phase; if (role()==='fiscal' && gdoc.fiscalLockedQ===g.qn) g.phase='wait'; applyLock(); render(); },
-  topbarExtra(){ return (gdoc && gdoc.status==='playing' ? `<span>${ROLE_NAME[role()]}: ${esc(me.name)} vs ${esc(gdoc.names[other()]||'')}</span><span id="o-timer" class="timer"></span>` : '') + (notice?`<span class="notice">${esc(notice)}</span>`:''); },
+  topbarExtra(){ if (solo) return `<span>Solo vs AI</span><span><button class="alt2 sm" id="o-quit">Lobby</button></span>`; return (gdoc && gdoc.status==='playing' ? `<span>${ROLE_NAME[role()]}: ${esc(me.name)} vs ${esc(gdoc.names[other()]||'')}</span><span id="o-timer" class="timer"></span>` : '') + (notice?`<span class="notice">${esc(notice)}</span>`:''); },
   toLobby, scrollTop(){ return true; },
   bind(){
     const on=(id,fn)=>{ const el=$('#'+id); if (el) el.onclick=fn; };
@@ -352,6 +370,13 @@ const NET = window.NET = {
     on('o-create', ()=>{ lobbyMsg=''; createGame().catch(e=>{ lobbyMsg='Could not create the game: '+(e.code||e.message); showLobby(); }); });
     on('o-join', ()=>{ lobbyMsg=''; joinGame($('#o-code').value).catch(e=>{ lobbyMsg='Could not join: '+(e.code||e.message); showLobby(); }); });
     on('o-resume', ()=>openGame(resumeId()));
+    on('o-solo', startSolo); on('o-solo-resume', resumeSolo);
+    on('o-quit', ()=>{ toLobby(); });
+    if (solo && G() && G().E){
+      const g=G();
+      if (g.phase==='end'){ try { localStorage.removeItem('bp_solo_'+me.uid); } catch(e){} if (!saved){ saved=true; saveStats(g).catch(e=>console.warn('stats',e)); } }
+      else if (g.phase!=='replay'){ try { localStorage.setItem('bp_solo_'+me.uid, JSON.stringify(g)); } catch(e){} }
+    }
     on('o-cancel', cancelGame);
     on('o-share', async()=>{ const link=`${location.origin}${location.pathname}?join=${gdoc.code}`, text=`Play Basis Points with me. Code ${gdoc.code}: ${link}`;
       try { if (navigator.share) await navigator.share({title:'Basis Points', text}); else { await navigator.clipboard.writeText(text); $('#o-copied').textContent='Invite copied.'; } } catch(e){} });
@@ -366,7 +391,7 @@ async function showLobby(){
   setG({phase:'o-lobby'}); render();
   if (me){ try { stats=await B.getStats(me.uid); history=await B.myGames(me.uid); } catch(e){ console.warn(e); } if (G().phase==='o-lobby') render(); }
 }
-function toLobby(){ if (unwatch) unwatch(); unwatch=null; gdoc=null; gid=null; endReady=false; notice=''; history_replace(null); showLobby(); }
+function toLobby(){ solo=false; if (unwatch) unwatch(); unwatch=null; gdoc=null; gid=null; endReady=false; notice=''; history_replace(null); showLobby(); }
 
 /* ---------- boot ---------- */
 setInterval(tick, 1000);
