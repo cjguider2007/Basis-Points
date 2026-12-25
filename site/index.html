@@ -83,6 +83,11 @@ body[data-seat=fm]{--desk:#241315}body[data-seat=cb]{--desk:#0d1f19}body[data-se
   .deskitem:nth-child(even){transform:rotate(2deg)}.deskitem:nth-child(odd){transform:rotate(-2deg)}
   .outbox{flex:0 0 40%;margin-left:36px}
 }
+.gauge{display:flex;gap:10px;align-items:center;background:rgba(0,0,0,.55);color:#f3efe6;border-radius:10px;padding:6px 12px;max-width:430px;font-size:13px;margin:6px 0}
+.gauge i{flex:0 0 46px;height:46px;border-radius:50%;display:grid;place-items:center}.gauge i b{width:34px;height:34px;border-radius:50%;background:#1b1b1b;display:grid;place-items:center;font:600 13px "IBM Plex Mono",monospace;color:#fff}
+.gauge small{display:block;font:600 11px "IBM Plex Mono",monospace;text-transform:uppercase;color:#bdb6a8}.gauge em{font-style:normal;color:#ffe08a}
+.happened{grid-column:1/-1;border:2px solid var(--ink);padding:8px 12px;margin-bottom:10px;background:light-dark(#fff8e1,#26231a);color:var(--ink)}.happened small{font:600 11px "IBM Plex Mono",monospace;text-transform:uppercase;color:var(--mut)}.happened p{margin:4px 0 0}
+.advice{border-left:4px solid #3c9d5d;padding:6px 10px;background:rgba(60,157,93,.12)}
 .code{font:700 44px "IBM Plex Mono",monospace;letter-spacing:.15em;margin:8px 0}
 .timer{font-variant-numeric:tabular-nums}.timer.low{color:var(--hot);font-weight:700}
 .notice{display:block;width:100%;background:#e8a33d;color:#111;padding:6px 10px;border-radius:4px;font-weight:600}
@@ -644,7 +649,14 @@ function applyStart(E, s, carry){
   for (const r of E.h){ Object.assign(r, {i:st.i, pi:st.pi, pie:st.pi, C, d, imb:st.imb||0, y, u:P.nairu-P.ok*y, tp, ly:st.i+tp, rd:st.i+tp, rl:st.i+tp, rg:st.i-st.pi-P.rs}); }
   E.tpStart = tp;
 }
-function drawFor(qq){ const s=G.scen&&SCEN[G.scen]; if (s && s.script[qq]){ const k=s.script[qq]; if (CARDS[k].once) G.used[k]=1; return k; } return draw(); }
+function drawFor(qq){ const s=G.scen&&SCEN[G.scen]; G.nextAlt=null; G.nextP=1; if (s && s.script[qq]){ const k=s.script[qq]; if (CARDS[k].once) G.used[k]=1; return k; }
+  if (DIFFICULTY[G.diff].warn==='ahead') return draw();
+  // readable risk: two independent draws from the same deck, with stated odds; the next quarter honours them (so card frequencies are unchanged)
+  const pool=cardPool(), a=pick(pool), b=pick(pool);
+  if (a!==b){ G.nextAlt=b; G.nextP=Math.round((.4+.35*rng())*20)/20; }
+  G.pendDraw=true; return a; }
+function commitCard(k){ if (CARDS[k].once) G.used[k]=1; G.drawQ=(G.drawQ||0)+1; G.lastDrawn=k; if (k==='oil') G.lastOil=G.drawQ; }
+function nextCard(){ let k=G.next; if (G.nextAlt && rng()>G.nextP) k=G.nextAlt; if (G.pendDraw){ commitCard(k); G.pendDraw=false; } return k; }
 const MANDATES = {
   fiscal:[
     {id:'pb', t:'Keep the primary balance above −1% of GDP every quarter', check:(rows)=>rows.every(r=>r.pb>-1)},
@@ -737,7 +749,7 @@ function setupGame(o){
   G.est = {rs:G.E.P.rs + DIFFICULTY[o.diff].est*gauss(), nairu:G.E.P.nairu + DIFFICULTY[o.diff].est*gauss()};
   if (G.endless){ newMandates(1); G.mandHits={fiscal:0,cb:0,n:0}; }
   if (o.mode==='soloF') G.aiP={cb:pick(Object.keys(AI_CB))}; else if (o.mode==='soloC') G.aiP={fis:pick(Object.keys(AI_FIS))};
-  G.card = drawFor(1); G.next = drawFor(2); if (CARDS[G.card].pol==='bipartisan') G.pol.bipartisan=true;
+  { const sc=G.scen&&SCEN[G.scen]; G.card = (sc && sc.script[1]) ? (()=>{ const k=sc.script[1]; if (CARDS[k].once) G.used[k]=1; return k; })() : draw(); } G.next = drawFor(2); if (CARDS[G.card].pol==='bipartisan') G.pol.bipartisan=true;
   const lead = sc ? {h:sc.title.toUpperCase()+': '+(chain?`Era ${chain.idx+1} of ${SCEN_ORDER.length}`:'A scenario'), s:sc.intro+(chain&&chain.idx>0?' You inherit the debt and credibility the last era left behind.':'')+` ${sc.len} quarters. Elections every 6 quarters.`}
     : G.endless ? {h:`${country().paper.replace(/^The /,'')} Launches; Nobody Knows When It Ends`, s:'Endless mode: play until the economy collapses. Shocks grow every 4 quarters. Each desk gets a new public mandate every 4 quarters. Elections every 6 quarters.'}
     : {h:`${country().paper.replace(/^The /,'')} Launches; Economy Assumes It Is Fine`, s:'Both of you have just taken office. The finance minister moves first each quarter and answers to the prime minister. Elections come after Q6 and Q12.'};
@@ -753,7 +765,7 @@ function extendDecision(yes){
 }
 function advance(){
   const elect=G.pendElect; G.pendElect=null;
-  G.qn++; G.card=G.next; G.next=drawFor(G.qn+1); G.choice=null; if (CARDS[G.card].pol==='bipartisan') G.pol.bipartisan=true; G.phase = elect ? 'election' : 'front';
+  G.qn++; G.card=nextCard(); G.next=drawFor(G.qn+1); G.choice=null; if (CARDS[G.card].pol==='bipartisan') G.pol.bipartisan=true; G.phase = elect ? 'election' : 'front';
   pmTick();
   { const j=jointState(); if (testimonyQ() && !j.qs) j.qs = G.oppQs || pickQs(); G.oppQs=null; }
   render();
@@ -1028,7 +1040,7 @@ function newGame(opts){
   G.phase = G.chain&&G.chain.inherit ? 'interlude' : md==='soloC'?'agenda-cb':'agenda-fiscal';
   render();
 }
-function draw(){
+function cardPool(){
   const E=G.E, pool=[];
   for (const [k,c] of Object.entries(CARDS)){
     if (c.once && G.used[k]) continue;
@@ -1040,7 +1052,10 @@ function draw(){
     if (G.endless && w>0){ const m=endlessMult(); if (k==='quiet') w=Math.max(1,Math.round(w/m)); else if (!c.good) w=Math.round(w*m); }
     for (let n=0;n<w;n++) pool.push(k);
   }
-  const k=pick(pool); if (CARDS[k].once) G.used[k]=1;
+  return pool;
+}
+function draw(){
+  const k=pick(cardPool()); if (CARDS[k].once) G.used[k]=1;
   G.drawQ=(G.drawQ||0)+1; G.lastDrawn=k; if (k==='oil') G.lastOil=G.drawQ; return k;
 }
 
@@ -1219,6 +1234,9 @@ function pmTick(){ // start of a quarter: an AI prime minister sets priorities
   if (!pm.eprio && qn%6===5 && qn<LEN() && ['populist','centrist','hardliner'].includes(pmType()))
     pm.eprio = {id: pmType()==='hardliner'?'hold':'notax', set:qn, due:qn+1, s:snap(r)};
 }
+// one confidence vote at a time, and a quarter of grace after any vote or election
+function voteGrace(qn){ const pol=G.pol, pm=pmState(), lastEl=(pol.results||[]).length ? pol.results[pol.results.length-1].q : -9;
+  return pol.votePending || pm.votePending || pol.lastVote===qn || pm.lastVote===qn || lastEl===qn; }
 function trustAdd(v){ const pm=pmState(); pm.trust=Math.max(0, Math.min(100, pm.trust+v)); }
 // AI prime minister's view of a budget: 'ok', 'veto' (half passes) or 'back' (passes in full, in a crisis)
 function aiPmReview(prop){
@@ -1271,7 +1289,7 @@ function pmAfter(r, news, brokenFiscal){
     news.push({h: out ? 'Lawmakers Remove the Finance Minister' : lost ? 'Finance Minister Loses Confidence Vote; One More and Out' : 'Finance Minister Survives Confidence Vote',
       s: `${humanPM()?'The prime minister':'The prime minister'} ${whip==='against'?'told the party to vote against':'backed'} the finance minister. Trust: ${Math.round(pm.trust)}.`});
     if (out) fmRemoved(news);
-  } else if (pm.trust<30 && qn-pm.lastVote>=3 && qn<LEN()){
+  } else if (pm.trust<30 && qn-pm.lastVote>=3 && qn<LEN() && !voteGrace(qn)){
     pm.votePending=true;
     news.push({h:'Lawmakers to Vote on the Finance Minister', s:`Trust between the prime minister and the finance minister has fallen to ${Math.round(pm.trust)}. The vote is held next quarter.`});
   }
@@ -1418,7 +1436,7 @@ function jointAfter(r, p, m, news, mods, fx){
   j.fxMiss = (((r.e||0)<-8 && r.i<neutral) || ((r.e||0)>8 && r.i>neutral)) ? j.fxMiss+1 : 0;
   const pol=G.pol;
   if (j.mandate==='single' && r.u>P.nairu+3 && !j.changed){ j.mandate='dual'; j.changed=qn; news.push({h:'Lawmakers Add Jobs to the Central Bank\'s Mandate', s:'After a jobs crisis, the bank now answers for unemployment as well as inflation.'}); }
-  if (!pol.cbOut && !pol.votePending && qn-pol.lastVote>=4 && !(G.scen && qn<=4)){
+  if (!pol.cbOut && !voteGrace(qn) && qn-pol.lastVote>=4 && !(G.scen && qn<=4)){
     let why=''; if (j.mandate==='dual' && j.uMiss>=3) why='Unemployment has been more than 2 points from normal for three quarters while rates leaned the wrong way, and the bank has a dual mandate';
     else if (j.mandate==='band' && j.fxMiss>=2) why='The currency has been outside its band for two quarters while rates leaned the wrong way';
     if (why){ pol.votePending=true; pol.voteReason=why; news.push({h:'Lawmakers to Vote on Central Bank Chief Over Its Mandate', s:why+'. The vote is held next quarter.'}); }
@@ -1575,7 +1593,7 @@ function resolve(m){
     if (govWhip==='against') news.push({h: spun()?'Et Tu, Government?':'Government Orders Party to Oust Its Own Central Banker; Friendship Status Unclear', s:''});
   }
   if (pol.cbOut && qn-pol.cbOut.since>=4 && Math.abs(r.pi-E.P.tgt)<=1){ pol.cbOut=null; news.push({h:'Old Central Bank Chief Returns as Inflation Settles; Acting Chief Takes Long Vacation', s:'The central bank player is back at the desk.'}); }
-  if (checkConfidence(E, pol, qn, G.card==='ratesHigh', {pegged:!!(G.peg&&G.peg.on), scenario:!!G.scen})) news.push({h:'Lawmakers to Vote on Central Bank Chief; Chief Updates Resume', s:pol.voteReason+'. The vote is held next quarter.'});
+  if (!voteGrace(qn) && checkConfidence(E, pol, qn, G.card==='ratesHigh', {pegged:!!(G.peg&&G.peg.on), scenario:!!G.scen})) news.push({h:'Lawmakers to Vote on Central Bank Chief; Chief Updates Resume', s:pol.voteReason+'. The vote is held next quarter.'});
   news.push(...pnews, ...pegNews);
   if (qn===2 && G.aiP){ const cb=G.aiP.cb, fs=G.aiP.fis; news.push(cb ? {h:`Profile: The Central Bank Chief Is ${AI_CB[cb].n.replace(/^an? /,'').replace(/\b\w/g,x=>x.toUpperCase())}`, s:`Two quarters in, the pattern is clear: your AI counterpart is ${AI_CB[cb].n}.`} : {h:`Profile: The Finance Minister Is ${AI_FIS[fs].n.replace(/^an? /,'').replace(/\b\w/g,x=>x.toUpperCase())}`, s:`Two quarters in, the pattern is clear: your AI counterpart is ${AI_FIS[fs].n}.`}); }
   if (r.status!=='OK') news.push({h:`${r.status.toUpperCase()}: Country in Trouble`, s:'A hard fail. The game will end in Collapse.'});
@@ -1590,6 +1608,8 @@ function resolve(m){
     news.unshift({h: res.govWins ? (spun() ? `${P0.gov} Hangs On With ${res.seats} Seats; ${P0.opp} Demands Recount of Its Feelings` : `${P0.gov} Re-elected With ${res.seats} Seats; Promises Kept Count Remains Classified`) : (spun() ? `${P0.opp} Storms to Power With ${100-res.seats} Seats; Finds Keys Under Mat` : `${P0.gov} Falls: ${P0.opp} Wins ${100-res.seats} Seats, Inherits Every Problem`), s:''});
   }
   if (G.pmAct==='back' && humanPM()) G.pmAct='backH';
+  { const T=E.P.tgt, bad = Math.abs(p.y)>1 || Math.abs(p.pi-T)>1, d = (Math.abs(p.y)-Math.abs(r.y)) + .5*(Math.abs(p.pi-T)-Math.abs(r.pi-T));
+    if (bad && d>.3){ const b=Math.min(2.5, 2.5*d); for (const k of BLOCS) pol.ap[k.k]=Math.min(98, pol.ap[k.k]+b); trustAdd(2); G.momentum=qn; } }
   pmAfter(r, news, broken.filter(x=>x.by==='fiscal').length);
   { const ct=contribTrue(E, qn), S=shares(), gp=E.P.gp+(r.gain||0), dv=k=>ct[k]-S[k]*gp, cur=country().cur.replace(/^the /,'');
     const aiOpp = !G.multi || !G.pol.humanOpp, blame = aiOpp ? ' Opposition Blames Government' : '';
@@ -1719,9 +1739,13 @@ function dataTiles(){
 function warnLine(){
   const w=DIFFICULTY[G.diff].warn, r=last(G.E);
   if (w==='ahead' && G.qn<LEN()) return `<p class="wire"><b>On the wire for next quarter:</b> ${esc(CARDS[G.next].name)}.</p>`;
+  if (G.qn<LEN() && G.next){ const odds = G.nextAlt ? [[G.next,G.nextP],[G.nextAlt,1-G.nextP]].sort((a,b)=>CARDS[a[0]].name<CARDS[b[0]].name?-1:1) : [[G.next,1]];
+    const line = `<p class="wire"><b>Analysts' odds for next quarter:</b> ${odds.map(([k,pr])=>`${esc(CARDS[k].name)} <b>${Math.round(pr*100)}%</b>`).join(' · ')}.</p>`;
+    if (w==='none') return line;
+    var oddsLine=line; }
   if (w==='indicators'){
     const s=[]; if (r.imb>1.5) s.push('credit growth is running hot'); if (r.G>.5) s.push('cost pressures are still working through prices');
-    return s.length?`<p class="wire"><b>Leading indicators:</b> ${s.join('; ')}.</p>`:'';
+    return (typeof oddsLine!=='undefined'?oddsLine:'') + (s.length?`<p class="wire"><b>Leading indicators:</b> ${s.join('; ')}.</p>`:'');
   }
   return '';
 }
@@ -1753,7 +1777,7 @@ function vFront(){
     <div class="mast"><span>Quarter ${G.qn}</span><h1>${paperTitle()}</h1><span>${esc(country().capital)} edition · price 2 ${esc(country().cur.replace('the ',''))}s</span></div>
     <div class="front">
       ${G.qn>1?`<div class="stripwrap"><small>Last quarter's numbers</small>${resultStrip()}</div>`:''}
-      <article class="lead"><h2>${esc(lead.h)}</h2>${lead.s?`<p>${esc(lead.s)}</p>`:''}${rest.map(n=>`<h4>${esc(n.h)}</h4>${n.s?`<p>${esc(n.s)}</p>`:''}`).join('')}</article>
+      ${whatHappened()}<article class="lead"><h2>${esc(lead.h)}</h2>${lead.s?`<p>${esc(lead.s)}</p>`:''}${rest.map(n=>`<h4>${esc(n.h)}</h4>${n.s?`<p>${esc(n.s)}</p>`:''}`).join('')}</article>
       <article class="event"><small>This quarter</small><h2>${esc(c.head[spun()?1:0])}</h2>${cardBox()}${warnLine()}${pledgeList()}${pollBox(false)}</article>
     </div>
     <div class="fig"><h4>The economy so far</h4><div data-chart="main" class="chart"></div></div>
@@ -1845,11 +1869,57 @@ function reportTab(){
   </div>`;
 }
 
+/* ---------- pressure gauge, what happened, staff advice ---------- */
+const clamp100 = v => Math.max(0, Math.min(100, v));
+function pressure(seat){
+  const pol=G.pol, E=G.E, P=E.P, r=last(E), pm=pmState(), j=jointState(), ov=approvalOverall(pol), faith=G.scen?Math.min(.25,P.C0-.15):.25, parts=[];
+  if (seat==='cb'){
+    parts.push([clamp100((faith+.3-r.C)/.3*100), `credibility ${f2(r.C)}`, Math.abs(r.pi-P.tgt)>1 ? `Bring inflation back toward ${f1(P.tgt)}%` : 'Keep your guidance; avoid surprises']);
+    parts.push([clamp100((pol.missStreak||0)/3*100), `${pol.missStreak||0} quarter${pol.missStreak===1?'':'s'} of missed inflation`, `Get inflation within 1.5 points of ${f1(P.tgt)}%`]);
+    if (j.mandate==='dual') parts.push([clamp100(j.uMiss/3*100), 'unemployment under the dual mandate', 'Ease if unemployment is high, tighten if it is very low']);
+    if (j.mandate==='band') parts.push([clamp100(j.fxMiss/2*100), 'the currency band', 'Lean rates against big currency moves']);
+    if (pol.strikes) parts.push([pol.strikes*40, `${pol.strikes} strike${pol.strikes>1?'s':''} against the chief`, 'Avoid another lost vote']);
+    if (pol.votePending) parts.push([100, 'a vote on the chief this quarter', 'Credibility and inflation decide it']);
+  } else {
+    parts.push([clamp100((60-pm.trust)/40*100), `PM trust ${Math.round(pm.trust)}`, pm.prio ? `deliver the priority (${PRIOS[pm.prio.id].t})` : 'Meet the next priority']);
+    parts.push([clamp100((50-ov)/12*100), `approval ${Math.round(ov)}%`, r.u>P.nairu+.5 ? 'Bring unemployment down' : r.pi>P.tgt+1 ? 'Help bring prices down' : 'Keep your pledges; avoid tax rises']);
+    if (pm.strikes) parts.push([pm.strikes*40, `${pm.strikes} lost vote${pm.strikes>1?'s':''} as finance minister`, 'Rebuild trust before the next vote']);
+    if (pm.votePending) parts.push([100, 'a vote on you this quarter', 'The prime minister\'s whip decides it']);
+  }
+  parts.sort((a,b)=>b[0]-a[0]);
+  const score = Math.round(Math.min(100, parts[0][0] + .25*parts.slice(1).reduce((a,x)=>a+x[0],0)));
+  return {score, top:parts.filter(x=>x[0]>=20).slice(0,2), relief:parts[0][2]};
+}
+function pressureBox(){
+  const k=seatKey(); if (!k || k==='opp') return '';
+  const p=pressure(k==='cb'?'cb':'fm'), col = p.score>=70?'#ff5a5f':p.score>=40?'#e8a33d':'#3c9d5d';
+  return `<div class="gauge"><i style="background:conic-gradient(${col} ${p.score*3.6}deg, rgba(255,255,255,.15) 0)"><b>${p.score}</b></i>
+    <span><small>Political pressure</small>${p.top.length?`Pushing it: ${p.top.map(x=>esc(x[1])).join(', ')}.`:'Calm for now.'} <em>Biggest relief: ${esc(p.relief)}.</em></span></div>`;
+}
+function whatHappened(){
+  if (G.qn<2) return '';
+  const E=G.E, n=G.qn-1, r=q(E,n), rel=release(E,n,true), cp=r.cp||{};
+  const drivers={exp:'expectations (people expect prices to keep rising at about the same pace)', dem:r.y>=0?'a hot economy':'a weak economy', sup:'energy and supply costs', imp:'import prices (the currency and tariffs)'};
+  const top=Object.entries(drivers).filter(([k])=>cp[k]!=null).sort((a,b)=>Math.abs(cp[b[0]])-Math.abs(cp[a[0]]))[0];
+  const pi=q(E,n-1)||r, piMove = r.pi>pi.pi+.2 ? 'rose' : r.pi<pi.pi-.2 ? 'fell' : 'held';
+  let lag=''; for (let k=2;k<=4;k++){ const a=q(E,n-k), b=q(E,n-k-1); if (a&&b&&Math.abs(a.i-b.i)>=.5){ lag=` The ${a.i>b.i?'rate hike':'rate cut'} in Q${n-k} is still working through: rates take 2 to 4 quarters to bite.`; break; } }
+  return `<div class="happened"><small>What happened in Q${n}, in plain words</small><p>${esc(releaseSummary(rel))} Inflation ${piMove}${top?`, driven mostly by ${top[1]}`:''}.${lag}</p></div>`;
+}
+function staffAdvice(seat){
+  if (G.diff!=='easy') return '';
+  const E=G.E, P=E.P, r=last(E);
+  if (seat==='cb'){ const rec=Math.max(0, Math.round((P.rs+r.pi+.5*(r.pi-P.tgt)+.5*r.y)*4)/4);
+    return `<p class="advice"><b>Staff suggestion:</b> a rate near ${f2(rec)}%. Inflation is ${f1(r.pi)}% against a ${f1(P.tgt)}% target and the economy is running ${r.y>=0?'hot':'cold'} (${sgn(r.y)}). Higher rates cool both; they take 2 to 4 quarters.</p>`; }
+  let t = r.y<-1 ? 'loosen: raise spending, transfers or public investment, or cut taxes, by about 0.5 points' : (r.y>1 && r.pi>P.tgt+.5) ? 'tighten: trim spending or raise taxes by about 0.5 points to cool things down' : r.pb<-3 ? 'trim the deficit a little; borrowing costs rise as debt grows' : 'hold steady; the economy is near balance';
+  const pr=pmState().prio;
+  return `<p class="advice"><b>Staff suggestion:</b> ${t}.${pr?` The prime minister wants you to ${esc(PRIOS[pr.id].t.toLowerCase())}.`:''}</p>`;
+}
+
 /* ---------- the desk: papers and folders you pick up ---------- */
 let deskView='desk';
 const plainPref = () => { try { return localStorage.getItem('bp_plain')==='1'; } catch(e){ return false; } };
 const lampPref = () => { try { return localStorage.getItem('bp_lamp')||''; } catch(e){ return ''; } };
-function applyLamp(){ const v=lampPref(); if (v) document.documentElement.dataset.theme=v; else delete document.documentElement.dataset.theme; }
+function applyLamp(){ try { const v=lampPref(); if (v) document.documentElement.dataset.theme=v; else delete document.documentElement.dataset.theme; } catch(e){} }
 function seatKey(){ return G.phase==='mdesk' ? (G.seat==='pmr'?'pm':G.seat) : G.phase==='fiscal' ? 'fm' : G.phase==='cb' ? 'cb' : G.phase==='opp' ? 'opp' : ''; }
 const FORM_NAME = {fm:['Red budget box','The budget'], cb:['Rate decision','Green ledger'], pm:['Instructions','To the finance minister'], opp:['Strategy memo','Opposition'], pmr:['Budget for review','From the finance minister']};
 function inboxItems(who){
@@ -1878,7 +1948,7 @@ function deskSurface(who, decideTitle){
   const lead=(G.news||[])[0], last=G.qn-1, rel = last>=1 ? release(G.E,last,true) : null, inbox=inboxItems(who), r=lastE();
   const item=(open, cls, kicker, title, sub) => `<button class="deskitem ${cls}" data-open="${open}"><small>${kicker}</small><b>${title}</b>${sub?`<span>${sub}</span>`:''}</button>`;
   return `<div class="surface">
-    <div class="deskhead"><div class="clock"><small>Q${G.qn}${G.endless?'':` of ${LEN()}`}</small><b id="deskclock">${isBudget()?'Budget quarter':'Quarter '+G.qn}</b></div>
+    <div class="deskhead">${pressureBox()}<div class="clock"><small>Q${G.qn}${G.endless?'':` of ${LEN()}`}</small><b id="deskclock">${isBudget()?'Budget quarter':'Quarter '+G.qn}</b></div>
       <div class="stickies">${stickyNotes(who)}</div>
       <button class="lamp" id="lamp" aria-label="Desk lamp">${(document.documentElement.dataset.theme||'')==='light'?'Lamp off':'Lamp on'}</button></div>
     <div class="items">
@@ -1935,13 +2005,13 @@ function deskShell(who, decide, charts, action, fiscalPolls){
   const panes = `<div class="panes" data-tab="${deskTab}">
       <div class="pane p-data">${dataTiles()}</div>
       <div class="pane p-report">${reportTab()}</div>
-      <div class="pane p-decide">${decide}</div>
+      <div class="pane p-decide">${staffAdvice(seatKey())}${decide}</div>
       <div class="pane p-charts"><h4>The economy so far</h4><div data-chart="main" class="chart"></div>${charts}<h4>Exchange rate: ${esc(country().cur.replace(/^the /,''))} (100 = normal)</h4><div data-chart="fx" class="chart"></div></div>
       <div class="pane p-more">${pledgeList()}${pollBox(fiscalPolls)}${news?`<div class="papernote"><small>In the paper</small>${news}</div>`:''}</div>
       ${plain?'':`<div class="pane p-inbox">${inboxItems(who).join('')||'<p class="note">Nothing in your inbox this quarter.</p>'}</div><div class="pane p-paper">${paperPane()}</div>`}
     </div>`;
   const act = `<div class="actbar"><p class="fc" id="fc"></p><p class="err" id="err"></p>${action}</div>`;
-  if (plain) return `<div class="deskbar"><p class="goal">${goalLine(who)}</p><nav class="tabs" role="tablist">${tab('decide','Decide')}${tab('charts','Charts')}${tab('data','Data')}${tab('report','Report')}</nav><button class="alt2 sm" id="plainv">Desk view</button></div>
+  if (plain) return `${pressureBox()}<div class="deskbar"><p class="goal">${goalLine(who)}</p><nav class="tabs" role="tablist">${tab('decide','Decide')}${tab('charts','Charts')}${tab('data','Data')}${tab('report','Report')}</nav><button class="alt2 sm" id="plainv">Desk view</button></div>
     ${panes}${act}</section>`;
   const sub = isBudget() ? 'Budget quarter' : G.emPkg ? 'Emergency package' : (G.pol.votePending ? 'Confidence vote this quarter' : 'Adjust and seal');
   return `<div class="deskwrap" data-seat="${seatKey()}" data-view="${deskView}">
@@ -2223,7 +2293,7 @@ function render(){
   const v = (window.NET && NET.view(G.phase)) || {setup:vSetup, 'agenda-fiscal':()=>vAgenda('fiscal'), 'agenda-cb':()=>vAgenda('cb'), front:vFront, 'pass-fiscal':()=>vPass('fiscal'), fiscal:vFiscal, budget:vBudget, 'pass-cb':()=>vPass('cb'), cb:vCB, end:vEnd, election:vElection, replay:vReplay, extend:vExtend, interlude:vInterlude, mpass:vMPass, magenda:vMAgenda, reshuffle:vReshuffle, mdesk:()=>({pm:vPM, fm:vFM, pmr:vPMR, opp:vOpp, cb:vCB}[G.seat])()}[G.phase];
   document.body.dataset.mode = /fiscal|cb|pass|wait|mdesk|mpass|magenda/.test(G.phase) ? 'desk' : 'paper';
   const prevPhase=render.last; render.last=G.phase;
-  document.body.dataset.seat = seatKey(); applyLamp();
+  try { document.body.dataset.seat = seatKey(); } catch(e){} applyLamp();
   $('#app').innerHTML = topbar() + v();
   bind(); bindTabs(); bindDesk(); bindSound(); drawCharts(); if (!window.NET || NET.scrollTop()) window.scrollTo(0,0);
   if (prevPhase!==G.phase){ animateIn(); soundFor(G.phase, prevPhase); }
