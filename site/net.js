@@ -566,10 +566,13 @@ function vSetupSheet(){
     ${!sc && !k.startsWith('chain')?`<label class="sel" for="o-pr">Economy<select id="o-pr">${Object.entries(PROFILE_NAME).map(([v,t])=>`<option value="${v}" ${v==='mid'?'selected':''}>${t}</option>`).join('')}</select></label>`:''}
     <p><b>Difficulty</b></p>${seg('o-df',[['easy','Easy'],['normal','Normal'],['hard','Hard']],'normal')}
     <p class="note">Easy: exact data and a warning about next quarter's event. Normal: data gets revised. Hard: noisy data, spun headlines, no forecast.</p>
+    ${(()=>{ const mp=P().mugPrefs(), un=P().achUnlocked(); return `<p><b>Your mug</b></p>${seg('o-mug',Object.keys(P().MUG_COLORS).map(k=>[k,k[0].toUpperCase()+k.slice(1)]),mp.color)}
+      <label class="sel" for="o-mugtxt">Mug text<select id="o-mugtxt"><option value="">Plain</option>${un.map(a=>`<option value="${esc(a.mug)}" ${a.mug===mp.text?'selected':''}>${esc(a.mug)}</option>`).join('')}</select></label>
+      <p class="note">${un.length?`${un.length} of ${P().ACH.length} mug texts unlocked.`:'Earn achievements to unlock text for your mug.'}</p>`; })()}
     <p class="err">${esc(lobbyMsg)}</p>
     <p><button id="m-start">${start}</button></p></section>`;
 }
-function readSheet(){ const v=n=>(document.querySelector(`input[name=${n}]:checked`)||{}).value; return {np:+(v('o-np')||2), role:v('o-role')||'fiscal', diff:v('o-df')||'normal', profile:($('#o-pr')||{}).value||'mid', kind:nav.kind}; }
+function readSheet(){ const v=n=>(document.querySelector(`input[name=${n}]:checked`)||{}).value; try { localStorage.setItem('bp_mug', JSON.stringify({color:v('o-mug')||'white', text:($('#o-mugtxt')||{}).value||''})); } catch(e){} return {np:+(v('o-np')||2), role:v('o-role')||'fiscal', diff:v('o-df')||'normal', profile:($('#o-pr')||{}).value||'mid', kind:nav.kind}; }
 function vJoin(){
   const pj = params.get('join')||'';
   return `<section class="menu sheet">${back('m-multi')}<h2>Join a game</h2>
@@ -662,6 +665,7 @@ function chainNext(){ if (local){ const g=G(); return startLocal({profile:g.prof
 const VIEWS = {'m-myagenda':vMyAgenda, 'm-howto':vHowto, 'm-title':vTitle, 'm-play':vPlay, 'm-multi':vMulti, 'm-modes':vModes, 'm-eras':vEras, 'm-setup':vSetupSheet, 'm-join':vJoin, 'm-signin':vSigninM, 'm-record':vRecord, 'o-waitjoin':vWaitJoin, 'o-loading':vLoading, wait:vWait};
 const NET = window.NET = {
   _dbg(){ return {gdoc, localVer, role:role(), phase:G()&&G().phase, qn:G()&&G().qn}; },
+  myName(){ return me && me.name ? me.name : ''; },
   inbox(){ if (!gdoc || !me || solo || local) return []; return gdoc.uids.filter(u=>u!==me.uid).map(u=>({u, m:gdoc[`msg_${u}`]})).filter(x=>x.m && x.m.at>Date.now()-15*60000).map(x=>({from:gdoc.names[x.u]||'Player', text:`${x.m.k!=null?OFFERS[x.m.k]||'':''} ${x.m.t?'"'+x.m.t+'"':''}`.trim()})); },
   role, fiscalDone, cbDone, pmDone, fmDone, pmrDone, oppDone, pickFM:()=>{}, isMe:i=>{ const g=G(); return !!(g&&g.multi&&g.multi.players[i]&&me&&g.multi.players[i].uid===me.uid); }, frontStart(){ const g=G(), r=role(), st=mStage(g,gdoc); if ((r==='pm' && st.stage==='pm') || (r==='opp' && gdoc.oppLockedQ!==g.qn)){ g.seat=r; g.phase='mdesk'; render(); } }, seatDone(){}, chainNext, chainKey, boardBox:boardBoxF, extendBox:extendBoxF,
   live(){ return !!gid && !solo; },
