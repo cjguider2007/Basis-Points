@@ -28,6 +28,10 @@ service cloud.firestore {
           && request.auth.uid in game(g).uids
           && request.resource.data.by == request.auth.uid
           && (game(g).roles[request.auth.uid] == m.split('_')[1]
+              || (m.split('_')[1] == 'pmr' && game(g).roles[request.auth.uid] == 'pm')        // the PM's budget review
+              || (m.split('_')[1] == 'fm' && game(g).roles[request.auth.uid] == 'pm'
+                  && !game(g).roles.values().hasAny(['fm']))                                // civil-service budget when no one is FM
+              || (m.split('_')[1] == 'fm' && !game(g).roles.values().hasAny(['fm', 'pm']))   // ...and no one is PM either
               || request.time.toMillis() > game(g).deadline);   // fill in for a player whose clock ran out
         // Readable by its writer; by the finance minister for the prime minister's plan;
         // by everyone once the quarter's budget and rate are both sealed.
@@ -35,6 +39,7 @@ service cloud.firestore {
           resource.data.by == request.auth.uid
           || game(g).status == 'ended'
           || (m.split('_')[1] == 'pm' && game(g).roles[request.auth.uid] == 'fm')
+          || (m.split('_')[1] == 'fm' && game(g).roles[request.auth.uid] == 'pm')
           || (moveExists(g, m.split('_')[0] + '_fiscal') && moveExists(g, m.split('_')[0] + '_cb'))
           || (moveExists(g, m.split('_')[0] + '_fm') && moveExists(g, m.split('_')[0] + '_cb')));
         allow update, delete: if false;

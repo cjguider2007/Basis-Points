@@ -4,14 +4,15 @@ const BLOC_SIZES = {mid:{workers:35,retirees:25,young:25,business:15}, emerging:
 const OPPOSITION = {
   populist:{n:'Populist', d:'Wants more spending and lower rates. Runs "Rates Too High!" campaigns.'},
   technocrat:{n:'Technocrat', d:'Hammers the government on debt and competence.'},
-  hardliner:{n:'Hardliner', d:'Blocks everything. Budgets pass smaller.'}
+  hardliner:{n:'Hardliner', d:'Blocks everything. Budgets pass smaller.'},
+  centrist:{n:'Centrist', d:'Attacks whatever the government gets wrong.'}
 };
 const POL = {speed:.35, ruling:.1, honeymoon:4, seatsStart:56, elections:[6,12], amp:3, noise:3, attack:1.5, perf:1.2, curve:.35};
 const clampN = (v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 function newPolitics(profileKey, pickFn){
   const ap={}; for (const b of BLOCS) ap[b.k]=52;
   return {ap, sizes:BLOC_SIZES[profileKey], seats:POL.seatsStart, inOffice:true, qInOffice:0, honey:2,
-    opp:pickFn(Object.keys(OPPOSITION)), missStreak:0, lastVote:-99, votePending:false, voteReason:'',
+    opp:pickFn(['populist','technocrat','hardliner']), missStreak:0, lastVote:-99, votePending:false, voteReason:'',
     cbOut:null, emergency:{fiscal:1, cb:1}, results:[], votes:[], usedLolr:false};
 }
 function blocTargets(E, pol){

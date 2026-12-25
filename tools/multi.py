@@ -18,13 +18,17 @@ async def mact(pg):
         try:
           if await pg.query_selector('input[name=ch]'): await pg.check('input[name=ch][value=%s]'%random.choice('ab'), force=True)
           if await pg.query_selector('input[name=whip]'): await pg.check('input[name=whip][value=%s]'%random.choice(['for','against']), force=True)
+          if await pg.query_selector('input[name=prio]'): await pg.check('input[name=prio][value=%s]'%random.choice(['spend','infra','debt','hold','jobs']), force=True)
+          if await pg.query_selector('input[name=fmwhip]'): await pg.check('input[name=fmwhip][value=%s]'%random.choice(['for','for','against']), force=True)
+          if await pg.query_selector('input[name=rev]'):
+              opts=await pg.evaluate("[...document.querySelectorAll('input[name=rev]')].map(e=>e.value)"); await pg.check('input[name=rev][value=%s]'%random.choice(opts), force=True)
           if await pg.query_selector('input[name=opp]'): await pg.check('input[name=opp][value=%s]'%random.choice(['block','campaign','attack','shadow']), force=True)
         except Exception: pass
         if await pg.query_selector('#base'):
             await pg.evaluate("""()=>{const s=document.querySelector('#base'); s.value=+s.value+(Math.random()-.5); s.dispatchEvent(new Event('input'));}""")
         if await pg.query_selector('#rate'):
             await pg.evaluate("""()=>{const G=BP.G,P=G.E.P,d=G.read[G.qn-1]||BP.last(G.E); const s=document.querySelector('#rate'); if(s.type!=='range') return; s.value=Math.max(0,Math.round((P.rs+d.pi+.5*(d.pi-P.tgt)+.5*d.y)*4)/4); s.dispatchEvent(new Event('input'));}""")
-        for sel in ['#lock-pm','#lock-fm','#lock-o','#lock-c','#lock-f']:
+        for sel in ['#lock-pm','#lock-pmr','#lock-fm','#lock-o','#lock-c','#lock-f']:
             if await click(pg, sel): return True
     return False
 async def main(n, kind):

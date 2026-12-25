@@ -44,8 +44,10 @@ function step(E, m, shock={}){
   r.tr = m.tr!=null ? Math.max(0,m.tr) : (p.tr||0);
   const mix = m.mix || p.mix || {inc:.5, corp:.2, sales:.3}; r.mix = mix;
   // fiscal impulse by part: government buys, public investment, and taxes/transfers on households and firms
-  const dTax=r.tax-(p.tax), dTr=r.tr-(p.tr||0);
-  const impP = {g:r.base-p.base, ip:r.inv-p.inv, c:-P.tm*dTax*((mix.inc||0)+(mix.sales||0))*1.1 + .8*dTr, ib:-P.tm*dTax*(mix.corp||0)*.6};
+  const dTr=r.tr-(p.tr||0), pm=p.mix||{inc:.5,corp:.2,sales:.3}, sh=(x)=>((x.inc||0)+(x.corp||0)+(x.sales||0))||1;
+  const piece=(x,t,k)=>t*(x[k]||0)/sh(x), dI=piece(mix,r.tax,'inc')-piece(pm,p.tax,'inc'), dC=piece(mix,r.tax,'corp')-piece(pm,p.tax,'corp'), dS=piece(mix,r.tax,'sales')-piece(pm,p.tax,'sales');
+  const impP = {g:r.base-p.base, ip:r.inv-p.inv, c:-P.tm*(dI+dS)*1.1 + .8*dTr, ib:-P.tm*dC*.6};
+  r.stx = .2*dS; // a sales tax rise nudges prices up once
   r.imp=(r.sp-p.sp)-P.tm*(r.tax-p.tax) + .8*dTr;
   r.impP=impP;
   r.pie=p.C*T+(1-p.C)*Math.max(p.pi,-1); // wages rarely fall fast, so expectations of deflation bottom out near -1%
@@ -77,14 +79,14 @@ function step(E, m, shock={}){
   r.y = PARTS.reduce((a,k)=>a+r.yp[k],0);
   // import prices: a weaker currency and tariffs push prices up
   r.ipx = -O.pt*((r.e)-(p.e||0)) + .08*((r.tar||0)-(p.tar||0));
-  r.pi = r.pie + P.b1*p.y + P.b2*Math.max(0,p.y)**2 + r.G + r.ipx;
+  r.pi = r.pie + P.b1*p.y + P.b2*Math.max(0,p.y)**2 + r.G + r.ipx + (r.stx||0);
   // what drove this quarter (for the central bank's staff charts)
   r.cy = {mom:P.a1*p.y, rate:-P.a2*pp.rg, fis:P.a3*p.imp, shock:r.D, bust:r.bust, borrow:-P.ftp*(p.tp-E.tpStart)};
-  r.cp = {exp:r.pie-T, dem:P.b1*p.y+P.b2*Math.max(0,p.y)**2, sup:r.G, imp:r.ipx};
+  r.cp = {exp:r.pie-T, dem:P.b1*p.y+P.b2*Math.max(0,p.y)**2, sup:r.G+(r.stx||0), imp:r.ipx};
   r.u = P.nairu - P.ok*r.y;
   r.gr = gp + 4*(r.y-p.y);
   r.ng = r.gr + r.pi;
-  r.pb = r.tax - r.sp - r.tr + .15*(r.tar||0)*.8 + P.st*r.y; // tariffs raise a little revenue (imports ~15% of GDP)
+  r.pb = r.tax - r.sp - r.tr + .1*(r.tar||0) + P.st*r.y; // tariffs raise some revenue (imports ~15% of GDP, shrinking as tariffs rise)
   r.tp = P.tp0 + P.tpd*Math.max(0,p.d-P.thr)**2 + P.tpc*(1-p.C);
   // debt issuance: short-term share drifts 5 points a quarter toward the Treasury's choice
   const tgtSh = {short:.6, bal:.3, long:.1}[m.iss];

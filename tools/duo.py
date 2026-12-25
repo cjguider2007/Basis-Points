@@ -27,7 +27,7 @@ async def act2(pg, name, strat):
         if await pg.query_selector('input[name=whip]'): await pg.check('input[name=whip][value=%s]'%random.choice(['for','against']))
         if random.random()<.3 and await pg.query_selector('#pledge'): await pg.select_option('#pledge', random.choice(['notax','nospend']))
         if strat=='rule':
-            await pg.evaluate("""()=>{const r=BP.last(BP.G.E); const s=document.querySelector('#tax'); if(r.fg>0.3){s.value=+s.value+0.5; s.dispatchEvent(new Event('input'));}}""")
+            await pg.evaluate("""()=>{const r=BP.last(BP.G.E); const s=document.querySelector('#ti'); if(r.fg>0.3){s.value=+s.value+0.5; s.dispatchEvent(new Event('input'));} if(Math.random()<.2){const t=document.querySelector('#tar'); t.value=+t.value+2; t.dispatchEvent(new Event('input'));} if(Math.random()<.3){const t=document.querySelector('#tr'); t.value=+t.value+0.25; t.dispatchEvent(new Event('input'));}}""")
         return await click('#lock-f')
     if ph=='cb':
         if await pg.query_selector('#rate'):

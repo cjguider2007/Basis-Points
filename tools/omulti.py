@@ -44,7 +44,8 @@ async def main(n, kind):
             q=await A.evaluate("BP.G && BP.G.qn")
             if (q,tuple(phs))==last: stall+=1
             else: stall=0; last=(q,tuple(phs))
-            if stall>400: print('STALL', phs, q); break
+            if stall>150:
+                print("STALL", phs, q, [await pg.evaluate("JSON.stringify({seat:BP.G.seat,err:(document.querySelector(\"#err\")||{}).textContent,b:[...document.querySelectorAll(\"button\")].map(b=>b.id).join(\",\"),n:(document.querySelector(\".note\")||{}).textContent})") for pg in pgs]); break
             if not did: await asyncio.sleep(.1)
         r=[await pg.evaluate("JSON.stringify({ph:BP.G.phase, q:BP.G.qn, tier:BP.totals(BP.G.E,BP.G.played).tier, roles:BP.G.multi&&BP.G.multi.players.map(p=>p.role+':'+(p.goal||'?')), res:BP.G.pol.results.map(r=>[r.q,r.govWon])})") for pg in pgs]
         print(n, kind, it, round(time.time()-t0), sorted(seen)); [print('  ',x) for x in r]
