@@ -8,6 +8,7 @@ async def click(pg, sel):
     except Exception: pass
     return False
 async def mact(pg):
+    await pg.evaluate("()=>{ if (document.querySelector('.deskwrap[data-view=desk]')){ const b=document.querySelector('[data-open=decide]'); if (b) b.click(); } }")
     ph=await pg.evaluate("BP.G && BP.G.phase")
     seat=await pg.evaluate("BP.G && BP.G.seat")
     for sel in ['#go-magshow','#go-mag','#go-int','#go-seat','#go-f','#go-el','#go-pc','#o-ext-no','#ext-no']:

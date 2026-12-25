@@ -18,6 +18,7 @@ async def act2(pg, name, strat):
     if ph=='front': return await click('#go-f')
     if ph=='election': return await click('#go-el')
     if ph=='budget': return await click('#go-pc')
+    await pg.evaluate("()=>{ if (document.querySelector('.deskwrap[data-view=desk]')){ const b=document.querySelector('[data-open=decide]'); if (b) b.click(); } }")
     if ph=='fiscal':
         if await pg.query_selector('#lock-o'):
             await pg.check('input[name=opp][value=%s]'%random.choice(['block','campaign','attack','shadow']))

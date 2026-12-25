@@ -1217,7 +1217,7 @@ function topbar(){
   if (!G.E) return '';
   const E=G.E, r=last(E), t=totals(E, G.played ?? Math.min(12,E.h.length-2));
   const qLabel = G.phase==='end' ? 'Final' : G.endless ? `Q${G.qn} · endless, shocks ×${f2(endlessMult())}` : `Q${G.qn} of ${LEN()}`;
-  return `<header class="bar"><b>Basis Points</b><span>${qLabel}</span>${chiefStatus()}${seatsLine()}<span>${esc(country().short)}</span><span>${G.diff[0].toUpperCase()+G.diff.slice(1)}</span>${G.mode&&G.mode!=='duo'&&G.mode!=='multi'?`<span>${G.mode==='soloF'?'Solo: Treasury':'Solo: central bank'}</span>`:''}<span><button id="snd" class="alt2 sm" aria-pressed="${SND.on()}">${SND.on()?'Sound on':'Sound off'}</button></span>${window.NET?NET.topbarExtra():''}<span>${G.diff==='hard'&&G.phase!=='end'?'Score hidden until the end':`Score <b>${f1(t.inPlay)}</b>`}</span></header>`;
+  return `<header class="bar"><b>Basis Points</b><span>${qLabel}</span>${chiefStatus()}${seatsLine()}<span>${esc(country().short)}</span><span>${G.diff[0].toUpperCase()+G.diff.slice(1)}</span>${G.mode&&G.mode!=='duo'&&G.mode!=='multi'?`<span>${G.mode==='soloF'?'Solo: finance minister':'Solo: central bank'}</span>`:''}<span><button id="snd" class="alt2 sm" aria-pressed="${SND.on()}">${SND.on()?'Sound on':'Sound off'}</button></span>${window.NET?NET.topbarExtra():''}<span>${G.diff==='hard'&&G.phase!=='end'?'Score hidden until the end':`Score <b>${f1(t.inPlay)}</b>`}</span></header>`;
 }
 function dataTiles(){
   const E=G.E, P=E.P, r=last(E), prev=E.h[E.h.length-2], rq=G.read[G.qn-1];
@@ -1367,20 +1367,110 @@ function reportTab(){
   </div>`;
 }
 
+/* ---------- the desk: papers and folders you pick up ---------- */
+let deskView='desk';
+const plainPref = () => { try { return localStorage.getItem('bp_plain')==='1'; } catch(e){ return false; } };
+const lampPref = () => { try { return localStorage.getItem('bp_lamp')||''; } catch(e){ return ''; } };
+function applyLamp(){ const v=lampPref(); if (v) document.documentElement.dataset.theme=v; else delete document.documentElement.dataset.theme; }
+function seatKey(){ return G.phase==='mdesk' ? (G.seat==='pmr'?'pm':G.seat) : G.phase==='fiscal' ? 'fm' : G.phase==='cb' ? 'cb' : G.phase==='opp' ? 'opp' : ''; }
+const FORM_NAME = {fm:['Red budget box','The budget'], cb:['Rate decision','Green ledger'], pm:['Instructions','To the finance minister'], opp:['Strategy memo','Opposition'], pmr:['Budget for review','From the finance minister']};
+function inboxItems(who){
+  const out=[], j=jointState(), seat = G.phase==='mdesk' ? G.seat : (who==='cb'?'cb':'fm');
+  if (seat==='fm' || seat==='pm' || seat==='pmr') out.push(pmBox());
+  const vr = typeof voteRisk==='function' ? voteRisk() : ''; if (vr) out.push(`<div class="memo"><small>Lawmakers</small>${vr}</div>`);
+  if (G.pol.votePending) out.push(`<div class="memo"><small>Lawmakers</small><p>A confidence vote on the central bank chief is held this quarter.${G.pol.voteReason?' '+esc(G.pol.voteReason)+'.':''}</p></div>`);
+  if (pmState().votePending && seat!=='cb') out.push(`<div class="memo"><small>Lawmakers</small><p>A confidence vote on the finance minister is held this quarter.</p></div>`);
+  if (testimonyQ() && (seat==='fm'||seat==='cb')) out.push(`<div class="memo"><small>Summons</small><p>You testify to lawmakers this quarter. The opposition's questions are in your ${seat==='cb'?'rate decision':'budget box'}.</p></div>`);
+  if (seat==='cb' && j.ltvReq && j.ltvReq.q===G.qn-1) out.push(`<div class="memo"><small>From the finance minister</small><p>Please ${j.ltvReq.dir==='up'?'tighten':'loosen'} housing rules.</p></div>`);
+  if (seat==='cb' && G.jprop && (isBudget()||G.emPkg)) out.push(`<div class="memo"><small>From the finance minister</small><p>Proposed joint statement: ${esc(STMTS[G.jprop].t)}. Sign it in your rate decision.</p></div>`);
+  if (seat==='fm' && j.tgtQ===G.qn-1) out.push(`<div class="memo"><small>From the central bank</small><p>The inflation target is now ${f1(G.E.P.tgt)}%. You can object in your budget box.</p></div>`);
+  for (const st of (j.stmts||[]).filter(x=>x.status==='active')) out.push(`<div class="memo"><small>Joint statement in force to Q${st.to}</small><p>${esc(STMTS[st.type].t)}.</p></div>`);
+  const msgs = window.NET && NET.inbox ? NET.inbox() : [];
+  for (const m of msgs) out.push(`<div class="memo"><small>Message from ${esc(m.from)}</small><p>${esc(m.text)}</p></div>`);
+  return out;
+}
+function stickyNotes(who){
+  const notes=[], g=goalLine(who); if (g) notes.push(g);
+  for (const x of (G.pledges||[])) if ((x.by===who || (who==='fiscal' && x.by==='fiscal')) && G.qn<=x.to) notes.push(`${x.by==='cb'?'Guidance':'Pledge'} to Q${x.to}: ${esc(PLEDGES[x.type].t)}`);
+  if (who==='cb') notes.push(`Mandate: ${esc(MANDATE_T[jointState().mandate])}`);
+  return notes.slice(0,4).map((n,k)=>`<div class="sticky s${k}">${n}</div>`).join('');
+}
+function deskSurface(who, decideTitle){
+  const seat = G.phase==='mdesk' ? G.seat : (who==='cb'?'cb':'fm'), fn=FORM_NAME[seat]||FORM_NAME.fm;
+  const lead=(G.news||[])[0], last=G.qn-1, rel = last>=1 ? release(G.E,last,true) : null, inbox=inboxItems(who), r=lastE();
+  const item=(open, cls, kicker, title, sub) => `<button class="deskitem ${cls}" data-open="${open}"><small>${kicker}</small><b>${title}</b>${sub?`<span>${sub}</span>`:''}</button>`;
+  return `<div class="surface">
+    <div class="deskhead"><div class="clock"><small>Q${G.qn}${G.endless?'':` of ${LEN()}`}</small><b id="deskclock">${isBudget()?'Budget quarter':'Quarter '+G.qn}</b></div>
+      <div class="stickies">${stickyNotes(who)}</div>
+      <button class="lamp" id="lamp" aria-label="Desk lamp">${(document.documentElement.dataset.theme||'')==='light'?'Lamp off':'Lamp on'}</button></div>
+    <div class="items">
+      ${item('decide', 'form f-'+seat, fn[1], fn[0], decideTitle||'')}
+      ${item('inbox', 'inbox', 'Inbox', inbox.length?`${inbox.length} item${inbox.length>1?'s':''}`:'Empty', inbox.length?'Memos, votes and messages':'')}
+      ${item('paper', 'news', esc(country().paper), lead?esc(lead.h):'Front page', '')}
+      ${item('report', 'folder rep', 'National accounts', rel?`GDP ${rel.gr>=0?'+':'−'}${f1(Math.abs(rel.gr))}%`:'First release after Q1', rel?`Q${last}${rel.adv?' advance estimate':''}`:'')}
+      ${item('charts', 'folder brief', 'Staff briefing', 'Charts', 'The economy, forecasts, the currency')}
+      ${item('data', 'clip', 'Data sheet', `Inflation ${f1(r.pi)}% · Jobless ${f1(r.u)}%`, 'Polls, pledges and more')}
+      <div class="outbox" aria-hidden="true"><small>Outbox</small></div>
+    </div></div>`;
+}
+const lastE = () => last(G.E);
+function paperPane(){
+  const news=(G.news||[]).slice(0,6);
+  return `<div class="minipaper"><div class="mpmast">${esc(country().paper)} · Q${G.qn}</div>${news.map((n,k)=>`<article class="${k?'':'lead'}"><h3>${esc(n.h)}</h3>${n.s?`<p>${esc(n.s)}</p>`:''}</article>`).join('')}</div>`;
+}
+function openItem(t){
+  const w=document.querySelector('.deskwrap'); if (!w) return;
+  w.dataset.view='pane'; deskView=t;
+  const panes=w.querySelector('.panes'); deskTab=t; panes.dataset.tab=t;
+  panes.classList.remove('lift'); void panes.offsetWidth; panes.classList.add('lift');
+  window.scrollTo(0, w.offsetTop-10); drawCharts(); SND.rustle && SND.rustle();
+}
+function closeItem(){ const w=document.querySelector('.deskwrap'); if (!w) return; w.dataset.view='desk'; deskView='desk'; window.scrollTo(0,0); SND.tick(); }
+// sealing: a stamp lands on the form, then it slides into the outbox
+function sealFx(){
+  if (plainPref() || !motionOK()) return;
+  const form=document.querySelector('.deskwrap .p-decide'); if (!form) return;
+  const box=form.getBoundingClientRect(), ov=document.createElement('div');
+  ov.className='sealfx'; ov.style.cssText=`left:${Math.max(8,box.left)}px;top:${Math.max(60,box.top)}px;width:${Math.min(box.width,700)}px;height:${Math.min(Math.max(box.height,200),window.innerHeight-90)}px`;
+  ov.innerHTML='<div class="sealstamp">Sealed</div>';
+  document.body.appendChild(ov);
+  setTimeout(()=>{ if ((document.getElementById('err')||{}).textContent) ov.remove(); }, 40);
+  setTimeout(()=>ov.classList.add('go'), 420); setTimeout(()=>ov.remove(), 1100);
+}
+function bindDesk(){
+  for (const b of document.querySelectorAll('[data-open]')) b.onclick=()=>openItem(b.dataset.open);
+  for (const b of document.querySelectorAll('.backdesk')) b.onclick=closeItem;
+  const l=document.getElementById('lamp'); if (l) l.onclick=()=>{ const cur=document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'); try { localStorage.setItem('bp_lamp', cur==='dark'?'light':'dark'); } catch(e){} applyLamp(); l.textContent = lampPref()==='light'?'Lamp off':'Lamp on'; SND.tick(); };
+  const pv=document.getElementById('plainv'); if (pv) pv.onclick=()=>{ try { localStorage.setItem('bp_plain', plainPref()?'0':'1'); } catch(e){} render(); };
+  for (const id of ['lock-f','lock-c','lock-o','lock-pm','lock-pmr']){ const el=document.getElementById(id); if (el) el.addEventListener('click', sealFx, true); }
+  const ck=document.getElementById('deskclock'), tm=document.getElementById('o-timer');
+  if (ck && tm && window.NET && NET.live && NET.live()){ const sync=()=>{ const t=document.getElementById('o-timer'); const c=document.getElementById('deskclock'); if (!t||!c) return clearInterval(iv); c.textContent=t.textContent; }; const iv=setInterval(sync, 1000); sync(); }
+}
+
 function deskShell(who, decide, charts, action, fiscalPolls){
-  const key=`${G.qn}-${G.phase}-${G.seat||''}`; if (key!==deskKey){ deskKey=key; deskTab='decide'; }
+  const key=`${G.qn}-${G.phase}-${G.seat||''}`; if (key!==deskKey){ deskKey=key; deskTab='decide'; deskView='desk'; }
   const tab=(t,l)=>`<button role="tab" data-t="${t}" aria-selected="${deskTab===t}">${l}</button>`;
   const news=(G.news||[]).slice(0,4).map(n=>`<h4>${esc(n.h)}</h4>${n.s?`<p class="note">${esc(n.s)}</p>`:''}`).join('');
-  return `<div class="deskbar"><p class="goal">${goalLine(who)}</p><nav class="tabs" role="tablist">${tab('decide','Decide')}${tab('charts','Charts')}${tab('data','Data')}${tab('report','Report')}</nav></div>
-    <div class="panes" data-tab="${deskTab}">
+  const plain=plainPref(), pmb=pmBox();
+  if (plain && !['decide','charts','data','report'].includes(deskTab)) deskTab='decide';
+  if (!plain) decide = decide.replace(pmb, '');
+  const panes = `<div class="panes" data-tab="${deskTab}">
       <div class="pane p-data">${dataTiles()}</div>
       <div class="pane p-report">${reportTab()}</div>
       <div class="pane p-decide">${decide}</div>
       <div class="pane p-charts"><h4>The economy so far</h4><div data-chart="main" class="chart"></div>${charts}<h4>Exchange rate: ${esc(country().cur.replace(/^the /,''))} (100 = normal)</h4><div data-chart="fx" class="chart"></div></div>
       <div class="pane p-more">${pledgeList()}${pollBox(fiscalPolls)}${news?`<div class="papernote"><small>In the paper</small>${news}</div>`:''}</div>
-    </div>
-    <div class="actbar"><p class="fc" id="fc"></p><p class="err" id="err"></p>${action}</div>
-  </section>`;
+      ${plain?'':`<div class="pane p-inbox">${inboxItems(who).join('')||'<p class="note">Nothing in your inbox this quarter.</p>'}</div><div class="pane p-paper">${paperPane()}</div>`}
+    </div>`;
+  const act = `<div class="actbar"><p class="fc" id="fc"></p><p class="err" id="err"></p>${action}</div>`;
+  if (plain) return `<div class="deskbar"><p class="goal">${goalLine(who)}</p><nav class="tabs" role="tablist">${tab('decide','Decide')}${tab('charts','Charts')}${tab('data','Data')}${tab('report','Report')}</nav><button class="alt2 sm" id="plainv">Desk view</button></div>
+    ${panes}${act}</section>`;
+  const sub = isBudget() ? 'Budget quarter' : G.emPkg ? 'Emergency package' : (G.pol.votePending ? 'Confidence vote this quarter' : 'Adjust and seal');
+  return `<div class="deskwrap" data-seat="${seatKey()}" data-view="${deskView}">
+    <div class="deskbar"><p class="goal">${seatKey()?'Pick up a paper or folder. Seal the decision form to end your turn.':goalLine(who)}</p><button class="alt2 sm" id="plainv">Plain view</button></div>
+    ${deskSurface(who, sub)}
+    <div class="paperwrap"><button class="backdesk alt2">← Back to the desk</button>${panes}</div>
+    ${act}</div></section>`;
 }
 function setTab(t, dir){
   const panes=document.querySelector('.panes'); if (!panes || deskTab===t) return;
@@ -1655,8 +1745,9 @@ function render(){
   const v = (window.NET && NET.view(G.phase)) || {setup:vSetup, 'agenda-fiscal':()=>vAgenda('fiscal'), 'agenda-cb':()=>vAgenda('cb'), front:vFront, 'pass-fiscal':()=>vPass('fiscal'), fiscal:vFiscal, budget:vBudget, 'pass-cb':()=>vPass('cb'), cb:vCB, end:vEnd, election:vElection, replay:vReplay, extend:vExtend, interlude:vInterlude, mpass:vMPass, magenda:vMAgenda, reshuffle:vReshuffle, mdesk:()=>({pm:vPM, fm:vFM, pmr:vPMR, opp:vOpp, cb:vCB}[G.seat])()}[G.phase];
   document.body.dataset.mode = /fiscal|cb|pass|wait|mdesk|mpass|magenda/.test(G.phase) ? 'desk' : 'paper';
   const prevPhase=render.last; render.last=G.phase;
+  document.body.dataset.seat = seatKey(); applyLamp();
   $('#app').innerHTML = topbar() + v();
-  bind(); bindTabs(); bindSound(); drawCharts(); if (!window.NET || NET.scrollTop()) window.scrollTo(0,0);
+  bind(); bindTabs(); bindDesk(); bindSound(); drawCharts(); if (!window.NET || NET.scrollTop()) window.scrollTo(0,0);
   if (prevPhase!==G.phase){ animateIn(); soundFor(G.phase, prevPhase); }
 }
 function bind(){

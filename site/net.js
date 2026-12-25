@@ -515,7 +515,7 @@ function vTitle(){
     <p><button class="play" id="m-play">Play</button></p>
     ${offlineSaved()?'<p><button class="ghostbtn" id="m-resume">Continue your game</button></p>':''}
     <div class="small">${me ? `<button class="ghostbtn" data-go="m-record">Your record</button><button class="ghostbtn" id="o-signout">Sign out (${esc(me.name)})</button>` : `<button class="ghostbtn" id="m-signin">Sign in to save stats</button>`}
-      <button class="ghostbtn" data-go="m-howto">How to play</button><button class="ghostbtn" id="m-motion">Motion: ${motionPref()?'on':'off'}</button><button class="ghostbtn" id="m-sound">Sound: ${P().SND.on()?'on':'off'}</button></div>
+      <button class="ghostbtn" data-go="m-howto">How to play</button><button class="ghostbtn" id="m-motion">Motion: ${motionPref()?'on':'off'}</button><button class="ghostbtn" id="m-sound">Sound: ${P().SND.on()?'on':'off'}</button><button class="ghostbtn" id="m-plain">View: ${(()=>{try{return localStorage.getItem('bp_plain')==='1'}catch(e){return false}})()?'plain':'desk'}</button></div>
   </div></section>`;
 }
 function vHowto(){
@@ -662,6 +662,7 @@ function chainNext(){ if (local){ const g=G(); return startLocal({profile:g.prof
 const VIEWS = {'m-myagenda':vMyAgenda, 'm-howto':vHowto, 'm-title':vTitle, 'm-play':vPlay, 'm-multi':vMulti, 'm-modes':vModes, 'm-eras':vEras, 'm-setup':vSetupSheet, 'm-join':vJoin, 'm-signin':vSigninM, 'm-record':vRecord, 'o-waitjoin':vWaitJoin, 'o-loading':vLoading, wait:vWait};
 const NET = window.NET = {
   _dbg(){ return {gdoc, localVer, role:role(), phase:G()&&G().phase, qn:G()&&G().qn}; },
+  inbox(){ if (!gdoc || !me || solo || local) return []; return gdoc.uids.filter(u=>u!==me.uid).map(u=>({u, m:gdoc[`msg_${u}`]})).filter(x=>x.m && x.m.at>Date.now()-15*60000).map(x=>({from:gdoc.names[x.u]||'Player', text:`${x.m.k!=null?OFFERS[x.m.k]||'':''} ${x.m.t?'"'+x.m.t+'"':''}`.trim()})); },
   role, fiscalDone, cbDone, pmDone, fmDone, pmrDone, oppDone, pickFM:()=>{}, isMe:i=>{ const g=G(); return !!(g&&g.multi&&g.multi.players[i]&&me&&g.multi.players[i].uid===me.uid); }, frontStart(){ const g=G(), r=role(), st=mStage(g,gdoc); if ((r==='pm' && st.stage==='pm') || (r==='opp' && gdoc.oppLockedQ!==g.qn)){ g.seat=r; g.phase='mdesk'; render(); } }, seatDone(){}, chainNext, chainKey, boardBox:boardBoxF, extendBox:extendBoxF,
   live(){ return !!gid && !solo; },
   view(phase){ if (phase==='end' && !endReady && !G().fromStats && !solo) return vEndLoading; return VIEWS[phase] || null; },
@@ -683,6 +684,7 @@ const NET = window.NET = {
     on('m-signin', ()=>{ pendingAfterSignIn=()=>go('m-title'); signReason='Sign in to save your stats and replays, and to play online.'; go('m-signin'); });
     on('m-resume', resumeOffline);
     on('m-sound', ()=>{ P().SND.toggle(); if (P().SND.on()) P().SND.bell(); render(); });
+    on('m-plain', ()=>{ try { localStorage.setItem('bp_plain', localStorage.getItem('bp_plain')==='1'?'0':'1'); } catch(e){} render(); });
     on('m-motion', ()=>{ try { localStorage.setItem('bp_motion', motionPref()?'off':'on'); } catch(e){} applyMotion(); render(); });
     for (const b of document.querySelectorAll('[data-go]')) b.onclick=()=>go(b.dataset.go);
     for (const b of document.querySelectorAll('[data-pick]')) b.onclick=()=>{ nav.ctx=b.dataset.pick; if (nav.ctx==='host') return needSignIn('Sign in to host an online game.', ()=>go('m-modes')); go('m-modes'); };

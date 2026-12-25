@@ -30,6 +30,59 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .memo{border:1px solid light-dark(#d9d4c7,#33373c);background:light-dark(#fffdf5,#1d1f22);padding:10px 12px;margin:0 0 12px}.memo small{font:600 11px "IBM Plex Mono",monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}.memo p{margin:6px 0}
 .trust{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;font-size:13px}.trust i{height:8px;background:light-dark(#e8e4da,#2b2f34);border-radius:4px;overflow:hidden}.trust i b{display:block;height:100%}.trust em{font-style:normal;font-weight:600}
 .fgrp{margin:6px 0 10px}.fgrp h4{margin:10px 0 2px;font-size:13px;text-transform:uppercase;letter-spacing:.05em}.fgrp h4 small{text-transform:none;letter-spacing:0;font-weight:400;color:var(--mut);margin-left:6px}
+
+/* ---- the desk ---- */
+body[data-seat=fm]{--desk:#241315}body[data-seat=cb]{--desk:#0d1f19}body[data-seat=pm]{--desk:#111a2b}body[data-seat=opp]{--desk:#1c1912}
+.deskwrap{--wood:light-dark(#9a6b43,#3a2616);--wood2:light-dark(#86593a,#2c1c10)}
+.deskwrap[data-seat=fm]{--wood:light-dark(#8a5a3a,#33201a);--wood2:light-dark(#76482c,#271712)}
+.deskwrap[data-seat=cb]{--wood:light-dark(#d8d5cd,#3c403e);--wood2:light-dark(#c4c0b6,#2f3331)}
+.deskwrap[data-seat=pm]{--wood:light-dark(#6d4a35,#2a2230);--wood2:light-dark(#5c3d2b,#211b27)}
+.deskwrap[data-seat=opp]{--wood:light-dark(#a07a4e,#3a3122);--wood2:light-dark(#8d6b42,#2d2619)}
+.deskwrap .deskbar{display:flex;gap:10px;align-items:center;justify-content:space-between}#plainv,.backdesk{color:var(--dink);border:1px solid var(--dmut);background:transparent}
+.surface{position:relative;margin-top:10px;border-radius:14px;padding:16px;min-height:420px;
+  background:radial-gradient(ellipse at 85% 0%,light-dark(rgba(255,255,255,.18),rgba(255,214,140,.16)),transparent 55%),repeating-linear-gradient(178deg,transparent 0 37px,rgba(0,0,0,.07) 37px 39px,transparent 39px 83px),linear-gradient(180deg,var(--wood),var(--wood2));
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.25),inset 0 -30px 60px rgba(0,0,0,.18)}
+.deskwrap[data-seat=cb] .surface{background:radial-gradient(ellipse at 85% 0%,light-dark(rgba(255,255,255,.4),rgba(255,214,140,.12)),transparent 55%),linear-gradient(115deg,transparent 40%,light-dark(rgba(120,120,120,.18),rgba(0,0,0,.25)) 41%,transparent 43%),linear-gradient(160deg,transparent 60%,light-dark(rgba(110,110,110,.14),rgba(0,0,0,.2)) 61%,transparent 62.5%),var(--wood)}
+.deskwrap[data-view=pane] .surface{display:none}.deskwrap[data-view=desk] .paperwrap{display:none}
+.deskwrap[data-view=desk] .actbar,.deskwrap:has(.panes:not([data-tab=decide])) .actbar{display:none}
+.deskhead{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap}
+.clock{background:#111;color:#f3efe6;border-radius:10px;padding:6px 12px;display:grid;box-shadow:0 3px 8px rgba(0,0,0,.4);min-width:120px}.clock small{color:#bdb6a8;font:600 11px "IBM Plex Mono",monospace;text-transform:uppercase}.clock b{font:600 17px "IBM Plex Mono",monospace}
+.stickies{display:flex;gap:8px;flex-wrap:wrap;flex:1;justify-content:center}
+.sticky{background:#ffe97a;color:#2b2716;font:13px/1.3 "IBM Plex Sans",sans-serif;padding:8px 10px;width:170px;box-shadow:2px 4px 8px rgba(0,0,0,.3);transform:rotate(-2deg)}.sticky.s1{background:#ffcfe0;transform:rotate(1.5deg)}.sticky.s2{background:#c9f0ff;transform:rotate(-1deg)}.sticky.s3{background:#d6f5c3;transform:rotate(2deg)}.sticky b{font-weight:600}
+.lamp{background:#2b2b2b;color:#ffd98a;border:0;border-radius:20px;padding:8px 14px;box-shadow:0 0 18px rgba(255,200,100,.35)}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px;align-items:start}
+.deskitem{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:4px;min-height:150px;padding:14px 16px;background:#fbf8f1;color:#1f1d19;box-shadow:0 6px 14px rgba(0,0,0,.35),0 1px 0 rgba(0,0,0,.2);transition:transform .18s,box-shadow .18s;position:relative}
+.deskitem:hover,.deskitem:focus-visible{transform:translateY(-4px) rotate(0deg)!important;box-shadow:0 12px 24px rgba(0,0,0,.4);outline:none}
+.deskitem small{font:600 11px "IBM Plex Mono",monospace;text-transform:uppercase;letter-spacing:.06em;color:#7a7365}.deskitem b{font:600 19px/1.25 "Source Serif 4",serif}.deskitem span{font-size:13px;color:#5a554b}
+.deskitem.form{transform:rotate(-1.2deg)}.deskitem.f-fm{background:linear-gradient(#b3202b,#8e1620);color:#fbe9d6}.deskitem.f-fm small,.deskitem.f-fm span{color:#f3c9b0}
+.deskitem.f-fm::after{content:"";position:absolute;right:14px;top:14px;width:46px;height:26px;border:2px solid #e3b45f;border-radius:4px}
+.deskitem.f-cb{background:linear-gradient(#1d5a3d,#143f2b);color:#eaf5ec}.deskitem.f-cb small,.deskitem.f-cb span{color:#b9d9c3}
+.deskitem.f-pm,.deskitem.f-pmr{background:linear-gradient(#22345a,#18264a);color:#e6ecf8}.deskitem.f-pm small,.deskitem.f-pm span,.deskitem.f-pmr small,.deskitem.f-pmr span{color:#b8c4e0}
+.deskitem.f-opp{background:#f5efe0;border-left:8px solid #c0392b}
+.deskitem.news{transform:rotate(1.5deg);background:#f2efe6;border-top:6px double #222}.deskitem.news b{font-size:17px}
+.deskitem.folder{background:#e8c77f;border-radius:2px 12px 2px 2px;transform:rotate(-.6deg)}.deskitem.folder::before{content:"";position:absolute;left:0;top:-12px;width:42%;height:14px;background:#e8c77f;border-radius:6px 6px 0 0}
+.deskitem.brief{background:#d9c493;transform:rotate(.8deg)}.deskitem.brief::before{background:#d9c493}
+.deskitem.clip{border-top:18px solid #8a8f95;transform:rotate(-1.5deg)}
+.deskitem.inbox{background:#3b3f45;color:#f0f0f0;border-radius:10px}.deskitem.inbox small,.deskitem.inbox span{color:#c9cdd3}
+.outbox{min-height:110px;border:3px solid rgba(0,0,0,.35);border-top-width:10px;border-radius:6px;background:rgba(0,0,0,.12);display:grid;place-items:end center;padding:8px;color:rgba(255,255,255,.75);font:600 12px "IBM Plex Mono",monospace;text-transform:uppercase}
+.paperwrap{margin-top:12px}.backdesk{margin-bottom:6px}
+.paperwrap .panes{background:color-mix(in srgb,var(--desk) 88%,#fff 12%);border-radius:6px;padding:14px 16px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.paperwrap .panes.lift .pane{animation:lift .32s ease-out}
+@keyframes lift{from{opacity:0;transform:translateY(40px) scale(.97)}to{opacity:1;transform:none}}
+.panes[data-tab=inbox] .p-inbox,.panes[data-tab=paper] .p-paper{display:block}
+.minipaper{background:var(--paper);color:var(--ink);padding:16px 18px;font-family:"Source Serif 4",serif}.mpmast{font:700 22px "Source Serif 4",serif;border-bottom:3px double var(--ink);margin-bottom:10px}.minipaper article{border-bottom:1px solid light-dark(#ddd,#333);padding:6px 0}.minipaper article.lead h3{font-size:22px}.minipaper h3{margin:4px 0;font-size:17px}.minipaper p{margin:2px 0 6px;font-family:"IBM Plex Sans",sans-serif;font-size:14px;color:var(--mut)}
+.sealfx{position:fixed;z-index:50;background:color-mix(in srgb,var(--desk) 85%,#fff 15%);border-radius:6px;box-shadow:0 10px 30px rgba(0,0,0,.5);pointer-events:none;transition:transform .6s cubic-bezier(.5,0,.75,0),opacity .6s;display:grid;place-items:center}
+.sealfx.go{transform:translate(40vw,70vh) scale(.15) rotate(12deg);opacity:0}
+.sealstamp{font:800 44px "IBM Plex Mono",monospace;color:#c8102e;border:6px solid #c8102e;padding:6px 22px;transform:rotate(-12deg);text-transform:uppercase;animation:stampin .35s cubic-bezier(.2,1.6,.4,1) both;background:rgba(255,255,255,.08)}
+@keyframes stampin{from{transform:rotate(-12deg) scale(2.4);opacity:0}to{transform:rotate(-12deg) scale(1);opacity:1}}
+@media(max-width:700px){
+  .surface{min-height:0;padding:12px;padding-bottom:18px}
+  .stickies{order:3;flex-basis:100%;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto}.sticky{flex:0 0 150px}
+  .items{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:0;padding:18px 4px 10px}
+  .deskitem{flex:0 0 72%;scroll-snap-align:center;min-height:170px;margin-right:-26px}
+  .deskitem:nth-child(even){transform:rotate(2deg)}.deskitem:nth-child(odd){transform:rotate(-2deg)}
+  .outbox{flex:0 0 40%;margin-left:36px}
+}
 .code{font:700 44px "IBM Plex Mono",monospace;letter-spacing:.15em;margin:8px 0}
 .timer{font-variant-numeric:tabular-nums}.timer.low{color:var(--hot);font-weight:700}
 .notice{display:block;width:100%;background:#e8a33d;color:#111;padding:6px 10px;border-radius:4px;font-weight:600}
@@ -1642,7 +1695,7 @@ function topbar(){
   if (!G.E) return '';
   const E=G.E, r=last(E), t=totals(E, G.played ?? Math.min(12,E.h.length-2));
   const qLabel = G.phase==='end' ? 'Final' : G.endless ? `Q${G.qn} · endless, shocks ×${f2(endlessMult())}` : `Q${G.qn} of ${LEN()}`;
-  return `<header class="bar"><b>Basis Points</b><span>${qLabel}</span>${chiefStatus()}${seatsLine()}<span>${esc(country().short)}</span><span>${G.diff[0].toUpperCase()+G.diff.slice(1)}</span>${G.mode&&G.mode!=='duo'&&G.mode!=='multi'?`<span>${G.mode==='soloF'?'Solo: Treasury':'Solo: central bank'}</span>`:''}<span><button id="snd" class="alt2 sm" aria-pressed="${SND.on()}">${SND.on()?'Sound on':'Sound off'}</button></span>${window.NET?NET.topbarExtra():''}<span>${G.diff==='hard'&&G.phase!=='end'?'Score hidden until the end':`Score <b>${f1(t.inPlay)}</b>`}</span></header>`;
+  return `<header class="bar"><b>Basis Points</b><span>${qLabel}</span>${chiefStatus()}${seatsLine()}<span>${esc(country().short)}</span><span>${G.diff[0].toUpperCase()+G.diff.slice(1)}</span>${G.mode&&G.mode!=='duo'&&G.mode!=='multi'?`<span>${G.mode==='soloF'?'Solo: finance minister':'Solo: central bank'}</span>`:''}<span><button id="snd" class="alt2 sm" aria-pressed="${SND.on()}">${SND.on()?'Sound on':'Sound off'}</button></span>${window.NET?NET.topbarExtra():''}<span>${G.diff==='hard'&&G.phase!=='end'?'Score hidden until the end':`Score <b>${f1(t.inPlay)}</b>`}</span></header>`;
 }
 function dataTiles(){
   const E=G.E, P=E.P, r=last(E), prev=E.h[E.h.length-2], rq=G.read[G.qn-1];
@@ -1792,20 +1845,110 @@ function reportTab(){
   </div>`;
 }
 
+/* ---------- the desk: papers and folders you pick up ---------- */
+let deskView='desk';
+const plainPref = () => { try { return localStorage.getItem('bp_plain')==='1'; } catch(e){ return false; } };
+const lampPref = () => { try { return localStorage.getItem('bp_lamp')||''; } catch(e){ return ''; } };
+function applyLamp(){ const v=lampPref(); if (v) document.documentElement.dataset.theme=v; else delete document.documentElement.dataset.theme; }
+function seatKey(){ return G.phase==='mdesk' ? (G.seat==='pmr'?'pm':G.seat) : G.phase==='fiscal' ? 'fm' : G.phase==='cb' ? 'cb' : G.phase==='opp' ? 'opp' : ''; }
+const FORM_NAME = {fm:['Red budget box','The budget'], cb:['Rate decision','Green ledger'], pm:['Instructions','To the finance minister'], opp:['Strategy memo','Opposition'], pmr:['Budget for review','From the finance minister']};
+function inboxItems(who){
+  const out=[], j=jointState(), seat = G.phase==='mdesk' ? G.seat : (who==='cb'?'cb':'fm');
+  if (seat==='fm' || seat==='pm' || seat==='pmr') out.push(pmBox());
+  const vr = typeof voteRisk==='function' ? voteRisk() : ''; if (vr) out.push(`<div class="memo"><small>Lawmakers</small>${vr}</div>`);
+  if (G.pol.votePending) out.push(`<div class="memo"><small>Lawmakers</small><p>A confidence vote on the central bank chief is held this quarter.${G.pol.voteReason?' '+esc(G.pol.voteReason)+'.':''}</p></div>`);
+  if (pmState().votePending && seat!=='cb') out.push(`<div class="memo"><small>Lawmakers</small><p>A confidence vote on the finance minister is held this quarter.</p></div>`);
+  if (testimonyQ() && (seat==='fm'||seat==='cb')) out.push(`<div class="memo"><small>Summons</small><p>You testify to lawmakers this quarter. The opposition's questions are in your ${seat==='cb'?'rate decision':'budget box'}.</p></div>`);
+  if (seat==='cb' && j.ltvReq && j.ltvReq.q===G.qn-1) out.push(`<div class="memo"><small>From the finance minister</small><p>Please ${j.ltvReq.dir==='up'?'tighten':'loosen'} housing rules.</p></div>`);
+  if (seat==='cb' && G.jprop && (isBudget()||G.emPkg)) out.push(`<div class="memo"><small>From the finance minister</small><p>Proposed joint statement: ${esc(STMTS[G.jprop].t)}. Sign it in your rate decision.</p></div>`);
+  if (seat==='fm' && j.tgtQ===G.qn-1) out.push(`<div class="memo"><small>From the central bank</small><p>The inflation target is now ${f1(G.E.P.tgt)}%. You can object in your budget box.</p></div>`);
+  for (const st of (j.stmts||[]).filter(x=>x.status==='active')) out.push(`<div class="memo"><small>Joint statement in force to Q${st.to}</small><p>${esc(STMTS[st.type].t)}.</p></div>`);
+  const msgs = window.NET && NET.inbox ? NET.inbox() : [];
+  for (const m of msgs) out.push(`<div class="memo"><small>Message from ${esc(m.from)}</small><p>${esc(m.text)}</p></div>`);
+  return out;
+}
+function stickyNotes(who){
+  const notes=[], g=goalLine(who); if (g) notes.push(g);
+  for (const x of (G.pledges||[])) if ((x.by===who || (who==='fiscal' && x.by==='fiscal')) && G.qn<=x.to) notes.push(`${x.by==='cb'?'Guidance':'Pledge'} to Q${x.to}: ${esc(PLEDGES[x.type].t)}`);
+  if (who==='cb') notes.push(`Mandate: ${esc(MANDATE_T[jointState().mandate])}`);
+  return notes.slice(0,4).map((n,k)=>`<div class="sticky s${k}">${n}</div>`).join('');
+}
+function deskSurface(who, decideTitle){
+  const seat = G.phase==='mdesk' ? G.seat : (who==='cb'?'cb':'fm'), fn=FORM_NAME[seat]||FORM_NAME.fm;
+  const lead=(G.news||[])[0], last=G.qn-1, rel = last>=1 ? release(G.E,last,true) : null, inbox=inboxItems(who), r=lastE();
+  const item=(open, cls, kicker, title, sub) => `<button class="deskitem ${cls}" data-open="${open}"><small>${kicker}</small><b>${title}</b>${sub?`<span>${sub}</span>`:''}</button>`;
+  return `<div class="surface">
+    <div class="deskhead"><div class="clock"><small>Q${G.qn}${G.endless?'':` of ${LEN()}`}</small><b id="deskclock">${isBudget()?'Budget quarter':'Quarter '+G.qn}</b></div>
+      <div class="stickies">${stickyNotes(who)}</div>
+      <button class="lamp" id="lamp" aria-label="Desk lamp">${(document.documentElement.dataset.theme||'')==='light'?'Lamp off':'Lamp on'}</button></div>
+    <div class="items">
+      ${item('decide', 'form f-'+seat, fn[1], fn[0], decideTitle||'')}
+      ${item('inbox', 'inbox', 'Inbox', inbox.length?`${inbox.length} item${inbox.length>1?'s':''}`:'Empty', inbox.length?'Memos, votes and messages':'')}
+      ${item('paper', 'news', esc(country().paper), lead?esc(lead.h):'Front page', '')}
+      ${item('report', 'folder rep', 'National accounts', rel?`GDP ${rel.gr>=0?'+':'−'}${f1(Math.abs(rel.gr))}%`:'First release after Q1', rel?`Q${last}${rel.adv?' advance estimate':''}`:'')}
+      ${item('charts', 'folder brief', 'Staff briefing', 'Charts', 'The economy, forecasts, the currency')}
+      ${item('data', 'clip', 'Data sheet', `Inflation ${f1(r.pi)}% · Jobless ${f1(r.u)}%`, 'Polls, pledges and more')}
+      <div class="outbox" aria-hidden="true"><small>Outbox</small></div>
+    </div></div>`;
+}
+const lastE = () => last(G.E);
+function paperPane(){
+  const news=(G.news||[]).slice(0,6);
+  return `<div class="minipaper"><div class="mpmast">${esc(country().paper)} · Q${G.qn}</div>${news.map((n,k)=>`<article class="${k?'':'lead'}"><h3>${esc(n.h)}</h3>${n.s?`<p>${esc(n.s)}</p>`:''}</article>`).join('')}</div>`;
+}
+function openItem(t){
+  const w=document.querySelector('.deskwrap'); if (!w) return;
+  w.dataset.view='pane'; deskView=t;
+  const panes=w.querySelector('.panes'); deskTab=t; panes.dataset.tab=t;
+  panes.classList.remove('lift'); void panes.offsetWidth; panes.classList.add('lift');
+  window.scrollTo(0, w.offsetTop-10); drawCharts(); SND.rustle && SND.rustle();
+}
+function closeItem(){ const w=document.querySelector('.deskwrap'); if (!w) return; w.dataset.view='desk'; deskView='desk'; window.scrollTo(0,0); SND.tick(); }
+// sealing: a stamp lands on the form, then it slides into the outbox
+function sealFx(){
+  if (plainPref() || !motionOK()) return;
+  const form=document.querySelector('.deskwrap .p-decide'); if (!form) return;
+  const box=form.getBoundingClientRect(), ov=document.createElement('div');
+  ov.className='sealfx'; ov.style.cssText=`left:${Math.max(8,box.left)}px;top:${Math.max(60,box.top)}px;width:${Math.min(box.width,700)}px;height:${Math.min(Math.max(box.height,200),window.innerHeight-90)}px`;
+  ov.innerHTML='<div class="sealstamp">Sealed</div>';
+  document.body.appendChild(ov);
+  setTimeout(()=>{ if ((document.getElementById('err')||{}).textContent) ov.remove(); }, 40);
+  setTimeout(()=>ov.classList.add('go'), 420); setTimeout(()=>ov.remove(), 1100);
+}
+function bindDesk(){
+  for (const b of document.querySelectorAll('[data-open]')) b.onclick=()=>openItem(b.dataset.open);
+  for (const b of document.querySelectorAll('.backdesk')) b.onclick=closeItem;
+  const l=document.getElementById('lamp'); if (l) l.onclick=()=>{ const cur=document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'); try { localStorage.setItem('bp_lamp', cur==='dark'?'light':'dark'); } catch(e){} applyLamp(); l.textContent = lampPref()==='light'?'Lamp off':'Lamp on'; SND.tick(); };
+  const pv=document.getElementById('plainv'); if (pv) pv.onclick=()=>{ try { localStorage.setItem('bp_plain', plainPref()?'0':'1'); } catch(e){} render(); };
+  for (const id of ['lock-f','lock-c','lock-o','lock-pm','lock-pmr']){ const el=document.getElementById(id); if (el) el.addEventListener('click', sealFx, true); }
+  const ck=document.getElementById('deskclock'), tm=document.getElementById('o-timer');
+  if (ck && tm && window.NET && NET.live && NET.live()){ const sync=()=>{ const t=document.getElementById('o-timer'); const c=document.getElementById('deskclock'); if (!t||!c) return clearInterval(iv); c.textContent=t.textContent; }; const iv=setInterval(sync, 1000); sync(); }
+}
+
 function deskShell(who, decide, charts, action, fiscalPolls){
-  const key=`${G.qn}-${G.phase}-${G.seat||''}`; if (key!==deskKey){ deskKey=key; deskTab='decide'; }
+  const key=`${G.qn}-${G.phase}-${G.seat||''}`; if (key!==deskKey){ deskKey=key; deskTab='decide'; deskView='desk'; }
   const tab=(t,l)=>`<button role="tab" data-t="${t}" aria-selected="${deskTab===t}">${l}</button>`;
   const news=(G.news||[]).slice(0,4).map(n=>`<h4>${esc(n.h)}</h4>${n.s?`<p class="note">${esc(n.s)}</p>`:''}`).join('');
-  return `<div class="deskbar"><p class="goal">${goalLine(who)}</p><nav class="tabs" role="tablist">${tab('decide','Decide')}${tab('charts','Charts')}${tab('data','Data')}${tab('report','Report')}</nav></div>
-    <div class="panes" data-tab="${deskTab}">
+  const plain=plainPref(), pmb=pmBox();
+  if (plain && !['decide','charts','data','report'].includes(deskTab)) deskTab='decide';
+  if (!plain) decide = decide.replace(pmb, '');
+  const panes = `<div class="panes" data-tab="${deskTab}">
       <div class="pane p-data">${dataTiles()}</div>
       <div class="pane p-report">${reportTab()}</div>
       <div class="pane p-decide">${decide}</div>
       <div class="pane p-charts"><h4>The economy so far</h4><div data-chart="main" class="chart"></div>${charts}<h4>Exchange rate: ${esc(country().cur.replace(/^the /,''))} (100 = normal)</h4><div data-chart="fx" class="chart"></div></div>
       <div class="pane p-more">${pledgeList()}${pollBox(fiscalPolls)}${news?`<div class="papernote"><small>In the paper</small>${news}</div>`:''}</div>
-    </div>
-    <div class="actbar"><p class="fc" id="fc"></p><p class="err" id="err"></p>${action}</div>
-  </section>`;
+      ${plain?'':`<div class="pane p-inbox">${inboxItems(who).join('')||'<p class="note">Nothing in your inbox this quarter.</p>'}</div><div class="pane p-paper">${paperPane()}</div>`}
+    </div>`;
+  const act = `<div class="actbar"><p class="fc" id="fc"></p><p class="err" id="err"></p>${action}</div>`;
+  if (plain) return `<div class="deskbar"><p class="goal">${goalLine(who)}</p><nav class="tabs" role="tablist">${tab('decide','Decide')}${tab('charts','Charts')}${tab('data','Data')}${tab('report','Report')}</nav><button class="alt2 sm" id="plainv">Desk view</button></div>
+    ${panes}${act}</section>`;
+  const sub = isBudget() ? 'Budget quarter' : G.emPkg ? 'Emergency package' : (G.pol.votePending ? 'Confidence vote this quarter' : 'Adjust and seal');
+  return `<div class="deskwrap" data-seat="${seatKey()}" data-view="${deskView}">
+    <div class="deskbar"><p class="goal">${seatKey()?'Pick up a paper or folder. Seal the decision form to end your turn.':goalLine(who)}</p><button class="alt2 sm" id="plainv">Plain view</button></div>
+    ${deskSurface(who, sub)}
+    <div class="paperwrap"><button class="backdesk alt2">← Back to the desk</button>${panes}</div>
+    ${act}</div></section>`;
 }
 function setTab(t, dir){
   const panes=document.querySelector('.panes'); if (!panes || deskTab===t) return;
@@ -2080,8 +2223,9 @@ function render(){
   const v = (window.NET && NET.view(G.phase)) || {setup:vSetup, 'agenda-fiscal':()=>vAgenda('fiscal'), 'agenda-cb':()=>vAgenda('cb'), front:vFront, 'pass-fiscal':()=>vPass('fiscal'), fiscal:vFiscal, budget:vBudget, 'pass-cb':()=>vPass('cb'), cb:vCB, end:vEnd, election:vElection, replay:vReplay, extend:vExtend, interlude:vInterlude, mpass:vMPass, magenda:vMAgenda, reshuffle:vReshuffle, mdesk:()=>({pm:vPM, fm:vFM, pmr:vPMR, opp:vOpp, cb:vCB}[G.seat])()}[G.phase];
   document.body.dataset.mode = /fiscal|cb|pass|wait|mdesk|mpass|magenda/.test(G.phase) ? 'desk' : 'paper';
   const prevPhase=render.last; render.last=G.phase;
+  document.body.dataset.seat = seatKey(); applyLamp();
   $('#app').innerHTML = topbar() + v();
-  bind(); bindTabs(); bindSound(); drawCharts(); if (!window.NET || NET.scrollTop()) window.scrollTo(0,0);
+  bind(); bindTabs(); bindDesk(); bindSound(); drawCharts(); if (!window.NET || NET.scrollTop()) window.scrollTo(0,0);
   if (prevPhase!==G.phase){ animateIn(); soundFor(G.phase, prevPhase); }
 }
 function bind(){
