@@ -253,10 +253,10 @@ function mStage(g, d){
 }
 function mMyLocked(g){ const st=mStage(g,gdoc), r=role(); return (r==='pm' && st.stage!=='pm' && st.stage!=='pmr') || (r==='fm'&&st.fmDone) || (r==='opp'&&gdoc.oppLockedQ===g.qn); }
 let mFetching=false;
-function mFinal(g){ return {fiscalMove:g.fiscalMove, prop:g.fmProp||null, choice:g.choice, whip:g.whip, fmWhip:g.fmWhip||null, iss:g.iss, pend:{fiscal:(g.pend||{}).fiscal||null}, emPkg:!!g.emPkg, passShare:g.passShare??null, passApplied:!!g.passApplied, budgetNews:g.budgetNews||null, budgetSub:g.budgetSub||'', pmAct:g.pmAct||null, seed:g.seed, pol:g.pol, pm:g.pm, mandF:g.mand?g.mand.fiscal:null}; }
+function mFinal(g){ return {fiscalMove:g.fiscalMove, prop:g.fmProp||null, choice:g.choice, whip:g.whip, fmWhip:g.fmWhip||null, iss:g.iss, pend:{fiscal:(g.pend||{}).fiscal||null}, emPkg:!!g.emPkg, passShare:g.passShare??null, passApplied:!!g.passApplied, budgetNews:g.budgetNews||null, budgetSub:g.budgetSub||'', pmAct:g.pmAct||null, seed:g.seed, pol:g.pol, pm:g.pm, mandF:g.mand?g.mand.fiscal:null, x:P().pickX(g,P().FM_X)}; }
 function mPatch(){ return JSON.stringify(mFinal(G())); }
-function mTake(g, f){ Object.assign(g, {fiscalMove:f.fiscalMove, fmProp:f.prop, choice:f.choice, whip:f.whip, fmWhip:f.fmWhip, iss:f.iss, emPkg:f.emPkg, passShare:f.passShare, passApplied:f.passApplied, budgetNews:f.budgetNews, budgetSub:f.budgetSub, pmAct:f.pmAct, seed:f.seed, pol:f.pol, pm:f.pm}); g.pend={...(g.pend||{}), fiscal:(f.pend||{}).fiscal||null}; if (g.mand && f.mandF) g.mand.fiscal=f.mandF; }
-const pubBudget = g => (P().isBudget() || g.emPkg) ? JSON.stringify({fiscalMove:g.fiscalMove, budgetNews:g.budgetNews, emPkg:!!g.emPkg, passShare:g.passShare??null}) : '';
+function mTake(g, f){ Object.assign(g, {fiscalMove:f.fiscalMove, fmProp:f.prop, choice:f.choice, whip:f.whip, fmWhip:f.fmWhip, iss:f.iss, emPkg:f.emPkg, passShare:f.passShare, passApplied:f.passApplied, budgetNews:f.budgetNews, budgetSub:f.budgetSub, pmAct:f.pmAct, seed:f.seed, pol:f.pol, pm:f.pm}, f.x||{}); g.pend={...(g.pend||{}), fiscal:(f.pend||{}).fiscal||null}; if (g.mand && f.mandF) g.mand.fiscal=f.mandF; }
+const pubBudget = g => (P().isBudget() || g.emPkg) ? JSON.stringify({fiscalMove:g.fiscalMove, budgetNews:g.budgetNews, emPkg:!!g.emPkg, passShare:g.passShare??null, jprop:g.jprop||''}) : '';
 function mApply(){
   const g=G(); if (!g || !g.multi || !['front','wait'].includes(g.phase)) return false;
   const st=mStage(g,gdoc), r=role(), q=g.qn;
@@ -322,7 +322,7 @@ async function mResolve(cb){
   const om = hasOpp ? await B.getMove(gid, `${q}_opp`) : null;
   const f=JSON.parse(fmv.data), o=om?JSON.parse(om.data):{};
   mTake(g, f); g.fmProp=null;
-  Object.assign(g, {oppAction:o.oppAction||null, oppBloc:o.oppBloc||null, oppWhip:o.oppWhip||null});
+  Object.assign(g, {oppAction:o.oppAction||null, oppBloc:o.oppBloc||null, oppWhip:o.oppWhip||null, oppQs:o.oppQs||null}, cb.x||{});
   g.pend={...g.pend, cb:cb.pend}; g.lolr=cb.lolr; g.qe=cb.qe; g.breakPeg=!!cb.breakPeg;
   if (g.mand && cb.mandC) g.mand.cb=cb.mandC;
   P().resolve({...g.fiscalMove, i:cb.i});
@@ -377,7 +377,7 @@ function mFrontGo(){
 
 /* ---------- moves ---------- */
 function fiscalPatch(){
-  const g=G(); return JSON.stringify({fiscalMove:g.fiscalMove, choice:g.choice, whip:g.whip, iss:g.iss, pend:(g.pend||{}).fiscal||null, emPkg:!!g.emPkg, passShare:g.passShare??null, passApplied:!!g.passApplied, budgetNews:g.budgetNews||null, budgetSub:g.budgetSub||'', pmAct:g.pmAct||null, oppAction:g.oppAction||null, oppBloc:g.oppBloc||null, seed:g.seed, pol:g.pol, mandF:g.mand?g.mand.fiscal:null});
+  const g=G(); return JSON.stringify({fiscalMove:g.fiscalMove, choice:g.choice, whip:g.whip, iss:g.iss, pend:(g.pend||{}).fiscal||null, emPkg:!!g.emPkg, passShare:g.passShare??null, passApplied:!!g.passApplied, budgetNews:g.budgetNews||null, budgetSub:g.budgetSub||'', pmAct:g.pmAct||null, x:P().pickX(g,P().FM_X), oppAction:g.oppAction||null, oppBloc:g.oppBloc||null, seed:g.seed, pol:g.pol, mandF:g.mand?g.mand.fiscal:null});
 }
 async function fiscalDone(){
   const g=G();
@@ -385,7 +385,7 @@ async function fiscalDone(){
   if (busy) return; busy=true;
   try {
     await B.createMove(gid, `${g.qn}_fiscal`, {by:me.uid, role:'fiscal', q:g.qn, data:fiscalPatch(), at:Date.now()});
-    const pub = (P().isBudget() || g.emPkg) ? JSON.stringify({fiscalMove:g.fiscalMove, budgetNews:g.budgetNews, emPkg:!!g.emPkg, passShare:g.passShare??null}) : '';
+    const pub = (P().isBudget() || g.emPkg) ? JSON.stringify({fiscalMove:g.fiscalMove, budgetNews:g.budgetNews, emPkg:!!g.emPkg, passShare:g.passShare??null, jprop:g.jprop||''}) : '';
     await B.updateGame(gid, {fiscalLockedQ:g.qn, budget:pub, deadline:Date.now()+TURN_MS});
     g.phase='wait';
   } catch(e){ notice='Your move could not be sent (the clock may have run out). '; console.warn(e); }
@@ -393,7 +393,7 @@ async function fiscalDone(){
 }
 async function cbDone(i){
   const g=G(); if (busy) return; busy=true;
-  const cb={i, lolr:!!g.lolr, qe:g.qe||'hold', pend:(g.pend||{}).cb||null, breakPeg:!!g.breakPeg, mandC:g.mand?g.mand.cb:null};
+  const cb={i, lolr:!!g.lolr, qe:g.qe||'hold', pend:(g.pend||{}).cb||null, breakPeg:!!g.breakPeg, mandC:g.mand?g.mand.cb:null, x:P().pickX(g,P().CB_X)};
   try { await B.createMove(gid, `${g.qn}_cb`, {by:me.uid, role:'cb', q:g.qn, data:JSON.stringify(cb), at:Date.now()}); }
   catch(e){ busy=false; notice='Your decision could not be sent; the clock had run out.'; return render(); }
   await resolveQuarter(cb); busy=false;
@@ -404,7 +404,7 @@ async function resolveQuarter(cb){
   const fm = await B.getMove(gid, `${q}_fiscal`);
   if (!fm){ notice='Waiting for the finance minister\'s move to arrive…'; setTimeout(()=>resolveQuarter(cb), 1500); return; }
   const f=JSON.parse(fm.data), g=adopt(d.state);
-  Object.assign(g, {fiscalMove:f.fiscalMove, choice:f.choice, whip:f.whip, iss:f.iss, emPkg:f.emPkg, passShare:f.passShare, passApplied:f.passApplied, budgetNews:f.budgetNews, budgetSub:f.budgetSub||'', pmAct:f.pmAct||null, oppAction:f.oppAction, oppBloc:f.oppBloc, seed:f.seed, pol:f.pol});
+  Object.assign(g, {fiscalMove:f.fiscalMove, choice:f.choice, whip:f.whip, iss:f.iss, emPkg:f.emPkg, passShare:f.passShare, passApplied:f.passApplied, budgetNews:f.budgetNews, budgetSub:f.budgetSub||'', pmAct:f.pmAct||null, oppAction:f.oppAction, oppBloc:f.oppBloc, seed:f.seed, pol:f.pol}, f.x||{}, cb.x||{});
   g.pend={fiscal:f.pend, cb:cb.pend}; g.lolr=cb.lolr; g.qe=cb.qe; g.breakPeg=!!cb.breakPeg;
   if (g.mand){ if (f.mandF) g.mand.fiscal=f.mandF; if (cb.mandC) g.mand.cb=cb.mandC; }
   setG(g);
@@ -620,10 +620,18 @@ function vEndLoading(){ return `<section class="paper"><div class="mast"><span>F
 
 const REACTS=['Bold move.','You\'ll regret that.','Trust the process.','The markets are watching.','Not my department.','Hold my coffee.','That\'s the spirit!','Inflation says hi.','See you at the election.','Good game.'];
 let reactOpen=false, lastReactSeen={};
-function reactBar(){ return reactOpen ? `<div class="reacts">${REACTS.map((t,k)=>`<button class="alt2" data-react="${k}">${esc(t)}</button>`).join('')}</div>` : ''; }
+const OFFERS=['I\'ll cut spending if you hold rates.','Hold rates and I\'ll back your target.','Raise rates and I\'ll object publicly.','Sign my joint statement and I\'ll keep the deficit flat.','I\'ll tighten housing rules if you skip the tariff.','Let\'s coordinate before the budget.'];
+const msgMuted = () => { try { return localStorage.getItem('bp_mute_msgs')==='1'; } catch(e){ return false; } };
+function reactBar(){ return reactOpen ? `<div class="reacts">${REACTS.map((t,k)=>`<button class="alt2" data-react="${k}">${esc(t)}</button>`).join('')}
+  <div class="msgbox"><small>Private message to the other players (not binding)</small><select id="o-offer"><option value="">No preset offer</option>${OFFERS.map((t,k)=>`<option value="${k}">${esc(t)}</option>`).join('')}</select>
+  <input id="o-msg" maxlength="140" placeholder="Add up to 140 characters (optional)"><button id="o-send">Send</button> <button class="alt2" id="o-mute">${msgMuted()?'Unmute messages':'Mute messages'}</button></div></div>` : ''; }
+async function sendMsg(){ const k=$('#o-offer').value, t=($('#o-msg').value||'').slice(0,140).trim(); if (k==='' && !t) return; reactOpen=false; const ex=document.querySelector('.reacts'); if (ex) ex.remove();
+  try { await B.updateGame(gid, {[`msg_${me.uid}`]:{k:k===''?null:+k, t, at:Date.now()}}); } catch(e){} toast(`You: ${k!==''?OFFERS[+k]:''} ${t?'"'+t+'"':''}`); }
 async function sendReact(k){ reactOpen=false; const ex=document.querySelector('.reacts'); if (ex) ex.remove(); try { await B.updateGame(gid, {[`react_${me.uid}`]:{k, at:Date.now()}}); } catch(e){} toast(`You: ${REACTS[k]}`); }
-function toast(t){ const d=document.createElement('div'); d.className='toast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(), 4000); }
-function checkReacts(){ if (!gdoc || !me) return; for (const o of gdoc.uids.filter(u=>u!==me.uid)){ const r=gdoc[`react_${o}`]; if (!r) continue; if (lastReactSeen[o]==null){ lastReactSeen[o]=r.at; continue; } if (r.at>lastReactSeen[o]){ lastReactSeen[o]=r.at; toast(`${gdoc.names[o]||'Opponent'}: ${REACTS[r.k]||''}`); P().SND.tick(); } } }
+function toast(t, ms=4000){ const d=document.createElement('div'); d.className='toast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(), ms); }
+function checkReacts(){ if (!gdoc || !me) return; for (const o of gdoc.uids.filter(u=>u!==me.uid)){ const r=gdoc[`react_${o}`]; if (!r) continue; if (lastReactSeen[o]==null){ lastReactSeen[o]=r.at; continue; } if (r.at>lastReactSeen[o]){ lastReactSeen[o]=r.at; toast(`${gdoc.names[o]||'Opponent'}: ${REACTS[r.k]||''}`); P().SND.tick(); } }
+  for (const o of gdoc.uids.filter(u=>u!==me.uid)){ const m=gdoc[`msg_${o}`]; if (!m) continue; const key='m'+o; if (lastReactSeen[key]==null){ lastReactSeen[key]=m.at; continue; }
+    if (m.at>lastReactSeen[key]){ lastReactSeen[key]=m.at; if (!msgMuted()){ toast(`${gdoc.names[o]||'Opponent'}: ${m.k!=null?OFFERS[m.k]||'':''} ${m.t?'"'+m.t+'"':''}`, 9000); P().SND.tick(); } } } }
 function boardBoxF(){ const g=G(); return `<small>Leaderboard (${g.diff})</small>${boardHtml(g.diff)}`; }
 function extendBoxF(){
   const mine=gdoc[`ext_${me.uid}`], theirs=gdoc[`ext_${other()}`];
@@ -664,14 +672,14 @@ const NET = window.NET = {
   },
   agendaDone(){ try { localStorage.setItem('bp_seen_'+gid,'1'); } catch(e){} const g=G(); g.phase=JSON.parse(gdoc.state).phase; if (isMG()){ if (mMyLocked(g)) g.phase='wait'; mApply(); return render(); } if (role()==='fiscal' && gdoc.fiscalLockedQ===g.qn) g.phase='wait'; applyLock(); render(); },
   reactBar,
-  topbarExtra(){ if (solo||local) return `<span>${solo?'Solo vs AI':'Same screen'}</span><span><button class="alt2 sm" id="o-quit">Menu</button></span>`; return (gdoc && gdoc.status==='playing' ? `<span>You: ${ROLE_NAME[role()]||''}${isMG()?'':` vs ${esc(gdoc.names[other()]||'')}`}</span><span id="o-timer" class="timer"></span><span><button class="alt2 sm" id="o-react">React</button></span>` : '') + (notice?`<span class="notice">${esc(notice)}</span>`:''); },
+  topbarExtra(){ if (solo||local) return `<span>${solo?'Solo vs AI':'Same screen'}</span><span><button class="alt2 sm" id="o-quit">Menu</button></span>`; return (gdoc && gdoc.status==='playing' ? `<span>You: ${ROLE_NAME[role()]||''}${isMG()?'':` vs ${esc(gdoc.names[other()]||'')}`}</span><span id="o-timer" class="timer"></span><span><button class="alt2 sm" id="o-react">React / message</button></span>` : '') + (notice?`<span class="notice">${esc(notice)}</span>`:''); },
   toLobby, scrollTop(){ return true; },
   bind(){
     const on=(id,fn)=>{ const el=$('#'+id); if (el) el.onclick=fn; };
     on('o-signin', async()=>{ if (!$('#o-age').checked){ $('#o-err').textContent='Please confirm you are 13 or older.'; return; } try { await B.signIn(); } catch(e){ $('#o-err').textContent='Sign-in did not finish: '+(e.code||e.message); } });
     on('o-signout', async()=>{ await B.signOut(); go('m-title'); });
     on('m-play', ()=>go('m-play'));
-    on('o-react', ()=>{ reactOpen=!reactOpen; const bar=document.querySelector('header.bar'); const ex=document.querySelector('.reacts'); if (ex) ex.remove(); if (reactOpen && bar) bar.insertAdjacentHTML('afterend', reactBar()); for (const b of document.querySelectorAll('[data-react]')) b.onclick=()=>sendReact(+b.dataset.react); });
+    on('o-react', ()=>{ reactOpen=!reactOpen; const bar=document.querySelector('header.bar'); const ex=document.querySelector('.reacts'); if (ex) ex.remove(); if (reactOpen && bar) bar.insertAdjacentHTML('afterend', reactBar()); for (const b of document.querySelectorAll('[data-react]')) b.onclick=()=>sendReact(+b.dataset.react); on('o-send', sendMsg); on('o-mute', ()=>{ try { localStorage.setItem('bp_mute_msgs', msgMuted()?'0':'1'); } catch(e){} const m=$('#o-mute'); if (m) m.textContent=msgMuted()?'Unmute messages':'Mute messages'; }); });
     on('m-signin', ()=>{ pendingAfterSignIn=()=>go('m-title'); signReason='Sign in to save your stats and replays, and to play online.'; go('m-signin'); });
     on('m-resume', resumeOffline);
     on('m-sound', ()=>{ P().SND.toggle(); if (P().SND.on()) P().SND.bell(); render(); });

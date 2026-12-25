@@ -50,7 +50,7 @@ async def main():
         await pg.goto(f'http://localhost:{PORT}/index.html?mockuser=none'); await pg.evaluate("localStorage.clear()"); await pg.reload()
         for k in ['standard','scen:oil']:
             await start(pg,'single',k,'normal','fiscal'); await loop([pg],['s'])
-            print(k, await pg.evaluate("JSON.stringify(BP.G.log.flatMap(x=>x.news.map(h=>x.q+': '+h)).filter(h=>/Party|Coalition|Alliance|Front|League|Brigade|Union|Caucus|Centre|Forward|Govern|Opposit/.test(h)))"))
+            print(k, await pg.evaluate("JSON.stringify(BP.G.log.flatMap(x=>x.news.map(h=>x.q+': '+h)).filter(h=>/Testimony|Joint|Target|Housing Rules|Mortgage|Intervention|Buys the|Sells the|Rescue|Bail|Lawmakers|Prime Minister/.test(h)))"))
             await click(pg,'#again'); await asyncio.sleep(.6)
         print('ERR', errs); await b.close()
 srv=subprocess.Popen(['python3','/home/claude/otest/server.py',str(PORT),'/home/claude/basis-points/site']); time.sleep(1)

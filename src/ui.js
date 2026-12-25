@@ -265,7 +265,7 @@ function setupGame(o){
     : {h:`${country().paper.replace(/^The /,'')} Launches; Economy Assumes It Is Fine`, s:'Both of you have just taken office. The finance minister moves first each quarter and answers to the prime minister. Elections come after Q6 and Q12.'};
   const cn=country(); lead.s += ` Setting: the ${cn.name}, a ${cn.kind}. Capital: ${cn.capital}. Currency: ${cn.cur}.`;
   G.news=[lead];
-  pmState(); if (o.mode!=='multi') pmTick();
+  pmState(); jointState(); if (o.mode!=='multi') pmTick();
   return G;
 }
 // called after Q12 when players vote to extend (true) or stop (false)
@@ -277,6 +277,7 @@ function advance(){
   const elect=G.pendElect; G.pendElect=null;
   G.qn++; G.card=G.next; G.next=drawFor(G.qn+1); G.choice=null; if (CARDS[G.card].pol==='bipartisan') G.pol.bipartisan=true; G.phase = elect ? 'election' : 'front';
   pmTick();
+  { const j=jointState(); if (testimonyQ() && !j.qs) j.qs = G.oppQs || pickQs(); G.oppQs=null; }
   render();
 }
 function vInterlude(){
@@ -484,7 +485,8 @@ function lockOppMulti(){
   const a=document.querySelector('input[name=opp]:checked'); if(!a){ $('#err').textContent='Pick an opposition action.'; return; }
   let w=null; if (G.pol.votePending){ w=readWhip(); if(!w){ $('#err').textContent='Decide how your party votes on the central bank chief.'; return; } }
   G.oppAction=a.value; G.oppBloc=$('#oppbloc')?.value||'workers'; G.oppWhip=w;
-  if (NETON()) return NET.oppDone({oppAction:G.oppAction, oppBloc:G.oppBloc, oppWhip:w});
+  if (G.qn%4===0){ const sel=n=>[...document.querySelectorAll(`input[name=${n}]:checked`)].map(e=>e.value).slice(0,3); const auto=pickQs(), fill=(a,b)=>a.concat(b.filter(x=>!a.includes(x))).slice(0,3); G.oppQs={fm:fill(sel('oq_fm'),auto.fm), cb:fill(sel('oq_cb'),auto.cb)}; }
+  if (NETON()) return NET.oppDone({oppAction:G.oppAction, oppBloc:G.oppBloc, oppWhip:w, oppQs:G.oppQs||null});
   nextSeat('opp');
 }
 // after an election the government changes hands; the finance minister stays. Returns text for the paper.
@@ -647,10 +649,10 @@ function pledgeList(){
 function pledgeCtl(by, only){
   const kind = by==='fm' ? 'fiscal' : by;
   const opts=Object.entries(PLEDGES).filter(([k,v])=>v.by===kind && (!only || k===only));
-  return `<div class="ctl"><span>Public pledge (optional)</span><span></span>
+  return `<div class="ctl"><span>${kind==='cb'?'Forward guidance (optional)':'Public pledge (optional)'}</span><span></span>
     <select id="pledge" aria-label="Pledge"><option value="">No pledge this quarter</option>${opts.map(([k,v])=>`<option value="${k}">${v.t}</option>`).join('')}</select>
     <select id="plen" aria-label="Pledge length"><option value="1">for 1 quarter</option><option value="2">for 2 quarters</option><option value="4">for 4 quarters</option></select>
-    <small>Announced in next quarter's paper. Keeping it earns a little ${kind==='cb'?'credibility':'approval'}; breaking it costs ${kind==='cb'?'0.15 credibility':'4 points of approval in every bloc'}.</small></div>`;
+    <small>Announced in next quarter's paper. Keeping it earns a little ${kind==='cb'?'credibility':'approval'}; breaking it costs ${kind==='cb'?'0.2 credibility':'4 points of approval in every bloc'}.</small></div>`;
 }
 function readPledge(by){ const t=$('#pledge')?.value; G.pend=G.pend||{}; G.pend[by]= t ? {type:t, len:+$('#plen').value} : null; }
 const humanF = () => G.mode!=='soloC';
@@ -668,9 +670,11 @@ function aiCB(){
   if (pp.slowHike && want>prev) want = prev+(want-prev)/2;
   want = Math.max(prev-pp.step, Math.min(prev+pp.step, want));
   let i = G.pol.cbOut ? dovishRate(E) : Math.max(0, Math.min(20, Math.round(want*4)/4));
-  G.lolr = !G.pol.cbOut && G.card==='bankrun' && G.pol.emergency.cb>0;
+  G.lolr = !G.pol.cbOut && finCrisis() && G.pol.emergency.cb>0;
   if (G.peg && G.peg.on){ G.breakPeg = d.u > P.nairu+3; }
   const hb=last(E).b||0; G.qe = G.pol.cbOut ? 'hold' : (d.y<-1.5 && i<=.5 && hb<30) ? 'buy' : (d.pi>P.tgt+1 && hb>0) ? 'sell' : 'hold';
+  if (G.jprop){ const S=STMTS[G.jprop]; G.jsign = !G.pol.cbOut && !S.cb({i},{i:prev}) && (G.jprop!=='pair' || d.pi<=P.tgt+.5) && (G.jprop!=='fx' || true); }
+  { const j=jointState(); G.ltvNew = lr.imb>1.5 ? Math.min(2, j.ltv+1) : (lr.imb<.5 && j.ltv>0 && hy<0) ? j.ltv-1 : j.ltv; G.ster = !!G.iv && pp.a>=.6; G.testC=null; G.tgtNew=null; }
   resolve({...G.fiscalMove, i});
 }
 const AI_CB = {
@@ -693,6 +697,7 @@ function aiFiscalTurn(){
   const E=G.E, c=CARDS[G.card];
   G.iss = aiIss();
   G.choice = c.choice ? 'b' : null;
+  G.backstop = finCrisis(); G.jprop = (isBudget() && last(E).pb<0) ? 'pair' : ''; G.testF=null;
   if (G.pol.votePending){ const r=last(E), P=E.P, faith = G.scen ? Math.min(.25, P.C0-.15) : .25; G.whip = (r.C<faith && (r.pi>P.tgt+1.5 || r.i>P.rs+P.tgt)) ? 'against' : 'for'; } // same test as the AI government
   const prop={...aiFisBudget(E), tar:last(E).tar||0};
   settleBudget(prop, isBudget() ? aiPmReview(prop) : 'ok');
@@ -805,6 +810,143 @@ function pmChange(news){ // the government changed hands: a new prime minister
   if (!humanPM()) news.push({h:`New Prime Minister From the ${typeParty(pmType())} Keeps the Finance Minister`, s:`The new prime minister is ${PM_TYPES[pmType()].n} and will set new priorities. Trust starts at ${Math.round(pm.trust)}.`});
 }
 
+/* ---------- joint decisions: target, mandate, rescues, currency, housing, statements, testimony ---------- */
+const MANDATE0 = {emerging:'band', mid:'single', large:'dual'};
+const MANDATE_T = {single:'Inflation only', dual:'Inflation and jobs (dual mandate)', band:'Inflation, with the currency within 8% of normal'};
+function jointState(){ if (!G.joint) G.joint={mandate:MANDATE0[G.profile]||'single', ltv:0, ivLeft:3, uMiss:0, fxMiss:0, testi:[], stmts:[], ltvReq:null, tgtQ:-9, qs:null}; return G.joint; }
+const finCrisis = () => ['bankrun','sc_lehman','sc_svb','sc_subprime','sc_goldrun'].includes(G.card);
+const reviewQ = () => G.qn%4===1;
+const testimonyQ = () => G.qn%4===1 && G.qn>1;
+const LTV = ['No limits','Moderate loan limits','Strict loan limits'];
+const STMTS = {
+  pair:{t:'Deficit-for-rates pact: the finance minister keeps the deficit from growing; the central bank does not raise rates', fm:(m,p,r)=>r.pb<p.pb-.25, cb:(m,p)=>m.i>p.i+1e-9, sign:.05},
+  wit:{t:'"Whatever it takes": the finance minister will not tighten the budget; the central bank will not raise rates', fm:(m,p)=>m.tax>p.tax+.01 || (m.base+m.inv+(m.tr??p.tr??0))<(p.base+p.inv+(p.tr||0))-.01, cb:(m,p)=>m.i>p.i+1e-9, sign:.1, crisisOnly:true},
+  fx:{t:'Stable currency: no currency intervention or tariff rises; no rate cut bigger than 0.5 points', fm:(m,p)=>!!G.iv || (m.tar??p.tar??0)>(p.tar||0), cb:(m,p)=>m.i<p.i-.5-1e-9, sign:.05},
+  tgt:{t:'Target pact: the finance minister backs the inflation target and skips emergency packages; the central bank keeps the target unchanged', fm:()=>!!G.objTgt || !!G.emPkg, cb:()=>G.tgtNew!=null && Math.abs(G.tgtNew-G.E.P.tgt)>1e-9, sign:.05}
+};
+const TQ = {
+  fm:{
+    deficit:{q:'Will you bring the deficit down over the next year?', a:{hawk:['Yes, by at least half a point',{check:4, test:(s,r)=>r.pb>=s.pb+.5, keep:{ap:1,trust:5}, miss:{ap:-3}}], dove:['No: growth comes first',{now:{ap:1}}], vague:['We will keep all options open',{now:{ap:-.5}}]}},
+    taxes:{q:'Can you rule out tax rises?', a:{hawk:['Yes, no tax rises this year',{check:4, test:(s,r)=>r.tax<=s.tax+1e-9, keep:{ap:1}, miss:{ap:-4}}], dove:['Taxes may have to rise',{now:{ap:-1,trust:2}}], vague:['I will not speculate',{now:{ap:-.5}}]}},
+    tariffs:{q:'Will you raise tariffs to protect jobs?', a:{hawk:['No tariff rises',{check:4, test:(s,r)=>(r.tar||0)<=(s.tar||0), keep:{ap:.5}, miss:{ap:-3}}], dove:['If partners cheat, yes',{now:{ap:1}}], vague:['Everything is on the table',{now:{ap:-.5}}]}},
+    jobs:{q:'What will you do about unemployment?', a:{hawk:['Spend to bring it down',{check:4, test:(s,r,E)=>Math.abs(r.u-E.P.nairu)<=.5 || (r.base+r.inv+(r.tr||0))>=(s.base+s.inv+(s.tr||0))+.5, keep:{ap:2}, miss:{ap:-2}}], dove:['That is the central bank\'s job',{now:{ap:-1}}], vague:['We are watching closely',{now:{ap:-.5}}]}}
+  },
+  cb:{
+    inflation:{q:'Will you raise rates if inflation stays above target?', a:{hawk:['Yes, without hesitation',{check:2, test:(s,r,E)=>r.pi<=E.P.tgt+.5 || r.i>s.i, keep:{cred:.03}, miss:{cred:-.06}}], dove:['Growth matters more right now',{now:{cred:-.03}}], vague:['We are data dependent',{now:{cred:-.01}}]}},
+    cuts:{q:'Will you cut rates to help jobs?', a:{hawk:['Only if inflation allows',{now:{cred:.01}}], dove:['Yes, soon',{check:2, test:(s,r,E)=>r.u<=E.P.nairu+.5 || r.i<s.i, keep:{cred:.01}, miss:{cred:-.04}}], vague:['We are data dependent',{now:{cred:-.01}}]}},
+    pressure:{q:'Will you bow to political pressure?', a:{hawk:['Never',{now:{cred:.02}}], dove:['We listen to everyone',{now:{cred:-.03}}], vague:['No comment',{now:{cred:-.01}}]}},
+    bubble:{q:'Are asset prices a worry?', a:{hawk:['Yes, and we will lean against them',{check:4, test:(s,r)=>jointState().ltv>0 || r.i>s.i, keep:{cred:.02}, miss:{cred:-.03}}], dove:['Not our job',{now:{}}], vague:['We monitor many indicators',{now:{cred:-.01}}]}},
+    currency:{q:'Will you defend the currency?', a:{hawk:['Yes, it stays within its band',{check:2, test:(s,r)=>Math.abs(r.e||0)<=8, keep:{cred:.03}, miss:{cred:-.05}}], dove:['The market sets the rate',{now:{cred:-.02}}], vague:['We will act if needed',{now:{cred:-.01}}]}}
+  }
+};
+function pickQs(){ // the opposition's questions for the coming budget quarter
+  const E=G.E, r=last(E), P=E.P, sc=(id)=>({deficit:r.pb<0?2:0, taxes:1, tariffs:(r.tar||0)>0||(r.yp&&r.yp.nx<0)?1.5:.5, jobs:Math.abs(r.u-P.nairu)>.5?2:.5,
+    inflation:Math.abs(r.pi-P.tgt)>.5?2:.5, cuts:r.u>P.nairu+.5?1.5:.5, pressure:1, bubble:r.imb>1?2:.3, currency:Math.abs(r.e||0)>4||jointState().mandate==='band'?1.5:.2}[id]||0)+((((G.qn+7)*2654435761 + id.length*40503 + id.charCodeAt(0)*977)>>>0)%1000)/2000; // no game dice used
+  const top=(w)=>Object.keys(TQ[w]).sort((a,b)=>sc(b)-sc(a)).slice(0,3);
+  return {fm:top('fm'), cb:top('cb')};
+}
+function testimonyBox(who){
+  if (!testimonyQ()) return '';
+  const j=jointState(), qs=(j.qs||pickQs())[who==='cb'?'cb':'fm'];
+  return `<fieldset class="choice testimony"><legend>Testimony to lawmakers: the opposition asks</legend>${qs.map(id=>{ const x=TQ[who==='cb'?'cb':'fm'][id];
+    return `<p><b>${esc(x.q)}</b></p>${Object.entries(x.a).map(([k,v])=>`<label><input type="radio" name="tq_${id}" value="${k}"> ${esc(v[0])}</label>`).join('')}`; }).join('')}
+    <p class="note">Promises are checked later: keep them and you gain; break them and you pay. Dodging costs a little.</p></fieldset>`;
+}
+function readTestimony(who){
+  if (!testimonyQ()) return false;
+  const j=jointState(), qs=(j.qs||pickQs())[who==='cb'?'cb':'fm'], out={};
+  for (const id of qs){ const el=document.querySelector(`input[name=tq_${id}]:checked`); if (!el) return null; out[id]=el.value; }
+  return out;
+}
+function fmJointBox(){
+  const j=jointState(), r=last(G.E), out=[];
+  if (finCrisis()) out.push(`<label class="chk" for="backstop"><input type="checkbox" id="backstop"> Back the banks' losses alongside the central bank. With its emergency lending, the rescue is full; alone, it costs up to 2% of GDP in debt.</label>`);
+  if (j.ivLeft>0) out.push(`<div class="ctl"><span>Currency intervention (${j.ivLeft} left)</span><span></span><select id="iv"><option value="">None</option><option value="up">Buy ${esc(country().cur.replace(/^the /,''))}s (push it up)</option><option value="down">Sell ${esc(country().cur.replace(/^the /,''))}s (push it down)</option></select><small>Moves the exchange rate about 3%. The central bank can offset it, which halves the effect.</small></div>`);
+  out.push(`<div class="ctl"><span>Housing rules</span><span></span><select id="ltvreq"><option value="">No request</option>${j.ltv<2?'<option value="up">Ask the central bank to tighten loan limits</option>':''}${j.ltv>0?'<option value="down">Ask the central bank to loosen loan limits</option>':''}</select><small>The central bank decides; refusing a public request costs it a little credibility.</small></div>`);
+  if (j.tgtQ===G.qn-1) out.push(`<label class="chk" for="objtgt"><input type="checkbox" id="objtgt"> Object publicly to the central bank's new inflation target (${f1(G.E.P.tgt)}%). Costs the bank 0.03 credibility and the government 1 point of approval.</label>`);
+  if (isBudget() || G.emPkg) out.push(`<div class="ctl"><span>Propose a joint statement</span><span></span><select id="jprop"><option value="">None</option>${Object.entries(STMTS).filter(([k,v])=>!v.crisisOnly || CARDS[G.card].sev==='Crisis' || G.emPkg).map(([k,v])=>`<option value="${k}">${esc(v.t)}</option>`).join('')}</select><small>The central bank sees it with the budget and can sign. Kept by both for 4 quarters: credibility and approval rise. Broken by either: both pay.</small></div>`);
+  return `<div class="fgrp"><h4>With the central bank</h4>${out.join('')}</div>${testimonyBox('fm')}`;
+}
+function readFmJoint(){
+  const t=readTestimony('fm'); if (t===null) return 'Answer each testimony question.';
+  G.testF=t||null; G.backstop=!!$('#backstop')?.checked; G.iv=$('#iv')?.value||''; G.ltvReq=$('#ltvreq')?.value||''; G.objTgt=!!$('#objtgt')?.checked; G.jprop=$('#jprop')?.value||'';
+  return '';
+}
+function cbJointBox(){
+  const j=jointState(), P=G.E.P, out=[], pub=isBudget()||G.emPkg;
+  out.push(`<p class="note">Mandate: <b>${esc(MANDATE_T[j.mandate])}</b>. Lawmakers judge you on it.</p>`);
+  if (reviewQ()){ const T=P.tgt, opts=[T-1,T-.5,T,T+.5,T+1].filter(v=>v>=1&&v<=5);
+    out.push(`<div class="ctl"><span>Inflation target (yearly review)</span><span></span><select id="tgtnew">${opts.map(v=>`<option value="${v}" ${v===T?'selected':''}>${f1(v)}%${v===T?' (keep)':''}</option>`).join('')}</select><small>You set your own target, as the Fed does. Raising it looks like moving the goalposts: 0.05 credibility per half point. The finance minister can object next quarter.</small></div>`); }
+  out.push(`<div class="ctl"><span>Housing rules</span><span></span><select id="ltv">${LTV.map((t,k)=>`<option value="${k}" ${k===j.ltv?'selected':''}>${t}</option>`).join('')}</select><small>Tighter limits cool housing and slow the bubble meter without touching rates.</small></div>`);
+  if (j.ltvReq && j.ltvReq.q===G.qn-1) out.push(`<p class="warn">The finance minister has asked you to ${j.ltvReq.dir==='up'?'tighten':'loosen'} housing rules.</p>`);
+  out.push(`<label class="chk" for="ster"><input type="checkbox" id="ster"> Offset any currency intervention this quarter (keeps your rate in charge; halves its effect).</label>`);
+  if (pub && G.jprop) out.push(`<label class="chk" for="jsign"><input type="checkbox" id="jsign"> Sign the finance minister's joint statement: ${esc(STMTS[G.jprop].t)}.</label>`);
+  return `<div class="fgrp"><h4>With the finance minister</h4>${out.join('')}</div>${testimonyBox('cb')}`;
+}
+function readCbJoint(){
+  const t=readTestimony('cb'); if (t===null) return 'Answer each testimony question.';
+  G.testC=t||null; G.ltvNew=$('#ltv')?+$('#ltv').value:jointState().ltv; G.ster=!!$('#ster')?.checked; G.jsign=!!$('#jsign')?.checked; G.tgtNew=$('#tgtnew')?+$('#tgtnew').value:null;
+  return '';
+}
+const FM_X = ['testF','backstop','iv','ltvReq','objTgt','jprop'], CB_X = ['testC','ltvNew','ster','jsign','tgtNew'];
+const pickX = (g, keys) => Object.fromEntries(keys.map(k=>[k, g[k]??null]));
+function applyEff(e, news, fx, mods){ if (!e) return; if (e.ap) mods.all+=e.ap; if (e.cred) fx.credHit=(fx.credHit||0)-e.cred; if (e.trust) trustAdd(e.trust); }
+// before the engine runs: shocks from joint decisions
+function jointBefore(m, p, fx, news, mods){
+  const j=jointState(), qn=G.qn;
+  if (finCrisis()){
+    const cb=!!G.lolr, fm=!!G.backstop;
+    if (cb && fm){ fx.dem=(fx.dem||0)*.6; fx.debtAdd=1; news.push({h:'Central Bank and Finance Ministry Rescue the Banks Together', s:'Emergency lending plus a government backstop: the full rescue. It adds about 1% of GDP to debt.'}); }
+    else if (cb){ fx.credHit=(fx.credHit||0)+.05; news.push({h:'Central Bank Goes It Alone as Finance Ministry Refuses to Back Losses', s:'A smaller rescue. The central bank takes the losses: 0.05 more credibility gone.'}); mods.all-=1; }
+    else if (fm){ fx.dem=(fx.dem||0)*.6; fx.debtAdd=2; news.push({h:'Finance Ministry Bails Out Banks Alone; Central Bank Stays on the Sidelines', s:'A smaller rescue, paid by taxpayers: about 2% of GDP in new debt.'}); fx.credHit=(fx.credHit||0)+.03; }
+  }
+  if (G.iv && j.ivLeft>0){ j.ivLeft--; const d=G.iv==='up'?1:-1; fx.fx=(fx.fx||0)+d*(G.ster?1.5:3); if (!G.ster) fx.dem=(fx.dem||0)-d*.15;
+    news.push({h:`Finance Ministry ${d>0?'Buys':'Sells'} the ${country().cur.replace(/^the /,'')}${G.ster?'; Central Bank Offsets the Move':''}`, s:`The currency moves about ${G.ster?1.5:3}%${G.ster?'':'; the extra money '+(d>0?'tightens':'loosens')+' conditions a little'}.`}); }
+  const ltv = G.ltvNew!=null ? G.ltvNew : j.ltv; fx.ltv=ltv; fx.ltvD=ltv-j.ltv;
+  if (ltv!==j.ltv) news.push({h: ltv>j.ltv ? 'Central Bank Tightens Mortgage Rules; Open Houses Go Quiet' : 'Central Bank Eases Mortgage Rules', s:`Housing rules: ${LTV[ltv].toLowerCase()}.`});
+  if (j.ltvReq && j.ltvReq.q===qn-1){ const moved = j.ltvReq.dir==='up' ? ltv>j.ltv : ltv<j.ltv; if (!moved){ fx.credHit=(fx.credHit||0)+.02; news.push({h:'Central Bank Rebuffs Finance Minister on Housing Rules', s:'A public refusal costs the bank 0.02 credibility.'}); } j.ltvReq=null; }
+  j.ltv=ltv;
+  if (G.ltvReq) j.ltvReq={dir:G.ltvReq, q:qn};
+  if (G.objTgt){ fx.credHit=(fx.credHit||0)+.03; mods.all-=1; news.push({h:'Finance Minister Attacks Central Bank\'s New Inflation Target', s:'The bank loses 0.03 credibility; voters dislike the feud.'}); }
+  if (G.tgtNew!=null && Math.abs(G.tgtNew-G.E.P.tgt)>1e-9){ const up=G.tgtNew>G.E.P.tgt; if (up) fx.credHit=(fx.credHit||0)+.1*(G.tgtNew-G.E.P.tgt);
+    news.push({h: up ? `Central Bank Raises Its Inflation Target to ${f1(G.tgtNew)}%; Critics Cry "Moving the Goalposts"` : `Central Bank Lowers Its Inflation Target to ${f1(G.tgtNew)}%`, s:'The new target applies from next quarter.'}); }
+  // testimony answers: immediate effects and promises to check later
+  for (const [who, ans] of [['fm',G.testF],['cb',G.testC]]) if (ans) for (const [id,k] of Object.entries(ans)){ const e=TQ[who][id].a[k][1]; applyEff(e.now, news, fx, mods); if (e.check) j.testi.push({who, id, k, due:qn+e.check, s:{...snap(p), i:m.i, tar:p.tar||0}}); }
+  if (G.testF || G.testC) news.push({h:'Finance Minister and Central Bank Chief Face Lawmakers', s:[G.testF&&Object.entries(G.testF).map(([id,k])=>`FM on "${TQ.fm[id].q}" ${TQ.fm[id].a[k][0].toLowerCase()}.`).join(' '), G.testC&&Object.entries(G.testC).map(([id,k])=>`Chief on "${TQ.cb[id].q}" ${TQ.cb[id].a[k][0].toLowerCase()}.`).join(' ')].filter(Boolean).join(' ')});
+  // joint statements in force: check both sides
+  for (const st of j.stmts) if (st.status==='active' && qn>st.from-1){ const S=STMTS[st.type];
+    const fmB=S.fm(m,p,{pb:NaN}), cbB=S.cb(m,p);
+    st.pend={fmB, cbB}; }
+  if (G.jprop){ if (G.jsign){ const S=STMTS[G.jprop]; j.stmts.push({type:G.jprop, from:qn+1, to:qn+4, status:'active'}); fx.credHit=(fx.credHit||0)-S.sign; mods.all+=G.jprop==='wit'?2:1; news.push({h:'Finance Minister and Central Bank Sign Joint Statement', s:S.t+'. Through Q'+(qn+4)+'.'}); }
+    else news.push({h:'Central Bank Declines to Sign Finance Minister\'s Joint Statement', s:STMTS[G.jprop].t+'.'}); }
+}
+// after the engine runs: promises come due, mandates are judged
+function jointAfter(r, p, m, news, mods, fx){
+  const j=jointState(), E=G.E, P=E.P, qn=G.qn;
+  if (fx.debtAdd) r.d += fx.debtAdd;
+  for (const st of j.stmts){ if (st.status!=='active' || qn<st.from) continue; const S=STMTS[st.type];
+    const fmB = st.type==='pair' ? r.pb<p.pb-.25 : (st.pend&&st.pend.fmB), cbB = st.pend&&st.pend.cbB;
+    if (fmB || cbB){ st.status='broken'; r.C=Math.max(0,r.C-.15); for (const b of BLOCS) G.pol.ap[b.k]=Math.max(2,G.pol.ap[b.k]-4);
+      news.push({h:`Joint Statement Collapses; ${fmB&&cbB?'Both Sides':fmB?'Finance Minister':'Central Bank'} Broke It`, s:'Both pay: credibility falls 0.15 and approval 4 points in every bloc.'}); }
+    else if (qn>=st.to){ st.status='kept'; r.C=Math.min(1,r.C+.03); for (const b of BLOCS) G.pol.ap[b.k]=Math.min(98,G.pol.ap[b.k]+1); news.push({h:'Joint Statement Honored in Full', s:'Credibility up 0.03; approval up a point.'}); }
+  }
+  j.testi = j.testi.filter(x=>{ if (qn<x.due) return true; const e=TQ[x.who][x.id].a[x.k][1], ok=e.test(x.s, r, E), eff=ok?e.keep:e.miss;
+    if (eff){ if (eff.cred) r.C=Math.max(0,Math.min(1,r.C+eff.cred)); if (eff.ap) for (const b of BLOCS) G.pol.ap[b.k]=Math.max(2,Math.min(98,G.pol.ap[b.k]+eff.ap)); if (eff.trust) trustAdd(eff.trust); }
+    news.push({h: `${x.who==='fm'?'Finance Minister':'Central Bank'} ${ok?'Keeps':'Breaks'} Testimony Promise: "${TQ[x.who][x.id].a[x.k][0]}"`, s:''}); return false; });
+  if (G.tgtNew!=null && Math.abs(G.tgtNew-P.tgt)>1e-9){ P.tgt=G.tgtNew; j.tgtQ=qn; }
+  // mandates
+  const neutral=P.rs+P.tgt; // lawmakers blame the bank only when its rate leans the wrong way
+  j.uMiss = ((r.u>P.nairu+2 && r.i>neutral) || (r.u<P.nairu-2 && r.i<neutral)) ? j.uMiss+1 : 0;
+  j.fxMiss = (((r.e||0)<-8 && r.i<neutral) || ((r.e||0)>8 && r.i>neutral)) ? j.fxMiss+1 : 0;
+  const pol=G.pol;
+  if (j.mandate==='single' && r.u>P.nairu+3 && !j.changed){ j.mandate='dual'; j.changed=qn; news.push({h:'Lawmakers Add Jobs to the Central Bank\'s Mandate', s:'After a jobs crisis, the bank now answers for unemployment as well as inflation.'}); }
+  if (!pol.cbOut && !pol.votePending && qn-pol.lastVote>=4 && !(G.scen && qn<=4)){
+    let why=''; if (j.mandate==='dual' && j.uMiss>=3) why='Unemployment has been more than 2 points from normal for three quarters while rates leaned the wrong way, and the bank has a dual mandate';
+    else if (j.mandate==='band' && j.fxMiss>=2) why='The currency has been outside its band for two quarters while rates leaned the wrong way';
+    if (why){ pol.votePending=true; pol.voteReason=why; news.push({h:'Lawmakers to Vote on Central Bank Chief Over Its Mandate', s:why+'. The vote is held next quarter.'}); }
+  }
+}
+
 /* ---------- turn flow ---------- */
 const isBudget = () => G.qn % 4 === 1;
 // party names for headlines: who governs and who opposes right now
@@ -827,6 +969,7 @@ function lockFiscal(){
   if (G.pol.votePending && !hp){ G.whip=readWhip(); if(!G.whip){ $('#err').textContent='Advise the prime minister on the vote on the central bank chief.'; return; } }
   G.iss = document.querySelector('input[name=iss]:checked')?.value || G.iss || 'bal';
   readPledge('fiscal'); readMand('fiscal');
+  { const je=readFmJoint(); if (je){ $('#err').textContent=je; return; } }
   const prop = readFiscal(), budget = isBudget() || G.emPkg;
   if (budget && hp){ G.fmProp=prop; if (NETON()) return NET.fmDone(); return nextSeat('fm'); }
   settleBudget(prop, budget ? aiPmReview(prop) : 'ok');
@@ -860,6 +1003,7 @@ function budgetHead(m, share){
   return spun()? 'Lawmakers Take Budget for a Long Walk' : `Government's Budget Passes With ${Math.round(share*100)}% of Plan Left; Opposition Feeds Rest to Shredder`;
 }
 function lockCB(){
+  if (!G.pol.cbOut){ const je=readCbJoint(); if (je){ $('#err').textContent=je; return; } } else { G.testC=null; G.ltvNew=null; G.ster=false; G.jsign=false; G.tgtNew=null; }
   const i = G.pol.cbOut ? dovishRate(G.E) : +$('#rate').value;
   G.lolr = !G.pol.cbOut && !!$('#lolr')?.checked;
   G.breakPeg = !G.pol.cbOut && !!$('#breakpeg')?.checked;
@@ -894,19 +1038,22 @@ function resolve(m){
     if (void_){ x.status='void'; continue; }
     if (PLEDGES[x.type].test(m,p,x)){
       x.status='broken'; broken.push(x);
-      if (x.by==='cb'){ fx.credHit=(fx.credHit||0)+.15; pnews.push({h: spun()?'Central Bank Lied, Says Central Bank':`Central Bank Breaks Pledge That ${PLEDGES[x.type].t}; Pinky Swear Ruled Non-Binding`, s:'Credibility takes a 0.15 hit.'}); }
+      if (x.by==='cb'){ fx.credHit=(fx.credHit||0)+.2; pnews.push({h: spun()?'Central Bank Lied, Says Central Bank':`Central Bank Abandons Its Forward Guidance That ${PLEDGES[x.type].t}`, s:'Credibility takes a 0.2 hit.'}); }
       else { pmods.all-=4; pnews.push({h: spun()?'Finance Minister Discovers Fine Print':`Finance Minister Breaks Pledge That ${PLEDGES[x.type].t}; Voters Remember`, s:'Government approval falls 4 points in every bloc, and the prime minister\'s trust falls 5.'}); }
-    } else if (qn>=x.to){ x.status='kept'; if (x.by==='cb') fx.credHit=(fx.credHit||0)-.02; else pmods.bloc.business=(pmods.bloc.business||0)+1; }
+    } else if (qn>=x.to){ x.status='kept'; if (x.by==='cb') fx.credHit=(fx.credHit||0)-.03; else pmods.bloc.business=(pmods.bloc.business||0)+1; }
   }
   for (const key of ['fiscal','fm','cb']){
     const pd=(G.pend||{})[key]; if (!pd) continue; const by = key==='cb'?'cb':'fiscal';
     const x={by, type:pd.type, made:qn, from:qn+1, to:qn+pd.len, status:'active', base:m.i}; G.pledges.push(x); made.push(x);
-    pnews.push({h: by==='cb' ? (spun()?'Central Bank Makes a Promise. Markets Write It Down.':`Central Bank Pledges: ${PLEDGES[pd.type].t} Through Q${x.to}; Pinky Swear Included`) : (spun()?'Finance Minister Makes a Promise, Crosses Fingers':`Finance Minister Pledges: ${PLEDGES[pd.type].t} Through Q${x.to}; Lips Read Carefully`), s:''});
+    pnews.push({h: by==='cb' ? (spun()?'Central Bank Makes a Promise. Markets Write It Down.':`Forward Guidance: ${PLEDGES[pd.type].t} Through Q${x.to}`) : (spun()?'Finance Minister Makes a Promise, Crosses Fingers':`Finance Minister Pledges: ${PLEDGES[pd.type].t} Through Q${x.to}; Lips Read Carefully`), s:''});
   }
   G.pend={};
   if (G.lolr){ fx.lolr=true; if (G.card==='bankrun') fx.dem=(fx.dem||0)*.5; pol.emergency.cb--; pol.usedLolr=true; }
   if (p.sh>.4 && (p.C<.4 || p.d>.6*E.P.dcrit) && rng()<.15){ fx.auction=true; pnews.push({h: spun()?'Bond Buyers Stay Home':`Debt Auction Fails; Bills Go Unsold; Finance Ministry Checks Couch Cushions`, s:'Too much short-term debt to roll over. Borrowing costs jump 0.75 points for two quarters.'}); }
   if (G.oppAction==='attack' && oppHuman) fx.credHit=(fx.credHit||0)+.03;
+  const jnews=[], jmods={all:0,bloc:{}};
+  if (G.lolr && finCrisis() && G.card!=='bankrun') fx.dem=(fx.dem||0)*.5;
+  jointBefore(m, p, fx, jnews, jmods);
   if (c.later) c.later.forEach((l,k)=>addLater(qn+1+k, l, (c.fx||{}).demTo));
   if (c.choice && G.choice && c.choice[G.choice].later) c.choice[G.choice].later.forEach((l,k)=>addLater(qn+1+k, l));
   const stepM = {i:m.i, tax:m.tax, base:m.base, inv:m.inv, iss:G.iss||'bal', qe:G.qe||'hold'};
@@ -924,9 +1071,10 @@ function resolve(m){
     if (Math.abs(dta)>=.5) news.push({h: dta>0 ? `Government Raises Tariffs to ${(m.tar).toFixed(0)}%; Trading Partners Draft Retaliation` : `Government Cuts Tariffs to ${(m.tar).toFixed(0)}%; Importers Exhale`, s:''});
     if (Math.abs(dtr)>.05 && !isBudget()) news.push({h: dtr>0 ? `Government Boosts Transfers ${f1(dtr)} Points of GDP; Checks in the Mail` : `Government Trims Transfers ${f1(-dtr)} Points of GDP`, s:''}); }
   news.push({h: pol.cbOut ? (spun()?'Acting Central Bank Chief Says Yes Again':`Acting Chief Sets Rate at ${f2(m.i)}%; "Loves Low Rates," Confirms Friend`) : rateHead(p.i, m.i), s: G.lolr ? 'The central bank also opened an emergency credit line to the banks.' : ''});
+  news.push(...jnews); jointAfter(r, p, m, news, jmods, fx);
   if (r.bust<0) news.push({h: spun()? 'The Party Is Over and Someone Has to Clean Up' : `Asset Bubble Bursts; Output Takes a ${f1(-r.bust)}-Point Hit; Cousin No Longer a Landlord`, s:''});
   // politics
-  const mods={all:pmods.all, bloc:{...pmods.bloc}};
+  const mods={all:pmods.all+jmods.all, bloc:{...pmods.bloc}};
   if (G.emPkg) mods.all-=5;
   if (G.pmAct==='back' && humanPM()) mods.all-=3;
   if (G.card==='scandal') mods.all-=6;
@@ -982,7 +1130,7 @@ function resolve(m){
   (G.log=G.log||[]).push({q:qn, qe:G.qe||'hold', iss:G.iss||'bal', auction:!!fx.auction, card:G.card, choice:G.choice, prev:{tax:p.tax,base:p.base,inv:p.inv,i:p.i}, m:{tax:m.tax,base:m.base,inv:m.inv,i:m.i},
     emPkg:!!G.emPkg, lolr:!!G.lolr, acting, aiGov:!wasIn, opp:oppHuman?G.oppAction:null, oppBloc:G.oppBloc, whip:G.whip, made:made.map(x=>({...x})), broken:broken.map(x=>({...x})),
     out:{pi:r.pi,y:r.y,u:r.u,C:r.C,d:r.d}, approval:approvalOverall(pol), seats:pol.seats, news:news.map(n=>n.h)});
-  G.news = news; G.qe='hold'; G.budgetNews=null; G.emPkg=false; G.lolr=false; G.whip=null; G.whipDraft=null; G.oppAction=null; G.oppWhip=null; G.pmPlan=null; G.budgetShown=false; G.seat=null; G.passApplied=false; G.passShare=null; G.fmProp=null; G.pmAct=null; G.fmWhip=null; G.budgetSub='';
+  G.news = news; G.qe='hold'; G.budgetNews=null; G.emPkg=false; G.lolr=false; G.whip=null; G.whipDraft=null; G.oppAction=null; G.oppWhip=null; G.pmPlan=null; G.budgetShown=false; G.seat=null; G.passApplied=false; G.passShare=null; G.fmProp=null; G.pmAct=null; G.fmWhip=null; G.budgetSub=''; for (const k of FM_X.concat(CB_X)) G[k]=null; if (testimonyQ()) jointState().qs=null;
   if (elect) G.lastElection=elect;
   if (r.status!=='OK' || G.fmOut){ endPlay(); return; }
   if (G.endless && qn%4===0){ checkMandates(qn, G.news); newMandates(qn+1); }
@@ -1337,6 +1485,7 @@ function vFiscal(){
     <p class="sub">${b?`Annual budget: big changes allowed, and the central bank sees it before deciding. With ${G.pol.seats} seats, lawmakers will pass about ${Math.round(share*100)}% of the change you propose${hp?', after the prime minister reviews it':''}.`: G.emPkg ? 'Emergency package: changes up to 2 points, passed in full and shown to the central bank before it decides. Costs 5 points of approval in every bloc.' : 'Between budgets you can adjust each line by up to 0.5 points. The central bank will not see this until next quarter.'}</p>
   `+deskShell('fiscal', `${pmBox()}${mandBox('fiscal')}${cardBox()}${choice}${pmNote}
       ${fiscalForm()}
+      ${fmJointBox()}
       ${issBox()}${hp?'':whipBox()}${pledgeCtl('fiscal')}
       ${!b && !G.emPkg && G.pol.emergency.fiscal>0 ? '<p><button id="em-f" class="alt">Emergency package instead (once per game)</button></p>' : ''}${G.emPkg ? '<p><button id="em-x" class="alt">Cancel the emergency package</button></p>' : ''}`,
       '', `<button id="lock-f">Seal the budget</button>`, true);
@@ -1352,7 +1501,7 @@ function vOpp(){
         <label><input type="radio" name="opp" value="campaign"> Campaign <small>Government loses 2 points with one bloc:</small> <select id="oppbloc">${BLOCS.map(b=>`<option value="${b.k}">${b.n}</option>`).join('')}</select></label>
         <label><input type="radio" name="opp" value="attack"> Attack the central bank <small>Costs it 0.03 credibility and the government 1 point everywhere</small></label>
         <label><input type="radio" name="opp" value="shadow"> Shadow budget <small>Government loses 2 points everywhere if it misses its targets</small></label>
-      </fieldset>${whipBox()}`, '', `<button id="lock-o">Seal the opposition's move</button>`, true);
+      </fieldset>${isMulti() && G.qn%4===0 ? `<fieldset class="choice"><legend>Write next quarter's testimony questions (up to 3 each; the rest are picked for you)</legend><p><b>For the finance minister</b></p>${Object.entries(TQ.fm).map(([k,v])=>`<label><input type="checkbox" name="oq_fm" value="${k}"> ${esc(v.q)}</label>`).join('')}<p><b>For the central bank chief</b></p>${Object.entries(TQ.cb).map(([k,v])=>`<label><input type="checkbox" name="oq_cb" value="${k}"> ${esc(v.q)}</label>`).join('')}</fieldset>` : ''}${whipBox()}`, '', `<button id="lock-o">Seal the opposition's move</button>`, true);
 }
 function vElection(){
   const el=G.lastElection, res=el.res, x=G.pol.results[G.pol.results.length-1];
@@ -1432,7 +1581,7 @@ function vCB(){
       ${G.peg&&G.peg.on ? pegBox() : rangeRow('rate','Policy rate',capOn()?Math.max(0,r.i-.5):0,capOn()?Math.min(20,r.i+.5):20,r.i,.25,'%',`Neutral is about ${f1(G.est.rs+P.tgt)}% by staff estimate. Above it slows the economy.`)}
       ${G.pol.votePending?`<p class="warn">Lawmakers vote on your job this quarter. ${esc(G.pol.voteReason)}. ${(G.pol.strikes||0)>0&&!G.endless?'You already have one strike: losing this vote can remove you.':'Losing it is strike one: a credibility hit and a rate cap, not removal.'}</p>`:''}${voteRisk()?`<p class="warn">Heads up: ${esc(voteRisk())}</p>`:''}${capOn()?`<p class="warn">On notice: rate moves are capped at 0.5 points a quarter through Q${G.pol.rateCap}.</p>`:''}
       ${G.pol.emergency.cb>0?'<label class="chk" for="lolr"><input type="checkbox" id="lolr"> Emergency lending to banks (once per game). Halves any bust or bank run this quarter. Costs 0.1 credibility.</label>':''}
-      ${qeBox()}${pledgeCtl('cb')}`, staffCharts(), `<button id="lock-c">Seal the rate decision</button>`, false);
+      ${qeBox()}${cbJointBox()}${pledgeCtl('cb')}`, staffCharts(), `<button id="lock-c">Seal the rate decision</button>`, false);
   // fm used by forecast binding
 }
 function vAgenda(who){
@@ -1563,7 +1712,7 @@ function updFc(){
   fc.innerHTML = f ? `Staff forecast, a year out: inflation <b>${f1(f.piLo)}–${f1(f.piHi)}%</b> (most likely ${f1(f.pi)}%), output gap <b>${sgn(f.yLo)} to ${sgn(f.yHi)}</b>. The range covers 8 in 10 outcomes${DIFFICULTY[G.diff].forecast==='noisy'?'; on this difficulty the staff can also be biased':''}.${note}` : 'Hard mode: no staff forecasts. Trust your gut.';
 }
 window.bpState = () => G;
-window.BP = {get G(){return G}, set G(v){G=v}, SND, render, initMulti, multiGoalPool, applyReshuffle, settleBudget, applyPmPlan, aiPmReview, pmState, aiFisBudget, aiIss:()=>aiIss(), lastParts, aiPmPlan, seatOf, isMulti, resolve, setupGame, extendDecision, endPlay, chainProgress, SCEN, SCEN_ORDER, KIND_OPTS, newEconomy, newPolitics, draw, pick, gauss, rng, AGENDAS, CARDS, DIFFICULTY, last, isBudget, aiMove, totals, esc, f1, f2, $};
+window.BP = {get G(){return G}, set G(v){G=v}, SND, render, pickX, FM_X, CB_X, initMulti, multiGoalPool, applyReshuffle, settleBudget, applyPmPlan, aiPmReview, pmState, aiFisBudget, aiIss:()=>aiIss(), lastParts, aiPmPlan, seatOf, isMulti, resolve, setupGame, extendDecision, endPlay, chainProgress, SCEN, SCEN_ORDER, KIND_OPTS, newEconomy, newPolitics, draw, pick, gauss, rng, AGENDAS, CARDS, DIFFICULTY, last, isBudget, aiMove, totals, esc, f1, f2, $};
 const ro = new ResizeObserver(()=>drawCharts()); ro.observe(document.body);
 if (!window.BP_ONLINE) window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 }

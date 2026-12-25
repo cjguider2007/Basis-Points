@@ -56,6 +56,7 @@ function step(E, m, shock={}){
   r.bust = trig ? -P.bm*p.imb : 0;
   r.imb = trig ? 0 : P.idec*p.imb + P.ik*(Math.max(0,p.y)+Math.max(0,-p.rg)) + (shock.imbAdd||0);
   if (!trig && m.qe==='buy') r.imb += .15; // buying bonds feeds asset prices
+  if (!trig && shock.ltv) r.imb = Math.max(0, r.imb - .12*shock.ltv); // loan limits slow the build-up
   if (shock.imbReset){ r.imb=0; }
   if (shock.lolr) r.bust *= .5; // emergency lending halves a bust
   // exchange rate (% above normal; higher = stronger). Real rate gap pulls money in; debt risk pushes it out.
@@ -69,7 +70,7 @@ function step(E, m, shock={}){
   r.yp = {
     c:  P.a1*yp.c  + .25*rate + .2*borrow + P.a3*(pIP.c||0)  + r.Dp.c  + .2*bust,
     ib: P.a1*yp.ib + .4*rate  + .5*borrow + P.a3*(pIP.ib||0) + r.Dp.ib + .3*bust,
-    ih: P.a1*yp.ih + .35*rate + .3*borrow                     + r.Dp.ih + .5*bust,
+    ih: P.a1*yp.ih + .35*rate + .3*borrow - .3*(shock.ltvD||0)  + r.Dp.ih + .5*bust,
     ip: P.a1*yp.ip + P.a3*(pIP.ip||0) + r.Dp.ip,
     g:  P.a1*yp.g  + P.a3*(pIP.g||0)  + r.Dp.g,
     nx: P.a1*yp.nx + nxImp + r.Dp.nx
