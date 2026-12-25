@@ -16,19 +16,19 @@ const CARDS = {
        head:['Oil Up 40%; Prices Expected to Rise 1.5 Points; Bicycle Stocks Soar','Gas Station Signs Need More Digits']},
   harvest:{name:'Bumper Harvest', sev:'Minor', w:2, good:true, desc:'Food prices fall. A little free disinflation.', fx:{sup:-0.6},
        head:['Record Harvest Cuts Food Prices 8%; Nation Eats Its Feelings Cheaply','Groceries Briefly Affordable']},
-  housing:{name:'Housing Boom', sev:'Minor', w:2, good:true, trap:true, desc:'Demand rises for three quarters and financial imbalances build. Ride it too long and it busts.', fx:{dem:.4, imbAdd:.6}, later:[{dem:.4},{dem:.4}],
+  housing:{name:'Housing Boom', sev:'Minor', w:2, good:true, trap:true, desc:'Demand rises for three quarters and financial imbalances build. Ride it too long and it busts.', fx:{demTo:{ih:.6,c:.4}, dem:.4, imbAdd:.6}, later:[{dem:.4},{dem:.4}],
        head:["House Prices Up 15% in a Year; Everyone's Cousin Now a Landlord",'Nation Learns Word "Flip"']},
-  tech:{name:'Tech Boom', sev:'Minor', w:1, good:true, trap:true, desc:'A real productivity gain, plus a burst of demand and some froth.', fx:{dem:.3, gainAdd:.1, imbAdd:.4},
+  tech:{name:'Tech Boom', sev:'Minor', w:1, good:true, trap:true, desc:'A real productivity gain, plus a burst of demand and some froth.', fx:{demTo:{ib:.7,c:.3}, dem:.3, gainAdd:.1, imbAdd:.4},
        head:['Productivity Jumps as Robots Learn Spreadsheets; Stocks Up 30%','Everyone Is a Genius Again']},
-  partner:{name:'Trading Partner Recession', sev:'Major', w:2, desc:'Exports fall and demand drops.', fx:{dem:-1},
+  partner:{name:'Trading Partner Recession', sev:'Major', w:2, desc:'Exports fall and demand drops.', fx:{demTo:{nx:.6,ib:.25,c:.15}, dem:-1},
        head:['Exports Down 12% as Neighbor Slumps; Neighbor Blames Us','Trouble Next Door Comes Over for Dinner']},
-  confidence:{name:'Confidence Slump', sev:'Minor', w:1, desc:'Households get nervous and stop spending.', fx:{dem:-.6},
+  confidence:{name:'Confidence Slump', sev:'Minor', w:1, desc:'Households get nervous and stop spending.', fx:{demTo:{c:.8,ib:.2}, dem:-.6},
        head:['Consumer Confidence Falls to 3-Year Low; Malls Echo','Nation Hides Its Wallet']},
-  bankrun:{name:'Bank Run', sev:'Crisis', w:3, eligible:E=>last(E).imb>1.5, desc:'Built-up financial imbalances snap. Credit freezes and demand drops hard.', fx:{dem:-1.5, imbReset:true},
+  bankrun:{name:'Bank Run', sev:'Crisis', w:3, eligible:E=>last(E).imb>1.5, desc:'Built-up financial imbalances snap. Credit freezes and demand drops hard.', fx:{demTo:{ib:.4,ih:.3,c:.3}, dem:-1.5, imbReset:true},
        head:['Depositors Pull $40 Billion From Banks; Mattress Sales Surge','Lines Form Outside Banks, Not for Free Lollipops']},
   strike:{name:'General Strike', sev:'Major', w:1, choice:{q:'Unions demand a big raise. The Treasury decides.', a:{label:'Concede the raise', fx:{sup:.8}, note:'Wage-price spiral risk'}, b:{label:'Refuse', fx:{dem:-.8}, note:'Output falls this quarter'}},
        desc:'Unions walk out. The Treasury chooses how to respond.', head:['Unions Demand 9% Raise; Nation Learns Who Actually Does the Work','Everybody Stops']},
-  pandemic:{name:'Pandemic', sev:'Crisis', w:1, once:true, choice:{q:'A new virus is spreading. The Treasury decides.', a:{label:'Lock down', fx:{dem:-2}, note:'Deep drop now, over faster'}, b:{label:'Stay open', fx:{dem:-.8, sup:.5}, later:[{sup:.5}], note:'Smaller drop, labor shortages push prices up'}},
+  pandemic:{name:'Pandemic', sev:'Crisis', w:1, once:true, choice:{q:'A new virus is spreading. The Treasury decides.', a:{label:'Lock down', fx:{dem:-2, demTo:{c:.8,ib:.2}}, note:'Deep drop now, over faster'}, b:{label:'Stay open', fx:{dem:-.8, sup:.5}, later:[{sup:.5}], note:'Smaller drop, labor shortages push prices up'}},
        desc:'A virus spreads. The Treasury chooses lockdown or not.', head:['Outbreak Declared; Government Must Choose Lockdown or Not','Country Holds Its Breath, Literally']},
   ratesHigh:{name:'"Rates Too High!" Campaign', sev:'Major', w:()=>G.pol.opp==='populist'?2:1, eligible:E=>!G.pol.cbOut && last(E).i > E.P.rs+E.P.tgt, desc:'The opposition blames the central bank for hard times. Credibility dips and lawmakers vote on the central bank chief next quarter.', fx:{credHit:.03},
        head:['Opposition Launches Campaign Against Central Bank; Has Never Heard of Inflation','Opposition Discovers the Central Bank Exists']},
@@ -45,6 +45,8 @@ const AGENDAS = {
     {id:'gap', t:'Never take the fiscal gap penalty 4 quarters in a row', check:E=>{let run=0;for(const r of E.h.slice(2,2+PL())){run=r.fg>.05?run+1:0; if(run>=4) return false;} return true;}},
     {id:'elect', t:'Win every election', check:(E,G)=>G.pol.results.length>0 && G.pol.results.every(x=>x.playerWon)},
     {id:'retirees', t:'Keep retirees above 45% approval while you are in office', check:(E,G)=>(G.pol.minRetirees??100)>45},
+    {id:'invest', t:'Finish with business and public investment both above normal', check:E=>{const y=q(E,PL()).yp||{}; return (y.ib||0)>0 && (y.ip||0)>0;}},
+    {id:'trade', t:'Never let net exports cut more than 1 point from growth in a quarter', check:E=>{for(let n=1;n<=PL();n++){ if (contribTrue(E,n).nx < -1) return false; } return true;}},
     {id:'jobs', t:'Keep unemployment within 1 point of its natural rate every quarter', check:E=>E.h.slice(2,2+PL()).every(r=>Math.abs(r.u-E.P.nairu)<=1)}
   ],
   cb:[
@@ -53,6 +55,8 @@ const AGENDAS = {
     {id:'neutral', t:'Finish with the policy rate above neutral', check:E=>q(E,PL()).i>E.P.rs+E.P.tgt},
     {id:'nocuts', t:'Never cut rates two quarters in a row', check:E=>{const a=E.h.slice(1,2+PL());for(let k=2;k<a.length;k++){if(a[k].i<a[k-1].i-1e-9&&a[k-1].i<a[k-2].i-1e-9)return false;}return true;}},
     {id:'survive', t:'Never be removed, and never use emergency lending', check:(E,G)=>!G.pol.votes.some(v=>v.removed) && !G.pol.usedLolr},
+    {id:'fx', t:'Keep the currency within 5% of normal every quarter', check:E=>E.h.slice(2,2+PL()).every(r=>Math.abs(r.e||0)<=5)},
+    {id:'homes', t:'Never let housing cut more than 1 point from growth in a quarter', check:E=>{for(let n=1;n<=PL();n++){ if (contribTrue(E,n).ih < -1) return false; } return true;}},
     {id:'nobust', t:'No financial bust while the game is in play', check:E=>E.h.slice(2,2+PL()).every(r=>r.bust===0)}
   ]
 };
@@ -80,37 +84,37 @@ const LEN = () => G.endless ? 1e9 : (G.len||12);
 const PL = () => (G && G.played) || (G && G.len) || 12;
 const endlessMult = () => 1 + .15*Math.floor(((G.qn||1)-1)/4);
 Object.assign(CARDS, {
-  sc_crash:{name:'Market Crash', sev:'Crisis', w:0, desc:'Share prices collapse over two days. The financial bubble bursts, and spending falls hard.', fx:{imbAdd:4, dem:-1.5}, later:[{dem:-1}],
+  sc_crash:{name:'Market Crash', sev:'Crisis', w:0, desc:'Share prices collapse over two days. The financial bubble bursts, and spending falls hard.', fx:{demTo:{c:.5,ib:.5}, imbAdd:4, dem:-1.5}, later:[{dem:-1}],
     head:['Stocks Lose a Quarter of Their Value in Two Days; Brokers Seen Staring Out Windows','The Party Is Over']},
-  sc_tariff:{name:'Tariff War', sev:'Major', w:0, desc:'Lawmakers raise tariffs sharply. Trading partners retaliate and exports shrink for a year.', fx:{dem:-.8}, later:[{dem:-.6},{dem:-.4}],
+  sc_tariff:{name:'Tariff War', sev:'Major', w:0, desc:'Lawmakers raise tariffs sharply. Trading partners retaliate and exports shrink for a year.', fx:{demTo:{nx:.8,ib:.2}, dem:-.8}, later:[{dem:-.6},{dem:-.4}],
     head:['Congress Slaps Tariffs on 20,000 Goods; Neighbors Return the Favor','Everybody Builds a Wall']},
-  sc_goldrun:{name:'Panic and Gold Drain', sev:'Crisis', w:0, pegUp:2, desc:'Banks fail by the thousand while money flees abroad. Defending the peg forces the anchor rate up 2 points.', fx:{dem:-1.5, imbReset:true, credHit:.05},
+  sc_goldrun:{name:'Panic and Gold Drain', sev:'Crisis', w:0, pegUp:2, desc:'Banks fail by the thousand while money flees abroad. Defending the peg forces the anchor rate up 2 points.', fx:{demTo:{c:.4,ib:.4,nx:.2}, dem:-1.5, imbReset:true, credHit:.05},
     head:['Thousands of Banks Suspended; Central Bank Raises Rates to Keep Gold From Leaving','Money Leaves; Rates Go Up Anyway']},
-  sc_holiday:{name:'Bank Holiday', sev:'Crisis', w:0, desc:'Every bank in the country is ordered shut while officials sort the sound from the sunk.', fx:{dem:-1, credHit:.03},
+  sc_holiday:{name:'Bank Holiday', sev:'Crisis', w:0, desc:'Every bank in the country is ordered shut while officials sort the sound from the sunk.', fx:{demTo:{c:.5,ib:.5}, dem:-1, credHit:.03},
     head:['All Banks Closed by Order; Nation Pays in IOUs and Chickens','Banks Take a Day Off. Then Another.']},
   sc_controls:{name:'Wage and Price Freeze', sev:'Major', w:0, desc:'Prices and wages are frozen by law. Inflation looks tame for now, but the pressure comes back when controls end.', fx:{sup:-1}, later:[{sup:-.6},{},{},{sup:.9},{sup:.6}],
     head:['Government Freezes Wages and Prices for 90 Days; Economists Mutter','Inflation Banned by Law']},
-  sc_embargo:{name:'Oil Embargo', sev:'Crisis', w:0, desc:'Oil producers cut off supply. Fuel prices quadruple within months; prices jump and output stalls.', fx:{sup:2, dem:-.6}, later:[{sup:1}],
+  sc_embargo:{name:'Oil Embargo', sev:'Crisis', w:0, desc:'Oil producers cut off supply. Fuel prices quadruple within months; prices jump and output stalls.', fx:{demTo:{c:.6,ib:.2,nx:.2}, sup:2, dem:-.6}, later:[{sup:1}],
     head:['Oil Embargo Declared; Price Per Barrel Quadruples; Odd-Even Gas Days Begin','Lines Around the Block, at the Pump']},
   sc_slump:{name:'Recession Begins', sev:'Major', w:0, desc:'Spending and hiring stall across the economy.', fx:{dem:-1.2},
     head:['Economy Shrinks; Factories Cut Shifts','Recession Arrives Right on Schedule']},
-  sc_slump2:{name:'Deep Recession', sev:'Crisis', w:0, desc:'A second, deeper downturn. Layoffs spread for more than a year.', fx:{dem:-1.6}, later:[{dem:-.8}],
+  sc_slump2:{name:'Deep Recession', sev:'Crisis', w:0, desc:'A second, deeper downturn. Layoffs spread for more than a year.', fx:{demTo:{c:.5,ib:.35,ih:.15}, dem:-1.6}, later:[{dem:-.8}],
     head:['Second Recession in Two Years; Unemployment Heads for Double Digits','It Gets Worse']},
-  sc_froth:{name:'Everything Is Up', sev:'Minor', w:0, good:true, trap:true, desc:'Stocks and land prices hit records. Spending booms and the bubble grows.', fx:{dem:.4, imbAdd:1},
+  sc_froth:{name:'Everything Is Up', sev:'Minor', w:0, good:true, trap:true, desc:'Stocks and land prices hit records. Spending booms and the bubble grows.', fx:{demTo:{ih:.4,c:.4,ib:.2}, dem:.4, imbAdd:1},
     head:['Stock Index Closes at All-Time High; Palace Grounds Said to Be Worth More Than a State','Line Only Goes Up']},
-  sc_burst:{name:'The Bubble Bursts', sev:'Crisis', w:0, desc:'The stock market halves from its peak and land prices start a long slide.', fx:{imbAdd:3, dem:-.8},
+  sc_burst:{name:'The Bubble Bursts', sev:'Crisis', w:0, desc:'The stock market halves from its peak and land prices start a long slide.', fx:{demTo:{ih:.4,ib:.4,c:.2}, imbAdd:3, dem:-.8},
     head:['Stocks Fall by Half From Peak; Golf Memberships Hit the Market','Down Is the New Up']},
-  sc_attack:{name:'Currency Attack', sev:'Major', w:0, pegUp:1.5, desc:'Depositors and investors pull money out. Defending the peg forces the anchor rate up 1.5 points.', fx:{dem:-.5, credHit:.05},
+  sc_attack:{name:'Currency Attack', sev:'Major', w:0, pegUp:1.5, desc:'Depositors and investors pull money out. Defending the peg forces the anchor rate up 1.5 points.', fx:{demTo:{ib:.6,c:.4}, dem:-.5, credHit:.05},
     head:['Deposits Flee as Political Crisis Deepens; Peg Defended at Any Cost','Money Votes With Its Feet']},
   sc_freeze:{name:'Deposit Freeze', sev:'Crisis', w:0, desc:'A bank run forces a cap on withdrawals. Aid is suspended, the government falls, and the country defaults.', fx:{dem:-2, imbReset:true, credHit:.1},
     head:['Withdrawals Capped at 250 a Week; President Resigns; Country Defaults','Banks Shut the Door']},
   sc_float:{name:'Forced Float', sev:'Crisis', w:0, pegBreak:true, desc:'The peg is abandoned by law. If it still stands, it breaks now: the currency falls and import prices jump.', fx:{},
     head:['Peg Law Repealed; Currency Plunges; Savings Converted at a Loss','The Peg Is Dead']},
-  sc_subprime:{name:'Mortgage Defaults Spread', sev:'Major', w:0, desc:'Risky home loans go bad and the losses spread through the banks. The bubble is about to burst.', fx:{imbAdd:1.5, dem:-.3},
+  sc_subprime:{name:'Mortgage Defaults Spread', sev:'Major', w:0, desc:'Risky home loans go bad and the losses spread through the banks. The bubble is about to burst.', fx:{demTo:{ih:.8,c:.2}, imbAdd:1.5, dem:-.3},
     head:['Mortgage Lenders Fold One by One; Banks Insist Exposure "Contained"','Contained, They Said']},
-  sc_lehman:{name:'Investment Bank Fails', sev:'Crisis', w:0, desc:'A giant investment bank goes bankrupt. Credit markets freeze, an insurer needs a rescue, and lawmakers reject the first bailout.', fx:{dem:-2.5, imbReset:true, credHit:.05}, later:[{dem:-1}],
+  sc_lehman:{name:'Investment Bank Fails', sev:'Crisis', w:0, desc:'A giant investment bank goes bankrupt. Credit markets freeze, an insurer needs a rescue, and lawmakers reject the first bailout.', fx:{demTo:{ib:.5,ih:.3,c:.2}, dem:-2.5, imbReset:true, credHit:.05}, later:[{dem:-1}],
     head:['Investment Bank Files for Bankruptcy; Insurer Rescued; House Says No to Bailout','The Week Wall Street Broke']},
-  sc_svb:{name:'Regional Bank Fails', sev:'Crisis', w:0, desc:'A fast-growing bank collapses after a run on its deposits. Officials guarantee all deposits to stop the panic spreading.', fx:{dem:-.8, imbReset:true},
+  sc_svb:{name:'Regional Bank Fails', sev:'Crisis', w:0, desc:'A fast-growing bank collapses after a run on its deposits. Officials guarantee all deposits to stop the panic spreading.', fx:{demTo:{ib:.6,c:.4}, dem:-.8, imbReset:true},
     head:['Regional Bank Fails in 48 Hours; All Deposits Guaranteed','Bank Run, Now With Apps']}
 });
 const SCEN = {
@@ -125,7 +129,7 @@ const SCEN = {
     intro:'Inflation is creeping up and the government has just frozen wages and prices. The fuel that runs the economy comes from abroad.',
     reveal:['This was the United States from 1971 to 1975. On August 15, 1971, the government froze wages and prices and ended the dollar\'s convertibility into gold; exchange rates went from fixed to floating over 1972 and 1973.','War began on October 6, 1973, and Arab oil producers announced an embargo on October 19. Oil reached $11.65 a barrel in January 1974, up from $2.90 before the embargo. Inflation hit 11% in 1974.','A recession ran from November 1973 to March 1975, and unemployment peaked at 9% in May 1975.']},
   volcker:{title:'Breaking the Fever', era:'The Great Disinflation, United States', years:'1979–1982', profile:'mid', len:14,
-    tierAdj:-140, apAdj:17, start:{i:10, pi:10, C:.25, d:30, y:.5}, crit:{picrit:18},
+    tierAdj:-159, apAdj:17, start:{i:10, pi:10, C:.25, d:30, y:.5}, crit:{picrit:18},
     script:{1:'oil', 3:'sc_slump', 6:'oil', 9:'sc_slump2'},
     intro:'Inflation has been high for a decade and nobody believes it will come down. A new central bank chief has just taken the job.',
     reveal:['This was the United States under Fed chair Paul Volcker, who took office in August 1979. Iran\'s revolution had set off a second oil shock: oil went from about $13 a barrel in mid-1979 to $34 by mid-1980.','On October 6, 1979, the Fed switched to controlling bank reserves and money growth. A recession ran from January to July 1980, the funds rate hit a record 20% late that year, and a deeper recession followed from July 1981 to November 1982.','Unemployment peaked at 10.8% in November and December 1982, and CPI inflation was below 4% by the end of the year.']},
@@ -135,7 +139,7 @@ const SCEN = {
     intro:'Share and land prices have tripled in a few years. Everyone is rich on paper, and the central bank has kept rates low.',
     reveal:['This was Japan\'s bubble. The Bank of Japan began raising rates from 2.5% in May 1989, and the Nikkei closed at its all-time high of 38,915.87 on December 29, 1989.','Rate hikes ended at 6% in August 1990; on October 1 the Nikkei fell below 20,000, about half its peak. In July 1991 a bank failed and needed deposit-insurance help for the first time.','What followed became the "lost decade": a tax rise in 1997, public money for 21 major banks in 1998, falling prices from mid-1998, zero interest rates from February 1999, and quantitative easing from March 2001.']},
   peg:{title:'One to One', era:'Argentina\'s convertibility crisis', years:'1998–2002', profile:'emerging', len:16,
-    tierAdj:-178, apAdj:-11, start:{i:6, pi:1, C:.45, d:40, y:-.5}, peg:{anchor:6, name:'one-to-one dollar peg'}, crit:{ucrit:22, dcrit:200},
+    tierAdj:-169, apAdj:-11, start:{i:6, pi:1, C:.45, d:40, y:-.5}, peg:{anchor:6, name:'one-to-one dollar peg'}, crit:{ucrit:22, dcrit:200},
     script:{1:'sc_slump', 10:'sc_attack', 14:'sc_freeze', 15:'sc_float'},
     intro:'The currency has been worth exactly one dollar for years, and that promise ended hyperinflation. Now the economy is sliding and the peg ties the central bank\'s hands.',
     reveal:['This was Argentina. The peso had been convertible one-to-one with the dollar since 1991, and a depression began in mid-1998. Deposit flight began during a political crisis in October 2000.','A bank run accelerated on November 28, 2001. Withdrawals were capped at 250 pesos or dollars a week from December 1, the IMF suspended $1.3 billion in aid, the president resigned on December 20, and the country defaulted in the last week of December, one of the largest sovereign defaults in history.','The convertibility law was repealed on January 6, 2002, the peso was devalued, and dollar deposits were forcibly converted at 1.4 pesos per dollar in February.']},
@@ -145,7 +149,7 @@ const SCEN = {
     intro:'A housing boom built on easy mortgages is starting to crack. The banks say the losses are contained.',
     reveal:['This was the United States financial crisis. Subprime failures spread in 2007, and the Fed began cutting from 5.25% in September; the rate was 3% by January 30, 2008. Bear Stearns was sold to JPMorgan in a Fed-backed rescue in March.','In September 2008 Fannie Mae and Freddie Mac were taken over, Lehman Brothers filed for bankruptcy, AIG got an $85 billion rescue, and the House rejected the first bailout bill. The $700 billion TARP was signed on October 3, quantitative easing began in November, and the rate was cut to 0 to 0.25% on December 16.','A $787 billion stimulus passed in February 2009, and unemployment peaked at 10.0%.']},
   transitory:{title:'Transitory', era:'The post-pandemic inflation, United States', years:'2022–2023', profile:'large', len:8,
-    tierAdj:-43, apAdj:4, start:{i:.25, pi:6, C:.7, d:95, y:1},
+    tierAdj:-18, apAdj:1, start:{i:.25, pi:6, C:.7, d:95, y:1},
     script:{1:'oil', 5:'sc_svb'},
     intro:'Rates are near zero and prices are rising faster than in decades. Officials have been calling it temporary.',
     reveal:['This was the United States in 2022 and 2023. Russia invaded Ukraine in February 2022, adding an energy shock, and the Fed made its first hike, 0.25 points, on March 16.','A 0.75-point hike on June 15 was the largest since 1994, and CPI inflation peaked at 9.1% that June. Silicon Valley Bank failed on March 10, 2023; deposits were guaranteed beyond the insured limit two days later, and the Fed still raised rates on March 22.','By July 2023 the rate was 5.25 to 5.5% after 11 hikes, and inflation was 3% in June.']}
@@ -312,13 +316,19 @@ function report(){
     if (Math.abs(di)>=.5) moves.push({who:'cb', q:x.q, size:Math.abs(di), t:`the central bank ${di>0?'raised':'cut'} rates by ${f2(Math.abs(di))} points`});
     if (Math.abs(df)>=.5) moves.push({who:'fiscal', q:x.q, size:Math.abs(df)*1.5, t:`the Treasury ${df>0?'loosened':'tightened'} the budget by ${f1(Math.abs(df))} points of GDP`}); }
   const top=moves.sort((a,b)=>b.size-a.size).slice(0,3).sort((a,b)=>a.q-b.q).map(mv=>{ const o=after(mv.q); return {...mv, ...o}; });
-  return {grades, turning, top};
+  const S=shares(), drv={}; for (const [k] of PARTS_UI) drv[k]=0;
+  for (let k=1;k<=n;k++){ const ct=contribTrue(E,k), gp=P.gp+(q(E,k).gain||0); for (const [p2] of PARTS_UI) drv[p2]+=ct[p2]-S[p2]*gp; }
+  const dr=PARTS_UI.map(([k,nm])=>({k,nm,v:drv[k]/n})).sort((a,b)=>b.v-a.v);
+  let slump=null; for (let k=1;k<=n;k++){ const ct=contribTrue(E,k), gp=P.gp+(q(E,k).gain||0); for (const k2 of ['ih','ib','nx','c']){ const v=ct[k2]-S[k2]*gp; if (!slump || v<slump.v) slump={k, part:k2, v, cause:why(k2, q(E,k), q(E,k-1))}; } }
+  const drivers={up:dr[0], dn:dr[dr.length-1], slump: slump && slump.v<-.5 ? slump : null};
+  return {grades, turning, top, drivers};
 }
 function reportBox(){
   const R=report(); if (!R) return '';
   return `<div class="fig report"><small>Report card</small>
     <div class="grades">${R.grades.map(([l,g,d])=>`<div><span>${l}</span><b class="g g${g}">${g}</b><small>${esc(d)}</small></div>`).join('')}</div>
     <h4>Turning points</h4>${R.turning.map(t=>`<p><b>${t.tag}: Q${t.k}</b> (score ${f1(t.score)})${t.card?` · ${esc(t.card)}`:''}${t.head?`. <i>${esc(t.head)}</i>`:''}</p>`).join('')}
+    ${R.drivers?`<h4>What drove growth</h4><p>${R.drivers.up.v>.05?`<b>${esc(R.drivers.up.nm)}</b> added the most, ${f2(R.drivers.up.v)} points a quarter above normal on average. `:''}${R.drivers.dn.v<-.05?`<b>${esc(R.drivers.dn.nm)}</b> held growth back most, ${f2(-R.drivers.dn.v)} points a quarter below normal.`:''}${R.drivers.up.v<=.05&&R.drivers.dn.v>=-.05?'Growth stayed close to normal in every part of the economy.':''}</p>${R.drivers.slump?`<p><b>Q${R.drivers.slump.k}:</b> ${esc(PARTS_UI.find(x=>x[0]===R.drivers.slump.part)[1].toLowerCase())} fell ${f1(-R.drivers.slump.v)} points below normal${R.drivers.slump.cause?` after ${esc(R.drivers.slump.cause)}`:''}.</p>`:''}`:''}
     ${R.top.length?`<h4>Decisions that mattered</h4>${R.top.map(m=>`<p><b>Q${m.q}:</b> ${esc(m.t)}. A year later inflation was ${f1(Math.abs(m.dpi))} points ${m.dpi<=0?'lower':'higher'} and unemployment ${f1(Math.abs(m.du))} points ${m.du<=0?'lower':'higher'}${m.avg!=null?`; the next four quarters averaged a score of ${f1(m.avg)}`:''}.</p>`).join('')}<p class="note">What followed each move, not proof the move caused it: shocks and the other desk mattered too.</p>`:''}
     <p><button id="share-card" class="alt2">Share this result as an image</button></p></div>`;
 }
@@ -592,6 +602,7 @@ function cardFx(c, choice){
   if (c.choice && choice) fx = {...fx, ...c.choice[choice].fx};
   const add = G.later[G.qn]||{};
   for (const k of ['dem','sup','imbAdd','gainAdd']) if (add[k]) fx[k]=(fx[k]||0)+add[k];
+  if (!fx.demTo && add.demTo) fx.demTo=add.demTo;
   if (G.endless){ const m=endlessMult(); for (const k of ['dem','sup','imbAdd']) if (fx[k]) fx[k]*=m; }
   return fx;
 }
@@ -627,6 +638,10 @@ function aiCB(){
   const E=G.E, P=E.P, d=G.read[G.qn-1]||last(E);
   const pp=AI_CB[(G.aiP||{}).cb||'book'], prev=last(E).i;
   let want = P.rs+d.pi+pp.a*(d.pi-P.tgt)+pp.b*d.y;
+  const lr=last(E), hy=(lr.yp||{}).ih||0;
+  if (hy>.3 && lr.imb>1) want += .25;           // lean against a housing boom
+  if (hy<-.5) want -= .25;                       // cushion a housing slump
+  if ((lr.e||0) < -6 && G.profile==='emerging') want += .25; // defend a sliding currency
   if (pp.slowHike && want>prev) want = prev+(want-prev)/2;
   want = Math.max(prev-pp.step, Math.min(prev+pp.step, want));
   let i = G.pol.cbOut ? dovishRate(E) : Math.max(0, Math.min(20, Math.round(want*4)/4));
@@ -738,7 +753,7 @@ function resolve(m){
   if (G.peg && G.peg.on){
     if (c.pegUp){ G.peg.anchor += c.pegUp; }
     m = {...m, i:G.peg.anchor}; fx.pegged=true;
-    if (G.breakPeg || c.pegBreak){ G.peg.on=false; fx.credHit=(fx.credHit||0)+.15; fx.sup=(fx.sup||0)+2;
+    if (G.breakPeg || c.pegBreak){ G.peg.on=false; fx.credHit=(fx.credHit||0)+.15; fx.sup=(fx.sup||0)+1.4; fx.deval=-10;
       pegNews.push({h:`${G.peg.name[0].toUpperCase()+G.peg.name.slice(1)} Abandoned; Currency Falls, Import Prices Jump`, s:'The central bank sets rates freely from next quarter. Credibility falls 0.15.'}); }
   }
   G.breakPeg=false;
@@ -765,7 +780,7 @@ function resolve(m){
   if (G.lolr){ fx.lolr=true; if (G.card==='bankrun') fx.dem=(fx.dem||0)*.5; pol.emergency.cb--; pol.usedLolr=true; }
   if (p.sh>.4 && (p.C<.4 || p.d>.6*E.P.dcrit) && rng()<.15){ fx.auction=true; pnews.push({h: spun()?'Bond Buyers Stay Home':`Debt Auction Fails; Bills Go Unsold; Treasury Checks Couch Cushions`, s:'Too much short-term debt to roll over. Borrowing costs jump 0.75 points for two quarters.'}); }
   if (G.oppAction==='attack' && oppHuman) fx.credHit=(fx.credHit||0)+.03;
-  if (c.later) c.later.forEach((l,k)=>addLater(qn+1+k, l));
+  if (c.later) c.later.forEach((l,k)=>addLater(qn+1+k, l, (c.fx||{}).demTo));
   if (c.choice && G.choice && c.choice[G.choice].later) c.choice[G.choice].later.forEach((l,k)=>addLater(qn+1+k, l));
   const r = step(E, {i:m.i, tax:m.tax, base:m.base, inv:m.inv, iss:G.iss||'bal', qe:G.qe||'hold'}, fx);
   G.moves.push({q:qn, ...m, card:G.card, choice:G.choice, opp:oppHuman?G.oppAction:null, lolr:!!G.lolr, emPkg:!!G.emPkg});
@@ -813,6 +828,19 @@ function resolve(m){
     elect = {res, wasIn, playerWon};
     news.unshift({h: res.govWins ? (spun() ? `${P0.gov} Hangs On With ${res.seats} Seats; ${P0.opp} Demands Recount of Its Feelings` : `${P0.gov} Re-elected With ${res.seats} Seats; Promises Kept Count Remains Classified`) : (spun() ? `${P0.opp} Storms to Power With ${100-res.seats} Seats; Finds Keys Under Mat` : `${P0.gov} Falls: ${P0.opp} Wins ${100-res.seats} Seats, Inherits Every Problem`), s:''});
   }
+  { const ct=contribTrue(E, qn), S=shares(), gp=E.P.gp+(r.gain||0), dv=k=>ct[k]-S[k]*gp, cur=country().cur.replace(/^the /,'');
+    const aiOpp = !G.multi || !G.pol.humanOpp, blame = aiOpp ? ' Opposition Blames Government' : '';
+    let h=null, hk=null; const ph=G.partHead||{}, fresh=(k,v)=>!(ph.k===k && ph.q===qn-1 && Math.abs(v)<Math.abs(ph.v)+.5);
+    const pick=()=>{ for (const [k,lim] of [['ih',-.8],['nx',-.8],['ib',-.8],['c',-1]]) if (dv(k)<lim && fresh(k,dv(k))) return k; for (const k of ['ih','nx']) if (dv(k)>.6 && fresh(k,dv(k))) return k; return null; };
+    hk=pick(); const any=['ih','nx','ib','c'].find(k=>dv(k)<-.8||(k!=='ib'&&k!=='c'&&dv(k)>.6)); if (any) G.partHead={k:any, q:qn, v:dv(any)};
+    if (hk==null){}
+    else if (hk==='ih' && dv('ih')<0) h = spun()?'For Sale Signs Outnumber Buyers':`Home Building Slumps, Cutting ${f1(-dv('ih'))} Points From Growth;${blame||' Builders Idle'}`;
+    else if (hk==='nx' && dv('nx')<0) h = spun()?`Exporters Discover Nobody Wants a ${cur}`:`Exports Sink${(r.e||0)>2?` as the ${cur} Climbs`:''}; Trade Cuts ${f1(-dv('nx'))} Points From Growth`;
+    else if (hk==='ib') h = spun()?'Boardrooms Shelve Everything':`Firms Shelve Investment Plans; Business Spending Cuts ${f1(-dv('ib'))} Points${blame?';'+blame:''}`;
+    else if (hk==='c') h = spun()?'Shoppers Stay Home, Malls Echo':`Consumer Spending Falls, Cutting ${f1(-dv('c'))} Points From Growth${blame?';'+blame:''}`;
+    else if (hk==='ih') h = `Housing Booms, Adding ${f1(dv('ih'))} Points to Growth; Bidding Wars Return`;
+    else if (hk==='nx') h = `Exports Surge${(r.e||0)<-2?` on a Cheap ${cur}`:''}, Adding ${f1(dv('nx'))} Points to Growth`;
+    if (h && (G.diff!=='hard' || qn>1)) news.push({h, s:`From the national accounts release: real GDP ${r.gr>=0?'grew':'shrank'} ${f1(Math.abs(r.gr))}% at an annual rate.`}); }
   for (const n of news) n.h = partyize(n.h, P0);
   (G.log=G.log||[]).push({q:qn, qe:G.qe||'hold', iss:G.iss||'bal', auction:!!fx.auction, card:G.card, choice:G.choice, prev:{tax:p.tax,base:p.base,inv:p.inv,i:p.i}, m:{tax:m.tax,base:m.base,inv:m.inv,i:m.i},
     emPkg:!!G.emPkg, lolr:!!G.lolr, acting, aiGov:!wasIn, opp:oppHuman?G.oppAction:null, oppBloc:G.oppBloc, whip:G.whip, made:made.map(x=>({...x})), broken:broken.map(x=>({...x})),
@@ -828,7 +856,7 @@ function resolve(m){
   }
   advance();
 }
-function addLater(qq, fx){ const t=G.later[qq]||(G.later[qq]={}); for (const k in fx) t[k]=(t[k]||0)+fx[k]; }
+function addLater(qq, fx, to){ const t=G.later[qq]||(G.later[qq]={}); for (const k in fx) t[k]=(t[k]||0)+fx[k]; if (to && !t.demTo) t.demTo=to; }
 function endPlay(){
   const E=G.E, played=E.h.length-2;
   if (last(E).status==='OK' && !G.endless) for (let g=0; g<8; g++){ const r=step(E, autopilotMove(E), {}); if (r.status!=='OK') break; }
@@ -864,6 +892,16 @@ function drawCharts(){
   const E=G.E, P=E.P;
   for (const el of document.querySelectorAll('[data-chart]')){
     const kind=el.dataset.chart;
+    if (kind==='contrib'){
+      const last=G.qn-1, rows=[], labs=[];
+      for (let n=1; n<=last; n++){ rows.push(release(E,n,n===last).c); labs.push('Q'+n); }
+      barChart(el, PARTS_UI.map(([k,nm])=>[k,nm,PART_COL[k]]), rows.slice(-12), labs.slice(-12));
+      continue;
+    }
+    if (kind==='fx'){
+      const all=E.h.slice(1); lineChart(el,[{name:'Currency',c:'var(--blu)',v:all.map(r=>100+(r.e||0))},{name:'Normal',c:'var(--dmut)',v:all.map(()=>100),dash:true,w:1.5}], all.length, {h:150, label:`${country().cur.replace(/^the /,'')} exchange rate index`});
+      continue;
+    }
     if (kind==='polls'){
       const L=G.log||[]; const v=L.map(x=>x.approval);
       lineChart(el,[{name:'Approval',c:'var(--cool)',v},{name:'50%',c:'var(--dmut)',v:v.map(()=>50),dash:true,w:1.5}], v.length, {h:150, labels:L.map(x=>'Q'+x.q), label:'Government approval by quarter'});
@@ -973,15 +1011,86 @@ function issBox(){
     ${Object.entries(ISS).map(([k,[t,n]])=>`<label><input type="radio" name="iss" value="${k}" ${k===cur?'checked':''}> ${t} <small>${n}</small></label>`).join('')}</fieldset>`;
 }
 let deskTab='decide', deskKey='';
+/* ---------- national accounts release (the economic report) ---------- */
+const PART_COL = {c:'#5b8cff', ib:'#e8a33d', ih:'#b48ead', ip:'#22b5a6', g:'#9aa5a8', nx:'#ff5a5f'};
+const PARTS_UI = [['c','Consumer spending'],['ib','Business investment'],['ih','Housing'],['ip','Public investment'],['g','Government spending'],['nx','Net exports']];
+const AGENCY = {emerging:'Volatilia Statistics Bureau', mid:'Ducal Office of National Accounts', large:'Federal Bureau of National Accounts'};
+const SAVE0 = {emerging:8, mid:9, large:5};
+const shares = () => (typeof SHARES!=='undefined' ? SHARES : {})[G.profile] || {c:.6,ib:.13,ih:.04,ip:.03,g:.18,nx:.02};
+// true growth contributions (percentage points, annualized) for quarter n
+function contribTrue(E, n){
+  const r=q(E,n), p=q(E,n-1)||r, S=shares(), gp=E.P.gp+(r.gain||0), ry=r.yp||{c:r.y}, py=p.yp||{c:p.y};
+  const o={}; for (const [k] of PARTS_UI) o[k]=S[k]*gp + 4*((ry[k]||0)-(py[k]||0)); return o;
+}
+// what the agency publishes for quarter n: exact on Easy; the latest quarter is an advance estimate on Normal and Hard
+function release(E, n, latest){
+  const r=q(E,n), t=contribTrue(E,n), rd=G.read&&G.read[n];
+  const adv = latest && rd && DIFFICULTY[G.diff].noise;
+  const gr = adv ? rd.gr : r.gr, pi = adv ? rd.pi : r.pi, err = gr - r.gr;
+  const c = {...t}; if (adv){ c.c += .6*err; c.ib += .4*err; }
+  return {n, gr, pi, c, adv:!!adv, r};
+}
+function why(k, r, p){
+  const cy=r.cy||{};
+  if (k==='ih'||k==='ib'){ if (Math.abs(cy.rate||0)>.15) return (cy.rate<0?'higher':'lower')+' interest rates'; if (Math.abs(cy.borrow||0)>.15) return 'long-term borrowing costs'; if ((r.bust||0)<-.1) return 'the bust'; }
+  if (k==='nx'){ if ((p.e||0)>1.5) return `a strong ${country().cur.replace(/^the /,'')}`; if ((p.e||0)<-1.5) return `a cheap ${country().cur.replace(/^the /,'')}`; if ((r.tar||0)>(p.tar||0)) return 'tariff retaliation'; }
+  if (k==='g'||k==='ip') return 'the budget';
+  if (k==='c'){ if (r.tax!==p.tax) return r.tax>p.tax?'higher taxes':'tax cuts'; if ((r.tr||0)!==(p.tr||0)) return 'transfers'; }
+  const dp=(r.Dp||{})[k]; if (dp && Math.abs(dp)>.1) return dp<0?'the shock':'the boom';
+  return '';
+}
+function releaseSummary(rel){
+  const r=rel.r, p=q(G.E, rel.n-1)||r, S=shares(), gp=G.E.P.gp+(r.gain||0);
+  const dev=PARTS_UI.map(([k,n])=>({k,n,v:rel.c[k]-S[k]*gp})).sort((a,b)=>b.v-a.v);
+  const up=dev[0], dn=dev[dev.length-1];
+  const lead = `Real GDP ${rel.gr>=0?'grew':'shrank'} ${f1(Math.abs(rel.gr))}% at an annual rate in Q${rel.n}${rel.adv?' (advance estimate)':''}.`;
+  const bits=[];
+  if (up.v>.1){ const w=why(up.k,r,p); bits.push(`${up.n} led${w?`, helped by ${w}`:''}`); }
+  if (dn.v<-.1){ const w=why(dn.k,r,p); bits.push(`${dn.n.toLowerCase()} held growth back${w?` as ${w} bit`:''}`); }
+  const px = `Prices rose ${f1(rel.pi)}%${Math.abs(r.ipx||0)>.05?`; import prices ${r.ipx>0?'added':'took off'} ${f1(Math.abs(r.ipx))} point${Math.abs(r.ipx)>=1.05?'s':''}`:''}.`;
+  return `${lead} ${bits.length?bits.join(', and ').replace(/^./,c=>c.toUpperCase())+'.':'Growth was spread evenly.'} ${px}`;
+}
+function reportTab(){
+  const E=G.E, last=G.qn-1, C=country(), P=E.P;
+  if (last<1) return `<div class="rel"><p class="rel-ag">${esc(AGENCY[G.profile]||AGENCY.mid)}</p><h3>National accounts</h3><p class="note">The first release comes out after Q1.</p></div>`;
+  const qs=[]; for (let n=Math.max(1,last-3); n<=last; n++) qs.push(release(E,n,n===last));
+  const L=qs[qs.length-1], rL=L.r;
+  const prevRev = last>=2 && DIFFICULTY[G.diff].noise && G.read[last-1] ? (()=>{ const was=G.read[last-1].gr, now=q(E,last-1).gr; return Math.abs(was-now)>=.05 ? `<p class="note">Revision: Q${last-1} growth is now ${f1(now)}%, first reported as ${f1(was)}%.</p>` : ''; })() : '';
+  const th = `<tr><th></th>${qs.map(x=>`<th>Q${x.n}${x.adv?'<sup>a</sup>':''}</th>`).join('')}</tr>`;
+  const row = (lab, f, cls='') => `<tr class="${cls}"><td>${lab}</td>${qs.map(x=>`<td>${f(x)}</td>`).join('')}</tr>`;
+  const pp = v => (v>=0?'+':'−')+Math.abs(v).toFixed(2);
+  const core = x => x.r.pi - (x.r.G||0) - (x.r.ipx||0);
+  const sav = x => SAVE0[G.profile] + .4*(x.r.rg||0) - .5*((x.r.yp||{}).c||0) + .3*((x.r.tr||0));
+  const intr = x => x.r.d*(x.r.rd)/100;
+  return `<div class="rel">
+    <p class="rel-ag">${esc(AGENCY[G.profile]||AGENCY.mid)} · ${esc(C.capital)}</p>
+    <h3>Gross Domestic Product and Prices, Q${last}${L.adv?' (Advance Estimate)':''}</h3>
+    <p class="rel-meta">Release ${last} · published before Q${G.qn} decisions · seasonally adjusted, annual rates</p>
+    <p class="rel-sum">${esc(releaseSummary(L))}</p>${prevRev}
+    <h4>Table 1. Real GDP growth and contributions (percentage points)</h4>
+    <table class="rt">${th}${row('<b>Real GDP, % change</b>',x=>`<b>${f1(x.gr)}</b>`,'tot')}${PARTS_UI.map(([k,n])=>row(n,x=>pp(x.c[k]))).join('')}</table>
+    <div data-chart="contrib" class="chart"></div>
+    <p class="key">${PARTS_UI.map(([k,n])=>`<span><i style="background:${PART_COL[k]}"></i>${n}</span>`).join('')}</p>
+    <h4>Table 2. Prices (% change, annual rate)</h4>
+    <table class="rt">${th}${row('<b>Consumer prices</b>',x=>`<b>${f1(x.pi)}</b>`,'tot')}${row('Core (excluding energy, food and imports)',x=>f1(core(x)))}${row('Energy and supply shocks',x=>pp(x.r.G||0))}${row('Import prices (currency and tariffs)',x=>pp(x.r.ipx||0))}${row(`Exchange rate, ${esc(C.cur.replace(/^the /,''))} index (100 = normal)`,x=>(100+(x.r.e||0)).toFixed(1))}</table>
+    <h4>Table 3. Income and saving</h4>
+    <table class="rt">${th}${row('Nominal GDP, % change',x=>f1(x.r.ng))}${row('Taxes, % of GDP',x=>f1(x.r.tax))}${row('Transfers to households, % of GDP',x=>f1(x.r.tr||0))}${row('Household saving rate, % of income',x=>f1(sav(x)))}${row('Unemployment rate, %',x=>f1(x.r.u))}</table>
+    <h4>Table 4. Government accounts (% of GDP)</h4>
+    <table class="rt">${th}${row('Government spending',x=>f1(x.r.base))}${row('Public investment',x=>f1(x.r.inv))}${row('Tariff rate on imports, %',x=>f1(x.r.tar||0))}${row('Primary balance',x=>pp(x.r.pb))}${row('Interest cost',x=>f2(intr(x)))}${row('<b>Overall balance</b>',x=>`<b>${pp(x.r.pb-intr(x))}</b>`,'tot')}${row('Debt',x=>f1(x.r.d))}</table>
+    ${L.adv?'<p class="note"><sup>a</sup> Advance estimate, based on incomplete data. Revised in the next release.</p>':''}
+  </div>`;
+}
+
 function deskShell(who, decide, charts, action, fiscalPolls){
   const key=`${G.qn}-${G.phase}-${G.seat||''}`; if (key!==deskKey){ deskKey=key; deskTab='decide'; }
   const tab=(t,l)=>`<button role="tab" data-t="${t}" aria-selected="${deskTab===t}">${l}</button>`;
   const news=(G.news||[]).slice(0,4).map(n=>`<h4>${esc(n.h)}</h4>${n.s?`<p class="note">${esc(n.s)}</p>`:''}`).join('');
-  return `<div class="deskbar"><p class="goal">${goalLine(who)}</p><nav class="tabs" role="tablist">${tab('decide','Decide')}${tab('charts','Charts')}${tab('data','Data')}</nav></div>
+  return `<div class="deskbar"><p class="goal">${goalLine(who)}</p><nav class="tabs" role="tablist">${tab('decide','Decide')}${tab('charts','Charts')}${tab('data','Data')}${tab('report','Report')}</nav></div>
     <div class="panes" data-tab="${deskTab}">
       <div class="pane p-data">${dataTiles()}</div>
+      <div class="pane p-report">${reportTab()}</div>
       <div class="pane p-decide">${decide}</div>
-      <div class="pane p-charts"><h4>The economy so far</h4><div data-chart="main" class="chart"></div>${charts}</div>
+      <div class="pane p-charts"><h4>The economy so far</h4><div data-chart="main" class="chart"></div>${charts}<h4>Exchange rate: ${esc(country().cur.replace(/^the /,''))} (100 = normal)</h4><div data-chart="fx" class="chart"></div></div>
       <div class="pane p-more">${pledgeList()}${pollBox(fiscalPolls)}${news?`<div class="papernote"><small>In the paper</small>${news}</div>`:''}</div>
     </div>
     <div class="actbar"><p class="fc" id="fc"></p><p class="err" id="err"></p>${action}</div>
@@ -989,7 +1098,7 @@ function deskShell(who, decide, charts, action, fiscalPolls){
 }
 function setTab(t, dir){
   const panes=document.querySelector('.panes'); if (!panes || deskTab===t) return;
-  const order=['decide','charts','data'], d = dir || (order.indexOf(t)>order.indexOf(deskTab)?'l':'r');
+  const order=['decide','charts','data','report'], d = dir || (order.indexOf(t)>order.indexOf(deskTab)?'l':'r');
   deskTab=t; panes.dataset.tab=t; panes.dataset.dir=d;
   panes.classList.remove('swap'); void panes.offsetWidth; panes.classList.add('swap');
   for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', b.dataset.t===t);
