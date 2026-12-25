@@ -46,6 +46,7 @@ function firebaseBackend(){
       });
     },
     async getStats(uid){ const s=await F.getDoc(F.doc(db,'users',uid)); return s.exists()?s.data():null; },
+    async setAch(uid, obj){ await F.setDoc(F.doc(db,'users',uid), obj, {merge:true}); },
     async myGames(uid){ const s=await F.getDocs(F.collection(db,'users',uid,'games')); return s.docs.map(d=>({id:d.id, ...d.data()})).sort((a,b)=>b.at-a.at); },
     async saveBoard(id, e){ const r=F.doc(db,'leaderboard',id); await F.runTransaction(db, async tx => { const s=await tx.get(r); if (s.exists() && s.data().quarters>=e.quarters) return; tx.set(r, e); }); },
     async getBoard(diff){ const s=await F.getDocs(F.query(F.collection(db,'leaderboard'), F.where('diff','==',diff))); return s.docs.map(d=>d.data()); },
@@ -73,6 +74,7 @@ function mockBackend(user){
     async getSecret(id,uid){ const s=await get(`games/${id}/secrets/${uid}`); if (!s) return null; if (uid!==user.uid && (await get('games/'+id)).status!=='ended') return null; return s; },
     async saveResult(uid,gid,rec,name){ try { await api('create',{k:`users/${uid}/games/${gid}`, v:rec}); } catch(e){ return; } await api('put',{k:'users/'+uid, v:bumpStats((await get('users/'+uid))||{}, rec, name)}); },
     async getStats(uid){ return get('users/'+uid); },
+    async setAch(uid,obj){ if (uid!==user.uid) throw new Error('denied'); await api('put',{k:'users/'+uid, v:{...((await get('users/'+uid))||{}), ...obj}}); },
     async myGames(uid){ const l=await api('list',{prefix:`users/${uid}/games/`}); return l.map(x=>({id:x.k.split('/').pop(), ...x.v})).sort((a,b)=>b.at-a.at); },
     async saveBoard(id,e){ const o=await get('leaderboard/'+id); if (o && o.quarters>=e.quarters) return; await api('put',{k:'leaderboard/'+id, v:e}); },
     async getBoard(diff){ const l=await api('list',{prefix:'leaderboard/'}); return l.map(x=>x.v).filter(v=>v.diff===diff); },
@@ -82,7 +84,7 @@ function mockBackend(user){
 function bumpStats(st, rec, name){
   if (rec.endless) return {...st, name, played:(st.played||0)+1, bestEndless:Math.max(st.bestEndless||0, rec.quarters), byRole:st.byRole||{}, wins:st.wins||0, best:st.best??null, updated:rec.at};
   const by = {...(st.byRole||{})}; const r = {...(by[rec.role]||{played:0,wins:0})}; r.played++; if (rec.won) r.wins++; by[rec.role]=r;
-  return {name, played:(st.played||0)+1, wins:(st.wins||0)+(rec.won?1:0), best:Math.max(st.best??-1e9, rec.total), byRole:by, updated:rec.at};
+  return {...st, name, played:(st.played||0)+1, wins:(st.wins||0)+(rec.won?1:0), best:Math.max(st.best??-1e9, rec.total), byRole:by, updated:rec.at};
 }
 
 /* ---------- state ---------- */
@@ -130,7 +132,7 @@ function startSolo(o){
   solo=true; local=false; endReady=false; saved=false; notice='';
   setG({seed: crypto.getRandomValues(new Uint32Array(1))[0]||1});
   const g = BP.setupGame({mode:md, profile:o.profile, diff:o.diff, kind, seed:G().seed, chainProg: kind==='chain' ? BP.chainProgress() : null});
-  g.soloId=randomId();
+  g.soloId=randomId(); if (o.tut){ g.tut=1; g.tutStep=0; }
   g.agenda = {fiscal:cryptoPick(BP.AGENDAS.fiscal).id, cb:cryptoPick(BP.AGENDAS.cb).id};
   g.news[0].s += ` You run the ${ROLE_NAME[r]}; an AI runs the ${ROLE_NAME[r==='fiscal'?'cb':'fiscal']}. No clock in solo games.`;
   g.phase = g.chain&&g.chain.inherit ? 'interlude' : md==='soloC'?'agenda-cb':'agenda-fiscal';
@@ -496,27 +498,63 @@ async function saveStats(g){
 
 /* ---------- leaderboard ---------- */
 const board={}, boardLoading={}; let boardDiff='normal';
-async function loadBoard(diff){ if (boardLoading[diff]) return; boardLoading[diff]=true; try { const l=await B.getBoard(diff); board[diff]=l.sort((a,b)=>b.quarters-a.quarters||b.avg-a.avg).slice(0,10); } catch(e){ board[diff]=[]; console.warn(e); } boardLoading[diff]=false; if (['m-record','end'].includes(G()&&G().phase)) render(); }
+async function loadBoard(diff){ if (boardLoading[diff]) return; boardLoading[diff]=true; try { const l=await B.getBoard(diff); board[diff]=l.sort((a,b)=>b.quarters-a.quarters||b.avg-a.avg).slice(0,10); } catch(e){ board[diff]=[]; console.warn(e); } boardLoading[diff]=false; if (['m-record','end','m-board','m-title'].includes(G()&&G().phase)) render(); }
 function boardHtml(diff){
   const l=board[diff]; if (!l){ loadBoard(diff); return '<p class="note">Loading…</p>'; }
   if (!l.length) return '<p class="note">No runs yet on this difficulty.</p>';
   return `<ol class="board">${l.map(e=>`<li><b>${e.quarters}</b> quarters · ${esc(e.name)} ${e.mode==='duo'?`+ ${esc(e.vs||'')}`:'(solo)'} · avg ${P().f1(e.avg)}</li>`).join('')}</ol>`;
 }
+/* ---------- G4: menus drawn as pixel scenes ---------- */
+const ARTQ={}, ARTC={};
+function menuArt(fn, opts, map){ const key=fn+':'+JSON.stringify(opts); ARTQ[key]={fn,opts,map}; return `<div class="artwrap menuart" data-key="${esc(key)}"><canvas width="480" height="270" aria-hidden="true"></canvas><div class="spots"></div></div>`; }
+function paintMenus(){
+  if (typeof Desk2==='undefined') return;
+  const narrow = matchMedia('(max-width:700px)').matches;
+  for (const w of document.querySelectorAll('.menuart')){
+    const q=ARTQ[w.dataset.key]; if (!q) continue;
+    let c=ARTC[w.dataset.key]; if (!c){ const off=document.createElement('canvas'); let sp=[]; try { sp=Desk2[q.fn](off, {...q.opts, game:true})||[]; } catch(e){ console.warn(e); } c=ARTC[w.dataset.key]={img:off, spots:sp}; }
+    const cv=w.querySelector('canvas'); cv.getContext('2d').drawImage(c.img,0,0);
+    const box=w.querySelector('.spots'); if (narrow){ box.innerHTML=''; continue; }
+    box.innerHTML = c.spots.filter(s=>q.map[s.id]).map(s=>{ const m=q.map[s.id]; return `<button class="spot" ${m.attr} data-label="${esc(m.label)}" aria-label="${esc(m.label)}" style="left:${s.x/4.8}%;top:${s.y/2.7}%;width:${s.w/4.8}%;height:${s.h/2.7}%"></button>`; }).join('')+'<div class="arttip" hidden></div>';
+    const tip=box.querySelector('.arttip');
+    for (const b of box.querySelectorAll('.spot')){ const show=()=>{ tip.textContent=b.dataset.label; tip.hidden=false; tip.style.left=(parseFloat(b.style.left)+parseFloat(b.style.width)/2)+'%'; tip.style.top=b.style.top; };
+      b.onmouseenter=show; b.onfocus=show; b.onmouseleave=()=>tip.hidden=true; }
+  }
+}
+let fontsReady=false;
+function ensureFonts(){ if (fontsReady || !document.fonts) return; document.fonts.load('16px "VT"').then(()=>document.fonts.load('8px "Silkscreen"')).then(()=>{ fontsReady=true; try { Desk2.resetFonts(); } catch(e){} for (const k in ARTC) delete ARTC[k]; if (G() && /^m-|^o-wait/.test(G().phase)) render(); }).catch(()=>{}); }
+function eraRec(){ try { return JSON.parse(localStorage.getItem('bp_eras')||'{}'); } catch(e){ return {}; } }
+const unsealAll = () => { try { return localStorage.getItem('bp_unseal')==='1'; } catch(e){ return false; } };
+function todayKey(){ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function dailyInfo(){ const k=todayKey(); let h=0; for (const ch of k) h=(h*31+ch.charCodeAt(0))>>>0; const prof=['emerging','mid','large'][h%3]; return {key:k, seed:(h%2147483646)+1, profile:prof, name:PROFILE_NAME[prof].split(' (')[0]}; }
+function startDaily(){ const d=dailyInfo(); nav.ctx='single'; nav.kind='standard';
+  solo=true; local=false; endReady=false; saved=false; notice=''; const BP=P(), r=nav.role||'fiscal', md=r==='fiscal'?'soloF':'soloC';
+  setG({seed:d.seed}); const g=BP.setupGame({mode:md, profile:d.profile, diff:'normal', kind:'standard', seed:d.seed}); g.soloId=randomId(); g.daily=d.key;
+  g.agenda={fiscal:BP.AGENDAS.fiscal[d.seed%BP.AGENDAS.fiscal.length].id, cb:BP.AGENDAS.cb[d.seed%BP.AGENDAS.cb.length].id};
+  g.news[0].s += ` Daily challenge for ${d.key}: everyone plays the same economy and the same shocks today.`; g.phase = md==='soloC'?'agenda-cb':'agenda-fiscal'; render(); }
+function tickerRows(){ const l=board.normal; if (!l){ loadBoard('normal'); return null; } return l.slice(0,4).map((e,i)=>[String(i+1), String(e.name||'?').toUpperCase().slice(0,12), String(e.quarters)+' Q']); }
+
 /* ---------- views ---------- */
-function go(screen){ lobbyMsg = screen==='m-join'||screen==='m-setup' ? lobbyMsg : ''; setG({phase:screen}); render(); if (screen==='m-record') loadRecord(); }
+function go(screen){ lobbyMsg = screen==='m-join'||screen==='m-setup' ? lobbyMsg : ''; setG({phase:screen}); render(); if (screen==='m-record') loadRecord(); if (screen==='m-board' || screen==='m-title') loadBoard(screen==='m-board'?boardDiff:'normal'); }
 function needSignIn(reason, then){ if (me) return then(); pendingAfterSignIn=then; signReason=reason; go('m-signin'); }
 const back = to => `<button class="back" data-go="${to}">← Back</button>`;
 const card = (id, title, text, extra='', cls='') => `<button class="choice-card ${cls}" ${id}><b>${esc(title)}</b><span>${text}</span>${extra}</button>`;
 function vTitle(){
-  return `<section class="title"><div>
-    <h1 class="big">Basis Points</h1>
-    <div class="rule"><span>Vol. 1</span><span>The central bank vs the finance minister</span><span>Price: 0.25%</span></div>
-    <p class="lede">Run a country's economy with a friend or against the AI. One desk sets interest rates; the other sets taxes and spending. Nobody sees the other's move until it's too late.</p>
-    <p><button class="play" id="m-play">Play</button></p>
-    ${offlineSaved()?'<p><button class="ghostbtn" id="m-resume">Continue your game</button></p>':''}
-    <div class="small">${me ? `<button class="ghostbtn" data-go="m-record">Your record</button><button class="ghostbtn" id="o-signout">Sign out (${esc(me.name)})</button>` : `<button class="ghostbtn" id="m-signin">Sign in to save stats</button>`}
-      <button class="ghostbtn" data-go="m-howto">How to play</button><button class="ghostbtn" id="m-motion">Motion: ${motionPref()?'on':'off'}</button><button class="ghostbtn" id="m-sound">Sound: ${P().SND.on()?'on':'off'}</button><button class="ghostbtn" id="m-plain">View: ${(()=>{try{return localStorage.getItem('bp_plain')==='1'}catch(e){return false}})()?'plain':'desk'}</button></div>
-  </div></section>`;
+  const st=P().achState?Object.keys(P().achState()).length:0, d=dailyInfo(), rows=tickerRows();
+  let lastBad=false; try { lastBad=localStorage.getItem('bp_last_tier')==='bad'; } catch(e){}
+  const art=menuArt('title',{lit:Math.min(.95,.25+st*.03), rain:lastBad, daily:d.name.split(' ').pop().toUpperCase().slice(0,10), board:rows||[['','NO RUNS YET','']], boardTitle:'ENDLESS · TOP RUNS'},
+    {ministry:{attr:'data-go="m-play" data-role="fiscal"',label:'MINISTRY OF FINANCE · PLAY THE BUDGET'}, bank:{attr:'data-go="m-play" data-role="cb"',label:'CENTRAL BANK · SET THE RATES'}, records:{attr:'data-go="m-record"',label:'RECORDS OFFICE · YOUR CAREER'}, news:{attr:'data-act="daily"',label:`NEWSSTAND · DAILY CHALLENGE ${d.key}`}, ticker:{attr:'data-go="m-board"',label:'LEADERBOARD'}});
+  return `<section class="title menuscene">${art}
+    <p class="titlebtns"><button class="play" id="m-play">Play</button>${offlineSaved()?' <button class="ghostbtn" id="m-resume">Continue your game</button>':''} <button class="ghostbtn" data-act="daily">Daily challenge</button></p>
+    <div class="small">${me ? `<button class="ghostbtn" id="o-signout">Sign out (${esc(me.name)})</button>` : `<button class="ghostbtn" id="m-signin">Sign in to save stats</button>`}
+      <button class="ghostbtn" data-go="m-record">Records office</button><button class="ghostbtn" data-go="m-howto">How to play</button><button class="ghostbtn" data-act="drawer">Settings</button></div>
+    <p class="note menufallback">Tap a button above; the square's buildings are clickable on larger screens.</p></section>`;
+}
+function vBoard(){
+  const row=(e,i)=>`<li><span class="flap">${String(i+1).padStart(2,' ')}</span><span class="flap name">${esc(String(e.name||'?').toUpperCase().slice(0,14))}</span><span class="flap">${e.quarters} Q</span><span class="flap">AVG ${P().f1(e.avg)}</span></li>`;
+  const l=board[boardDiff]; if (!l) loadBoard(boardDiff);
+  return `<section class="menu">${back('m-title')}<h2>Leaderboard</h2><p>${['easy','normal','hard'].map(d=>`<button class="ghostbtn sm ${d===boardDiff?'on':''}" data-board="${d}">${d[0].toUpperCase()+d.slice(1)}</button>`).join(' ')}</p>
+    <div class="ticker"><h3>ENDLESS · ${boardDiff.toUpperCase()} · LONGEST RUNS</h3>${!l?'<p class="flaprow">LOADING…</p>':l.length?`<ol>${l.map(row).join('')}</ol>`:'<p class="flaprow">NO RUNS YET</p>'}</div></section>`;
 }
 function vHowto(){
   return `<section class="menu">${back('m-title')}<h2>How to play</h2>
@@ -540,18 +578,24 @@ function vMulti(){
   </div></section>`;
 }
 function vModes(){
-  const ctx=nav.ctx, who = ctx==='single'?'Single player':ctx==='host'?'Online game':'Same screen';
-  return `<section class="menu">${back(ctx==='single'?'m-play':'m-multi')}<h2>${who}: choose a mode</h2><div class="choices">
-    ${card('data-gmode="campaign"','Campaign','Seven real economic crises, from the Great Depression to 2022. Each era has its own length and rules.')}
+  const ctx=nav.ctx, who = ctx==='single'?'Single player':ctx==='host'?'Online game':'Same screen', d=dailyInfo();
+  const art=menuArt('cabinetPick',{names:['STANDARD','CAMPAIGN','ENDLESS','DAILY'], subs:['12 QUARTERS','7 REAL CRISES','UNTIL IT BREAKS',ctx==='single'?d.key:'SOLO ONLY']},
+    {drw0:{attr:'data-gmode="standard"',label:'STANDARD · 12 QUARTERS, ELECTIONS, SECRET GOALS'}, drw1:{attr:'data-gmode="campaign"',label:'CAMPAIGN · SEVEN REAL CRISES'}, drw2:{attr:'data-gmode="endless"',label:'ENDLESS · PLAY UNTIL IT BREAKS'}, ...(ctx==='single'?{drw3:{attr:'data-act="daily"',label:'DAILY CHALLENGE · SAME SHOCKS FOR EVERYONE TODAY'}}:{})});
+  return `<section class="menu menuscene">${back(ctx==='single'?'m-play':'m-multi')}<h2>${who}: open a drawer</h2>${art}<div class="choices menufallback">
+    ${card('data-gmode="campaign"','Campaign','Seven real economic crises, from the Great Depression to 2022.')}
     ${card('data-gmode="standard"','Standard','12 quarters, an election every 6, and a secret goal for each desk.')}
-    ${card('data-gmode="endless"','Endless','Play until the economy breaks. Shocks grow every year; new mandates every 4 quarters.')}
+    ${card('data-gmode="endless"','Endless','Play until the economy breaks.')}
+    ${ctx==='single'?card('data-act="daily"','Daily challenge',`Everyone gets the same economy and shocks today (${d.key}).`):''}
   </div></section>`;
 }
 function vEras(){
   const BP=P(), prog=BP.chainProgress(), chainOK = nav.ctx!=='host', n=BP.SCEN_ORDER.length;
   const chain = chainOK ? card('data-kind="chain"', prog.idx>0&&prog.idx<n ? `Full campaign: era ${prog.idx+1} of ${n}` : 'Full campaign', prog.idx>0&&prog.idx<n ? `Continue with ${esc(BP.SCEN[BP.SCEN_ORDER[prog.idx]].title)}. Campaign score so far: ${BP.f1(prog.score)}.` : 'All seven eras in order. Debt, credibility, voter mood and bubbles carry over, halfway back to normal.', `<em>${prog.idx>0?'Saved on this device':'7 eras'}</em>`, 'era chain') : '';
   return `<section class="menu">${back('m-modes')}<h2>Campaign</h2><p class="lede">Each era is a real crisis. You play it under its title; the full story comes at the end.</p>
-    <div class="choices">${chain}${BP.SCEN_ORDER.map(k=>{ const sc=BP.SCEN[k]; return card(`data-kind="scen:${k}"`, sc.title, sc.years, `<em>${sc.len} quarters${sc.peg?' · currency peg':''}</em>`, 'era'); }).join('')}</div>
+    <div class="choices">${chain}</div><div class="folders">${BP.SCEN_ORDER.map((k,i)=>{ const sc=BP.SCEN[k], rec=eraRec(), r=rec[k], prev=i?rec[BP.SCEN_ORDER[i-1]]:null, open=unsealAll()||i===0||(prev&&prev.won)||r;
+      const diffTab = sc.len>=16?'red':sc.len>=12?'yellow':'green', stamp = r ? (r.won?'WON':'LOST') : 'NEW';
+      return open ? `<button class="folder t-${diffTab}" data-kind="scen:${k}"><i class="ftab">${diffTab==='red'?'Hard':diffTab==='yellow'?'Medium':'Gentle'}</i><b>${esc(sc.title)}</b><span>${esc(sc.years)} · ${sc.len} quarters${sc.peg?' · currency peg':''}</span>${r?`<span class="fbest">Best ${BP.f1(r.best)}</span>`:''}<em class="stamp s-${stamp.toLowerCase()}">${stamp}</em></button>`
+        : `<div class="folder sealed t-${diffTab}" aria-disabled="true"><i class="ftab">Sealed</i><b>${esc(sc.title)}</b><span>Win the era before it to break the seal.</span><em class="wax"></em></div>`; }).join('')}</div>
     ${chainOK && prog.idx>0 ? '<p><button class="ghostbtn" data-kind="chain-new">Start the full campaign over</button></p>' : ''}</section>`;
 }
 function vSetupSheet(){
@@ -562,7 +606,8 @@ function vSetupSheet(){
   return `<section class="menu sheet">${back(k==='standard'||k==='endless'?'m-modes':'m-eras')}<h2>${esc(name)}</h2>
     ${sc?`<p class="lede">${esc(sc.years)} · ${sc.len} quarters</p>`:''}
     ${ctx!=='single'?`<p><b>Players</b></p>${seg('o-np',[['2','2'],['3','3: split government'],['4','4: plus a human opposition']],'2')}`:''}
-    ${ctx!=='local'?`<p><b>Your desk</b></p>${seg('o-role',[['fiscal','Finance minister (or prime minister)'],['cb','Central bank'],['random','Random']],'fiscal')}`:''}
+    ${ctx!=='local'?`<p><b>Your desk</b></p>${seg('o-role',[['fiscal','Finance minister (or prime minister)'],['cb','Central bank'],['random','Random']],nav.role||'fiscal')}`:''}
+    ${ctx==='single'&&k!=='endless'?`<label class="chk" for="o-tut"><input type="checkbox" id="o-tut" ${(()=>{ try { return localStorage.getItem('bp_tut_seen')?'':'checked'; } catch(e){ return ''; } })()}> Guided first year: the founding governor shows you around (optional)</label>`:''}
     ${!sc && !k.startsWith('chain')?`<label class="sel" for="o-pr">Economy<select id="o-pr">${Object.entries(PROFILE_NAME).map(([v,t])=>`<option value="${v}" ${v==='mid'?'selected':''}>${t}</option>`).join('')}</select></label>`:''}
     <p><b>Difficulty</b></p>${seg('o-df',[['easy','Easy'],['normal','Normal'],['hard','Hard']],'normal')}
     <p class="note">Easy: exact data and a warning about next quarter's event. Normal: data gets revised. Hard: noisy data, spun headlines, no forecast.</p>
@@ -572,7 +617,7 @@ function vSetupSheet(){
     <p class="err">${esc(lobbyMsg)}</p>
     <p><button id="m-start">${start}</button></p></section>`;
 }
-function readSheet(){ const v=n=>(document.querySelector(`input[name=${n}]:checked`)||{}).value; try { localStorage.setItem('bp_mug', JSON.stringify({color:v('o-mug')||'white', text:($('#o-mugtxt')||{}).value||''})); } catch(e){} return {np:+(v('o-np')||2), role:v('o-role')||'fiscal', diff:v('o-df')||'normal', profile:($('#o-pr')||{}).value||'mid', kind:nav.kind}; }
+function readSheet(){ const v=n=>(document.querySelector(`input[name=${n}]:checked`)||{}).value; try { localStorage.setItem('bp_mug', JSON.stringify({color:v('o-mug')||'white', text:($('#o-mugtxt')||{}).value||''})); } catch(e){} const tut=!!($('#o-tut')||{}).checked; if (tut) { try { localStorage.setItem('bp_tut_seen','1'); } catch(e){} } return {tut, np:+(v('o-np')||2), role:v('o-role')||'fiscal', diff:v('o-df')||'normal', profile:($('#o-pr')||{}).value||'mid', kind:nav.kind}; }
 function vJoin(){
   const pj = params.get('join')||'';
   return `<section class="menu sheet">${back('m-multi')}<h2>Join a game</h2>
@@ -586,13 +631,23 @@ function vSigninM(){
     <details><summary>Privacy</summary><p class="note">Basis Points uses Google sign-in so your stats follow you across devices. It saves your display name, your game results and replays, and your season ranking. Leaderboards show your display name and best endless run. Nothing is sold, there are no ads, and nothing outside the game is collected. You can delete your stats and account at any time from Your record.</p></details></section>`;
 }
 function vRecord(){
-  const BP=P();
-  const st = stats ? `<p>Played <b>${stats.played}</b> · won <b>${stats.wins}</b> (${stats.played?Math.round(stats.wins/stats.played*100):0}%) · best score <b>${stats.best==null?'–':BP.f1(stats.best)}</b>${stats.bestEndless?` · best endless run <b>${stats.bestEndless}</b> quarters`:''}</p>
-      <p class="note">As finance minister: ${(stats.byRole?.fiscal?.wins)||0} of ${(stats.byRole?.fiscal?.played)||0} won · As central bank: ${(stats.byRole?.cb?.wins)||0} of ${(stats.byRole?.cb?.played)||0} won</p>` : '<p class="note">No finished games yet.</p>';
+  const BP=P(), ach=BP.achState?BP.achState():{}, A=BP.ACH||[], rec=eraRec(), mp=BP.mugPrefs();
+  const COLS=['red','navy','green','mustard','white','black'], CH={red:0,navy:1,green:2,mustard:3,white:4,black:5};
+  const un=A.filter(a=>ach[a.id]), lk=A.filter(a=>!ach[a.id]);
+  const mugs=un.concat(lk).slice(0,10).map((a,i)=>ach[a.id]?[a.mug.toUpperCase().slice(0,15), i%6]:[null]);
+  let games=0; try { games=+(localStorage.getItem('bp_games')||0); } catch(e){}
+  const won=BP.SCEN_ORDER.filter(k=>rec[k]&&rec[k].won).length;
+  const ststats=[['GAMES',String(stats?stats.played:games)],['WINS',stats?String(stats.wins):'--'],['BEST',stats&&stats.best!=null?BP.f1(stats.best):'--'],['ERAS',`${won}/${BP.SCEN_ORDER.length}`],['MUGS',`${un.length}/${A.length}`]];
+  const short={depression:'DEPRES.',oil:'OIL',volcker:'VOLCKER',bubble:'DOT-COM',peg:'PEG',gfc:'GFC',transitory:'TRANSIT.'};
+  const eraBest=BP.SCEN_ORDER.slice(0,5).map(k=>[short[k]||k.toUpperCase().slice(0,8), rec[k]?BP.f1(rec[k].best):'--']);
+  const eraWins=BP.SCEN_ORDER.map(k=>[(short[k]||k).slice(0,6), rec[k]&&rec[k].won?1:0]);
+  const art=menuArt('records',{stats:ststats, eraBest, eraWins, mugs, mug:mp.color, mugText:mp.text, best:stats&&stats.best!=null?[BP.f1(stats.best),'Your best score']:['--','No finished game yet'], mugLine:`Mugs: ${un.length} of ${A.length} unlocked`}, {});
+  const achList=`<details><summary>All achievements (${un.length} of ${A.length})</summary><ul class="achl">${A.map(a=>`<li class="${ach[a.id]?'got':''}"><b>${esc(a.mug)}</b> · ${esc(a.name)}${ach[a.id]?` · ${esc(ach[a.id])}`:''}</li>`).join('')}</ul></details>`;
+  const st = stats ? `<p>Played <b>${stats.played}</b> · won <b>${stats.wins}</b> (${stats.played?Math.round(stats.wins/stats.played*100):0}%) · best score <b>${stats.best==null?'–':BP.f1(stats.best)}</b>${stats.bestEndless?` · best endless run <b>${stats.bestEndless}</b> quarters`:''}</p>` : (me?'<p class="note">No finished games yet.</p>':'<p class="note">Sign in from the title screen to keep stats and replays across devices. Mugs and era stamps on this device are shown above.</p>');
   const hist = (history||[]).slice(0,12).map((h,k)=>`<li>${new Date(h.at).toLocaleDateString()} · ${ROLE_NAME[h.role]} vs ${esc(h.vs||'?')} · ${esc(h.tier)} · ${h.endless?'':h.won?'<b>won</b>':'lost'} <button class="ghostbtn sm" data-replay="${k}">Replay</button></li>`).join('');
-  return `<section class="menu">${back('m-title')}<h2>Your record</h2>${st}${hist?`<ul class="hist">${hist}</ul>`:''}
-    <h3>Endless leaderboard</h3><p>${['easy','normal','hard'].map(d=>`<button class="ghostbtn sm ${d===boardDiff?'on':''}" data-board="${d}">${d[0].toUpperCase()+d.slice(1)}</button>`).join(' ')}</p>${boardHtml(boardDiff)}
-    <details><summary>Delete my stats and account</summary><p class="note">Removes your saved results, replays, leaderboard entries and sign-in. This can't be undone.</p><button class="alt2" id="o-delete">Delete everything</button></details></section>`;
+  return `<section class="menu menuscene">${back('m-title')}<h2>Records office</h2>${art}${achList}${st}${hist?`<h3>Report cards</h3><ul class="hist">${hist}</ul>`:''}
+    <p><button class="ghostbtn" data-go="m-board">Leaderboard</button></p>
+    ${me?`<details><summary>Delete my stats and account</summary><p class="note">Removes your saved results, replays, leaderboard entries and sign-in. This can't be undone.</p><button class="alt2" id="o-delete">Delete everything</button></details>`:''}</section>`;
 }
 async function loadRecord(){ if (!me) return; try { stats=await B.getStats(me.uid); history=await B.myGames(me.uid); } catch(e){ console.warn(e); } if (G().phase==='m-record') render(); }
 const motionPref = () => { try { return localStorage.getItem('bp_motion')!=='off'; } catch(e){ return true; } };
@@ -607,7 +662,12 @@ function vMyAgenda(){
 function vWaitJoin(){
   const d=gdoc; if (!d) return vLoading();
   const link = `${location.origin}${location.pathname}?join=${d.code}`;
-  return `<section class="paper"><div class="mast"><span>Waiting room</span><h1>Basis Points</h1><span>${esc(PROFILE_NAME[d.profile])} · ${d.diff}</span></div>
+  const np=d.np||2, T={fiscal:'FINANCE MINISTER',fm:'FINANCE MINISTER',cb:'CENTRAL BANK',pm:'PRIME MINISTER',opp:'OPPOSITION'}, byRole={}; for (const u of d.uids) byRole[d.roles[u]]=d.names[u]||'Player';
+  const order = np<=2 ? [null,'cb',null,'fiscal'] : np===3 ? ['pm','cb',null,'fm'] : ['pm','cb','opp','fm'];
+  const seats=order.map(r=>r?{name:byRole[r]||byRole[r==='fm'?'fiscal':r]||null, title:T[r], mug:['red','navy','green','mustard'][order.indexOf(r)]}:null);
+  const era = d.kind&&d.kind.startsWith('scen:') ? (P().SCEN[d.kind.slice(5)]||{}).title||'STANDARD' : (d.kind||'standard').toUpperCase();
+  const art=menuArt('lobby',{code:d.code, seats, era:String(era).toUpperCase().slice(0,10), diff:String(d.diff||'normal').toUpperCase(), len:(d.len||12)+' QTRS', status:d.uids.length<np?'Waiting for players':'Everyone is here'}, {});
+  return `<section class="paper"><div class="mast"><span>Cabinet room</span><h1>Basis Points</h1><span>${esc(PROFILE_NAME[d.profile])} · ${d.diff}</span></div>${art}
   <div class="front one"><article class="lead">${d.uids.length<(d.np||2)?`<h2>Send ${(d.np||2)>2?'your friends':'your friend'} this code</h2><p class="code">${d.code}</p>
     <p>You play the <b>${ROLE_NAME[d.roles[me.uid]]}</b>. ${(d.np||2)>2?`Players: ${d.uids.length} of ${d.np}.`:''} Or send the link: <span class="note">${esc(link)}</span></p>
     <p><button id="o-share">Share invite</button> <button class="alt2" id="o-cancel">Cancel game</button></p><p class="note" id="o-copied"></p>`
@@ -662,10 +722,11 @@ async function publishNow(d){
 }
 async function endRun(){ const d=gdoc, g=adopt(d.state); setG(g); P().endPlay(); await publishNow(d); }
 function chainNext(){ if (local){ const g=G(); return startLocal({profile:g.profile, diff:g.diff, kind:'chain'}); } if (solo){ const g=G(); startSolo({role:g.mode==='soloF'?'fiscal':'cb', profile:g.profile, diff:g.diff, kind:'chain'}); } }
-const VIEWS = {'m-myagenda':vMyAgenda, 'm-howto':vHowto, 'm-title':vTitle, 'm-play':vPlay, 'm-multi':vMulti, 'm-modes':vModes, 'm-eras':vEras, 'm-setup':vSetupSheet, 'm-join':vJoin, 'm-signin':vSigninM, 'm-record':vRecord, 'o-waitjoin':vWaitJoin, 'o-loading':vLoading, wait:vWait};
+const VIEWS = {'m-board':vBoard, 'm-myagenda':vMyAgenda, 'm-howto':vHowto, 'm-title':vTitle, 'm-play':vPlay, 'm-multi':vMulti, 'm-modes':vModes, 'm-eras':vEras, 'm-setup':vSetupSheet, 'm-join':vJoin, 'm-signin':vSigninM, 'm-record':vRecord, 'o-waitjoin':vWaitJoin, 'o-loading':vLoading, wait:vWait};
 const NET = window.NET = {
   _dbg(){ return {gdoc, localVer, role:role(), phase:G()&&G().phase, qn:G()&&G().qn}; },
   myName(){ return me && me.name ? me.name : ''; },
+  achSync(st){ if (!me) return; let mug={}; try { mug=JSON.parse(localStorage.getItem('bp_mug')||'{}'); } catch(e){} B.setAch(me.uid, {ach:st, mug}).catch(()=>{}); },
   inbox(){ if (!gdoc || !me || solo || local) return []; return gdoc.uids.filter(u=>u!==me.uid).map(u=>({u, m:gdoc[`msg_${u}`]})).filter(x=>x.m && x.m.at>Date.now()-15*60000).map(x=>({from:gdoc.names[x.u]||'Player', text:`${x.m.k!=null?OFFERS[x.m.k]||'':''} ${x.m.t?'"'+x.m.t+'"':''}`.trim()})); },
   role, fiscalDone, cbDone, pmDone, fmDone, pmrDone, oppDone, pickFM:()=>{}, isMe:i=>{ const g=G(); return !!(g&&g.multi&&g.multi.players[i]&&me&&g.multi.players[i].uid===me.uid); }, frontStart(){ const g=G(), r=role(), st=mStage(g,gdoc); if ((r==='pm' && st.stage==='pm') || (r==='opp' && gdoc.oppLockedQ!==g.qn)){ g.seat=r; g.phase='mdesk'; render(); } }, seatDone(){}, chainNext, chainKey, boardBox:boardBoxF, extendBox:extendBoxF,
   live(){ return !!gid && !solo; },
@@ -690,7 +751,9 @@ const NET = window.NET = {
     on('m-sound', ()=>{ P().SND.toggle(); if (P().SND.on()) P().SND.bell(); render(); });
     on('m-plain', ()=>{ try { localStorage.setItem('bp_plain', localStorage.getItem('bp_plain')==='1'?'0':'1'); } catch(e){} render(); });
     on('m-motion', ()=>{ try { localStorage.setItem('bp_motion', motionPref()?'off':'on'); } catch(e){} applyMotion(); render(); });
-    for (const b of document.querySelectorAll('[data-go]')) b.onclick=()=>go(b.dataset.go);
+    paintMenus(); ensureFonts();
+    for (const b of document.querySelectorAll('[data-go]')) b.onclick=()=>{ if (b.dataset.role) nav.role=b.dataset.role; go(b.dataset.go); };
+    for (const b of document.querySelectorAll('[data-act]')) b.onclick=()=>{ const a=b.dataset.act; if (a==='daily') return startDaily(); if (a==='drawer') return P().openDrawer(); };
     for (const b of document.querySelectorAll('[data-pick]')) b.onclick=()=>{ nav.ctx=b.dataset.pick; if (nav.ctx==='host') return needSignIn('Sign in to host an online game.', ()=>go('m-modes')); go('m-modes'); };
     for (const b of document.querySelectorAll('[data-gmode]')) b.onclick=()=>{ const m=b.dataset.gmode; if (m==='campaign') return go('m-eras'); nav.kind=m; go('m-setup'); };
     for (const b of document.querySelectorAll('[data-kind]')) b.onclick=()=>{ nav.kind=b.dataset.kind; go('m-setup'); };
@@ -728,6 +791,7 @@ applyMotion();
 setInterval(tick, 1000);
 B.onUser(async u => {
   me=u;
+  if (u) B.getStats(u.uid).then(d=>{ if (!d) return; try { const loc=JSON.parse(localStorage.getItem('bp_ach')||'{}'), rem=d.ach||{}; let ch=false; for (const k in rem) if (!loc[k] || rem[k]<loc[k]){ loc[k]=rem[k]; ch=true; } localStorage.setItem('bp_ach', JSON.stringify(loc)); if (!localStorage.getItem('bp_mug') && d.mug) localStorage.setItem('bp_mug', JSON.stringify(d.mug)); if (Object.keys(loc).length>Object.keys(rem).length) B.setAch(u.uid,{ach:loc}).catch(()=>{}); } catch(e){} }).catch(()=>{});
   if (u && pendingAfterSignIn){ const f=pendingAfterSignIn; pendingAfterSignIn=null; return f(); }
   if (booted){ if (G() && /^m-/.test(G().phase)) render(); return; }
   booted=true;

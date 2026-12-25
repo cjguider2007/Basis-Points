@@ -102,11 +102,50 @@ body[data-seat=fm]{--desk:#241315}body[data-seat=cb]{--desk:#0d1f19}body[data-se
 .deskwrap .paperwrap .panes{background:#ece5d0 !important;color:#26231f;border-radius:2px;box-shadow:6px 8px 0 rgba(0,0,0,.45);padding:18px 22px;background-image:radial-gradient(rgba(120,100,60,.08) 1px,transparent 1px)!important;background-size:5px 5px!important}
 .deskwrap .paperwrap .panes *{border-color:#b3ac9a}
 .deskwrap .paperwrap .panes output{color:#26231f;font-family:'VT',monospace;font-size:26px}
+.deskwrap .paperwrap .tiles{background:#b3ac9a;border-color:#b3ac9a}.deskwrap .paperwrap .tile{background:#f4efe2}.deskwrap .paperwrap .tile b{color:#26231f;font-family:'VT',monospace;font-size:30px;font-weight:400}.deskwrap .paperwrap .tile span,.deskwrap .paperwrap .tile small{color:#5a554b}
+.deskwrap .paperwrap .panes [style*='color:#fff'],.deskwrap .paperwrap .panes b,.deskwrap .paperwrap .panes strong{color:inherit}
 .deskwrap .paperwrap .backdesk{color:#f3e9d2;border-color:#c9b48a;font-family:'VT',monospace;font-size:20px}
 .deskwrap .panes{font-family:'VT','IBM Plex Mono',monospace;font-size:20px;line-height:1.25}
 .deskwrap .panes h3,.deskwrap .panes h4{font-family:'VT',monospace;font-size:30px;font-weight:400;letter-spacing:.02em}
 .deskwrap .panes .note,.deskwrap .panes small{font-size:18px}
 .deskwrap .panes input,.deskwrap .panes button,.deskwrap .panes select,.deskwrap .panes label{font-family:'VT',monospace;font-size:20px}
+
+.menuart{margin:8px 0 14px}.menuscene h2,.menu h2{font-family:'VT',monospace;font-weight:400;font-size:40px;letter-spacing:.02em}
+section .menufallback.menufallback{display:none}@media(max-width:700px){section .menufallback.menufallback{display:block}section .choices.menufallback.menufallback{display:grid}}
+.title.menuscene{display:block;min-height:0;max-width:1180px;margin:0 auto;padding:12px 16px 60px}.title.menuscene .menuart{margin:0 0 16px;width:100%}.title.menuscene .titlebtns{justify-content:center}
+.titlebtns{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px 14px;margin:18px 0}
+.folder{all:unset;box-sizing:border-box;position:relative;display:grid;gap:4px;padding:22px 16px 16px;background:#d8bd7c;color:#26231f;border-radius:2px 8px 4px 4px;box-shadow:4px 5px 0 rgba(0,0,0,.35);cursor:pointer;font-family:'VT',monospace;font-size:19px;min-height:120px}
+.folder b{font-size:28px;font-weight:400;line-height:1}.folder span{color:#4a4436}.folder .fbest{color:#2f6b45}
+.folder:hover,.folder:focus-visible{transform:translateY(-3px);outline:3px solid #ffe08a}
+.ftab{position:absolute;top:-14px;left:14px;padding:1px 10px;font-style:normal;font-size:16px;color:#f2ead8;border-radius:4px 4px 0 0}
+.t-green .ftab{background:#3e9a5c}.t-yellow .ftab{background:#b8961c}.t-red .ftab{background:#c3343c}
+.stamp{position:absolute;right:12px;bottom:10px;font-style:normal;font-size:26px;border:3px solid;padding:0 8px;transform:rotate(-10deg);opacity:.85}
+.s-won{color:#c3343c}.s-lost{color:#5a554b}.s-new{color:#2f6b45}
+.folder.sealed{cursor:not-allowed;filter:saturate(.5) brightness(.85)}.folder.sealed:hover{transform:none;outline:none}
+.wax{position:absolute;right:16px;bottom:14px;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#c0303a,#7e121a 70%);box-shadow:inset 0 0 0 4px rgba(0,0,0,.15)}
+.ticker{background:#141416;color:#f2e6c8;padding:14px 16px;border-radius:4px;font-family:'VT',monospace;box-shadow:4px 5px 0 rgba(0,0,0,.4)}
+.ticker h3{color:#e8c45a;font-weight:400;font-size:24px;margin:0 0 8px}.ticker ol{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.ticker li{display:flex;gap:6px;font-size:22px}.flap{background:#26262a;padding:2px 8px;border-radius:2px;min-width:2.5em;text-align:center}.flap.name{flex:1;text-align:left}.flaprow{font-size:22px}
+.achl{columns:2;font-family:'VT',monospace;font-size:18px}.achl li{opacity:.5}.achl li.got{opacity:1}
+.drawerh{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:40;min-height:30px;padding:4px 18px 6px;background:linear-gradient(#e2c171,#b8913e);color:#2a1f10;border-radius:6px 6px 0 0;font:20px/1 'VT',monospace;box-shadow:0 -2px 8px rgba(0,0,0,.4)}
+.drawerh i{display:block;width:40px;height:4px;margin:0 auto 3px;background:#7a5a24;border-radius:2px}
+.drawer{position:fixed;inset:auto 0 0 0;z-index:50;background:#4a2c1a;border-top:10px solid #6c4227;box-shadow:0 -10px 30px rgba(0,0,0,.6);max-height:80vh;overflow:auto;font-family:'VT',monospace;color:#f2e6c8;animation:dslide .25s ease-out}
+@keyframes dslide{from{transform:translateY(100%)}to{transform:none}}
+.dinner{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;padding:18px 22px 60px;background:#2a1a10;margin:0 14px;font-size:20px}
+.gloss summary{font-size:26px;color:#e2c06a;cursor:pointer}.gloss{background:#2f5a3c;padding:12px 14px;border-radius:2px 6px 6px 2px;border-left:8px solid #1e3a2c}.gloss dt{color:#e2c06a;margin-top:8px}.gloss dd{margin:0;color:#e9e2cf;font-size:18px}
+.dsw{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;margin-bottom:12px}.dsw span{grid-column:1/-1;color:#c9b48a;font-size:18px}
+.dtog{all:unset;cursor:pointer;width:46px;height:22px;background:#141010;border-radius:3px;position:relative;box-shadow:inset 0 0 0 2px #7a5a24}.dtog i{position:absolute;top:3px;left:3px;width:18px;height:16px;background:#c9a24a}.dtog.on i{left:25px;background:#f0d48a}.dtog:focus-visible{outline:3px solid #ffe08a}
+.dmugs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}.dmug{all:unset;cursor:pointer;width:28px;height:30px;background:var(--m);border-radius:2px 2px 4px 4px;box-shadow:inset -6px 0 rgba(0,0,0,.25),2px 2px 0 rgba(0,0,0,.4);position:relative}.dmug::after{content:'';position:absolute;right:-7px;top:7px;width:6px;height:12px;border:3px solid var(--m);border-left:0;border-radius:0 6px 6px 0}.dmug.on{outline:3px solid #ffe08a;outline-offset:3px}
+.dcol label{display:grid;gap:4px;margin:8px 0}.dcol select,.dcol input{font:20px 'VT',monospace;padding:4px 8px;background:#f0d58e;color:#2a2016;border:0;border-radius:2px;min-height:36px}
+.dclose{margin-top:10px;font-family:'VT',monospace;font-size:20px}
+.tut{position:absolute;inset:0;z-index:4;pointer-events:none}
+.tutspot{position:absolute;border-radius:12px;box-shadow:0 0 0 9999px rgba(10,6,4,.6);outline:3px dashed #f2d45c;outline-offset:4px}
+.tuthand{position:absolute;left:50%;top:-58px;width:32px;height:44px;transform:translateX(-50%);background:#f6f2ea;clip-path:polygon(40% 100%,60% 100%,60% 45%,95% 45%,95% 20%,40% 20%,40% 0,20% 0,20% 60%,40% 60%);animation:tutbob 1s ease-in-out infinite;filter:drop-shadow(2px 2px 0 #1a1410)}
+@keyframes tutbob{50%{transform:translate(-50%,8px)}}
+.tutbubble{position:absolute;right:2%;top:3%;width:min(420px,60%);display:grid;grid-template-columns:auto 1fr;gap:10px;background:#f2ead8;color:#26231f;padding:10px 12px;border:2px solid #c9b48a;font-family:'VT',monospace;font-size:20px;pointer-events:auto;box-shadow:4px 4px 0 rgba(0,0,0,.45)}
+.tutbubble small{color:#7a7366;font-size:16px}.tutbubble p{margin:4px 0}.tutface{width:44px;height:56px;image-rendering:pixelated;border:3px solid #b8913e}
+@media(prefers-reduced-motion:reduce){.tuthand{animation:none}.drawer{animation:none}}
 .code{font:700 44px "IBM Plex Mono",monospace;letter-spacing:.15em;margin:8px 0}
 .timer{font-variant-numeric:tabular-nums}.timer.low{color:var(--hot);font-weight:700}
 .notice{display:block;width:100%;background:#e8a33d;color:#111;padding:6px 10px;border-radius:4px;font-weight:600}
@@ -1050,15 +1089,16 @@ function runScene(cv,camO,env,build,postO,after){
   begin(cv,480,270); seed=7; NOTEXT=false; cam=camO; env.farY=env.farY??pj([0,env.horizon||230,0])[1];
   if(env.sky) env.sky(env.farY); else if(env.wall!==false) drawWall(env);
   drawGround(env);
-  const flat=[], tall=[]; const F=(parts,r,sh=.18)=>flat.push({parts:place(parts,r),sh}), Tl=(parts,r,sh=.34)=>tall.push({parts:place(parts,r),sh,key:r.y+(r.key||0)});
+  const flat=[], tall=[], tags=[]; const F=(parts,r,sh=.18)=>{ const pp=place(parts,r); flat.push({parts:pp,sh}); if(r.id) tags.push({id:r.id,parts:pp}); }, Tl=(parts,r,sh=.34)=>{ const pp=place(parts,r); tall.push({parts:pp,sh,key:r.y+(r.key||0)}); if(r.id) tags.push({id:r.id,parts:pp}); };
   build(F,Tl,flat,tall);
   for(const ob of flat) if(ob.parts) castShadow(ob.parts,ob.sh); applyShadow();
   for(const ob of flat){ if(ob.draw) ob.draw(); else for(const fs of ob.parts) drawFaces(fs); }
   for(const ob of tall) if(ob.sh) castShadow(ob.parts,ob.sh); applyShadow();
   tall.sort((a,b)=>b.key-a.key); for(const ob of tall){ if(ob.draw) ob.draw(); else for(const fs of ob.parts) drawFaces(fs); }
   post({farY:env.farY,...postO});
-  if(after) after();
-  end();
+  const sp=spotsFrom(tags);
+  if(after) after(sp);
+  end(); return sp;
 }
 // title: the square at night
 function facadeTex(w,h,k,o){ const t=new Tex(w,h,o.stone,k,k*.6); t.noise([o.dark,o.light],.08,1,13);
@@ -1072,27 +1112,27 @@ function title(cv,o={}){
   const lit=o.lit??.45;
   runScene(cv,{ox:240,oy:300,s:1.55,k:.0012,gy:.9,gz:.6},
    {seat:'night',horizon:320,sky:(fy)=>{ for(let y=0;y<Math.ceil(fy)+2;y++) for(let x=0;x<W;x++){ const t=y/(fy+2), k=Math.floor(t*6+BAY[(y&3)*4+(x&3)])/6; put(x,y,mix(C('#070b1c'),C('#1e2950'),Math.min(1,k))); }
-      for(let i=0;i<70;i++){ const x=Math.floor(hash(i,7)*W), y=Math.floor(hash(i,8)*fy); put(x,y,C(hash(i,9)<.3?'#ffffff':'#9fb0d8'),1); }
+      if(!o.rain) for(let i=0;i<70;i++){ const x=Math.floor(hash(i,7)*W), y=Math.floor(hash(i,8)*fy); put(x,y,C(hash(i,9)<.3?'#ffffff':'#9fb0d8'),1); }
       for(let y=0;y<14;y++) for(let x=0;x<14;x++){ const d=Math.hypot(x-7,y-7); if(d<6.5) put(410+x,6+y,C(d<5.5?'#f2ecd0':'#c9c2a6'),1); } },
     groundFn:(x,y)=>{ if(y<40&&Math.abs(x)<230) {} const row=Math.floor(y/6), off=(row%2)*4, col=Math.floor((x+off)/8); const gx=((x+off)%8+8)%8, gy=((y%6)+6)%6; if(gx<.9||gy<.9) return C('#22232c'); const v=hash(col,row); return C(v<.33?'#3a3b47':v<.66?'#424350':'#4a4b59'); }},
    (F,Tl,flat,tall)=>{
      const mini={stone:'#8c8578',dark:'#7a7366',light:'#a29b8c',roof:'#2c2e38',rows:3,cols:6,lit,seed:1,sign:'MINISTRY OF FINANCE',frieze:6};
-     Tl(building(110,60,62,1.3,mini,22*D),{rz:22*D,x:-128,y:150});
+     Tl(building(110,60,62,1.3,mini,22*D),{rz:22*D,x:-128,y:150,id:'ministry'});
      const bank={stone:'#b9b2a2',dark:'#a39c8c',light:'#d2cbbb',roof:'#30323c',rows:2,cols:5,lit,seed:3,sign:'CENTRAL BANK',frieze:8,ww:6,wh:12};
      const bk=building(120,60,52,1.05,bank,-22*D); const cols=[]; for(let i=0;i<6;i++) cols.push(T(lathe([[4,0],[3.4,1.5],[3.4,40],[4.4,42]],'#e8e1d1',{n:10}),{x:-50+i*20,y:-40}));
      const ped=[[{p:[[-62,-46,46],[62,-46,46],[0,-46,60]],m:'#e2dbcb',c:[0,-36,50]},{p:[[-62,-46,46],[0,-46,60],[0,-30,60],[-62,-30,46]],m:'#b8b1a1',c:[0,-36,50]},{p:[[62,-46,46],[62,-30,46],[0,-30,60],[0,-46,60]],m:'#b8b1a1',c:[0,-36,50]}]];
      const portico=T(box(124,16,4,'#dcd5c5'),{y:-38,z:42}); const steps=[T(box(130,8,2,'#a8a191'),{y:-50}),T(box(128,8,4,'#b3ac9c'),{y:-46})];
-     Tl([...bk,...cols,portico,...ped,...steps],{rz:-22*D,x:132,y:146});
+     Tl([...bk,...cols,portico,...ped,...steps],{rz:-22*D,x:132,y:146,id:'bank'});
      const rec={stone:'#6e6152',dark:'#5e5244',light:'#8a7c6a',roof:'#2a2626',rows:1,cols:3,lit:.9,seed:5,sign:'RECORDS',frieze:6};
-     Tl(building(64,36,30,1.2,rec,0),{x:0,y:222});
+     Tl(building(64,36,30,1.2,rec,0),{x:0,y:222,id:'records'});
      // ticker board
-     const tb=box(110,5,44,'#141416'); const tt=new Tex(110,44,'#141416',1.1,1.05); tt.text('TOP MINISTERS · OIL SHOCK',55,2,'#e8c45a',{align:'center'});
-     [['1','CHRIS','192.4'],['2','ANDERS','177.0'],['3','MAYA','164.8'],['4','J.LEE','151.2']].forEach(([a,b,c],i)=>{ const y=10+i*8; for(let k=0;k<21;k++) tt.rect(3+k*5,y-1.2,4.4,7,'#26262a'); tt.text(a,4,y,'#f2e6c8'); tt.text(b,14,y,i===0?'#ffd47a':'#f2e6c8'); tt.text(c,106,y,'#f2e6c8',{align:'right'}); });
-     texSide(tb[1],tt); Tl([T(box(3,3,22,'#2a2a2e'),{x:-46,y:4}),T(box(3,3,22,'#2a2a2e'),{x:46,y:4}),T(tb,{rx:-35*D,z:18})],{rz:-8*D,x:96,y:40});
+     const tb=box(110,5,44,'#141416'); const tt=new Tex(110,44,'#141416',1.1,1.05); tt.text(o.boardTitle||'TOP MINISTERS · OIL SHOCK',55,2,'#e8c45a',{align:'center'});
+     (o.board||[['1','CHRIS','192.4'],['2','ANDERS','177.0'],['3','MAYA','164.8'],['4','J.LEE','151.2']]).forEach(([a,b,c],i)=>{ const y=10+i*8; for(let k=0;k<21;k++) tt.rect(3+k*5,y-1.2,4.4,7,'#26262a'); tt.text(a,4,y,'#f2e6c8'); tt.text(b,14,y,i===0?'#ffd47a':'#f2e6c8'); tt.text(c,106,y,'#f2e6c8',{align:'right'}); });
+     texSide(tb[1],tt); Tl([T(box(3,3,22,'#2a2a2e'),{x:-46,y:4}),T(box(3,3,22,'#2a2a2e'),{x:46,y:4}),T(tb,{rx:-35*D,z:18})],{rz:-8*D,x:96,y:40,id:'ticker'});
      // newsstand
-     const ns=box(36,24,22,'#2f5a3c'); const nt=new Tex(36,22,'#2f5a3c',1.25,.75); nt.rect(0,0,36,5,'#e8dcc0'); nt.text('DAILY',18,.4,'#a8232b',{align:'center'}); nt.rect(3,8,30,11,'#ebe4cf'); nt.text('TODAY:',18,9,'#26231f',{align:'center'}); nt.text('OIL SHOCK',18,14,'#a8232b',{align:'center'}); const rack=[plane([[-24,-18,2],[24,-18,2],[24,-6,34],[-24,-6,34]],'#ebe4cf',(()=>{ const t=new Tex(48,34,'#ebe4cf',1.55,1.0); t.rect(0,0,48,9,'#26231f'); t.text('DAILY',24,1.5,'#e8dcc0',{font:'silk',align:'center'}); t.text('TODAY:',24,13,'#26231f',{align:'center'}); t.text('OIL SHOCK',24,21,'#a8232b',{font:'silk',align:'center'}); return t; })())];
+     const ns=box(36,24,22,'#2f5a3c'); const nt=new Tex(36,22,'#2f5a3c',1.25,.75); nt.rect(0,0,36,5,'#e8dcc0'); nt.text('DAILY',18,.4,'#a8232b',{align:'center'}); nt.rect(3,8,30,11,'#ebe4cf'); nt.text('TODAY:',18,9,'#26231f',{align:'center'}); nt.text('OIL SHOCK',18,14,'#a8232b',{align:'center'}); const rack=[plane([[-24,-18,2],[24,-18,2],[24,-6,34],[-24,-6,34]],'#ebe4cf',(()=>{ const t=new Tex(48,34,'#ebe4cf',1.55,1.0); t.rect(0,0,48,9,'#26231f'); t.text('DAILY',24,1.5,'#e8dcc0',{font:'silk',align:'center'}); t.text('TODAY:',24,13,'#26231f',{align:'center'}); t.text(o.daily||'OIL SHOCK',24,21,'#a8232b',{font:'silk',align:'center'}); return t; })())];
      const aw=[plane([[-21,-16,22],[21,-16,22],[21,-4,27],[-21,-4,27]],'#b5232e')];
-     Tl([ns,aw,rack],{rz:8*D,x:-96,y:58});
+     Tl([ns,aw,rack],{rz:8*D,x:-96,y:58,id:'news'});
      // fountain
      const ft=new Tex(40,40,null); ft.disc(20,20,17.5,'!3f6f9c'); ft.ring(20,20,8,9.5,'!7fb0d8'); ft.ring(20,20,13,14,'!5f90bc');
      Tl([lathe([[22,0],[22,6],[19.5,6.5],[18,4]],'#8c8578',{n:24,inner:[2],capTex:ft,capM:'#3f6f9c'}), lathe([[3.4,4],[2.6,16],[9,19],[9,21],[2,21.5]],'#9a9384',{n:14}), T(lathe([[1,0],[1,6]],'!bfe0f8',{n:6}),{z:21})],{x:0,y:96});
@@ -1109,10 +1149,10 @@ function title(cv,o={}){
    },
    {seat:'night',base:.62,win:0,lamps:[[-50,26,40,.35],[50,26,40,.35],[-56,128,40,.3],[56,128,40,.3],[-40,196,34,.3],[40,196,34,.3],[0,96,30,.2]],lampScr:[0,0],vig:.4},
    ()=>{ for(const [x,y] of [[-50,26],[50,26],[-56,128],[56,128],[-40,196],[40,196]]){ const q=pj([x,y,35]); glow(q[0],q[1],10,'#ffe3a0',.4); }
+     if(o.rain) for(let k=0;k<420;k++){ const x=Math.floor(hash(k,31)*W), y=Math.floor(hash(k,32)*H); for(let t=0;t<5;t++) if(y+t<H&&x-t>=0) put(x-(t>>1),y+t,mix(getp(x-(t>>1),y+t),[170,185,210],.5),1); }
      for(let y=0;y<44;y++) for(let x=0;x<W;x++){ const p=getp(x,y); put(x,y,[p[0]*.55,p[1]*.55,p[2]*.6],emit[y*W+x]); }
      vtText('BASIS POINTS',240,1,'#f4e8c8',2,'center'); vtText('The central bank vs the finance minister',240,30,'#b9b4a6',1,'center');
-     const q=pj([132,146,70]); hoverLabel(q[0],q[1],'CENTRAL BANK · SET THE RATES');
-     vtText('Click a building to play',472,252,'#c9c2a6',1,'right'); });
+     if(!o.game){ const q=pj([132,146,70]); hoverLabel(q[0],q[1],'CENTRAL BANK · SET THE RATES'); vtText('Click a building to play',472,252,'#c9c2a6',1,'right'); } });
 }
 // lobby: the cabinet table
 function chairParts(col,face){ const seat=box(48,44,6,col,{z0:30}); const back=T(box(48,6,44,col,{z0:36}),{y:face*20}); const legs=[-18,18].flatMap(x=>[-16,16].map(y=>T(box(4,4,30,'#2a1810'),{x,y}))); return [...legs,seat,back]; }
@@ -1125,31 +1165,30 @@ function seatedParts(face,tableZ){ const col='#241c21', hair='#16121a', skin='#3
   const arm=x=>[T(lathe([[7.6,0],[7,27]],col,{n:10}),{rx:face*140*D,x,y:face*-4,z:104}), T(lathe([[6.6,0],[6.2,40]],col,{n:10}),{rx:face*90*D,x:x*.85,y:face*-22,z:tableZ+7}), T(lathe([[2,0],[6,2],[6.4,6],[4,10],[1,11]],skin,{n:10}),{rx:face*90*D,x:x*.8,y:face*-62,z:tableZ+7})];
   return [hips, torso, ...arm(-31), ...arm(31), neck, head, hr];
 }
-function lobby(cv){
+function lobby(cv,o={}){
+  const seats=o.seats||[{name:'CHRIS',title:'PRIME MINISTER',mug:'red'},{name:null,title:'CENTRAL BANK'},{name:null,title:'OPPOSITION'},{name:'ANDERS',title:'FINANCE MINISTER',mug:'navy'}];
   runScene(cv,{ox:240,oy:300,s:1.25,k:.0012,gy:.9,gz:.6},
    {seat:'lobby',horizon:420,decor:'bigmap',weather:'dusk',stains:[],groundFn:(x,y)=>{ const bx=Math.floor((x+800)/28), by=Math.floor((y+800)/28), alt=(bx+by)%2; const inner=((x+800)%28), innery=((y+800)%28); const w=['#2e1810','#3a2016','#46281b']; if(alt? inner<1.4 : innery<1.4) return C('#1c0e08'); return C(w[Math.floor(hash(bx,by)*3)]); }},
    (F,Tl)=>{
      const tz=84, TY=118, kk=1.25/(1+TY*.0012);
      const top=box(340,150,6,'#4a2418',{z0:tz}); const tt=new Tex(340,150,'#4a2418',kk,kk*.9); tt.noise(['#40200f','#562c1c'],.15,1,21); for(let y=0;y<150;y+=10) tt.rect(0,y,340,1,'#3e1e12'); tt.rect(24,22,292,106,'#23402e'); tt.rect(27,25,286,100,'#2a4a36'); texTop(top[0],tt);
      const legs=[-150,150].flatMap(x=>[-60,60].map(y=>T(box(10,10,tz,'#2a1408'),{x,y})));
-     Tl(chairParts('#6a2a24',1),{x:-95,y:TY+118,sc:1.8}); Tl(seatedParts(1,tz),{x:-95,y:TY+112,key:-1});
-     Tl(chairParts('#6a2a24',1),{x:95,y:TY+118,sc:1.8});
+     const POS=[[-95,1],[95,1],[-95,-1],[95,-1]];
+     seats.forEach((st,i)=>{ if(!st) return; const [x,f]=POS[i]; Tl(chairParts('#6a2a24',f),{x,y:TY+f*(f>0?118:122),sc:1.8,id:'seat'+i}); if(st.name) Tl(seatedParts(f,tz),{x,y:TY+f*112,key:f>0?-1:1}); });
      Tl([...legs,top],{x:0,y:TY});
-     Tl(chairParts('#6a2a24',-1),{x:-95,y:TY-122,sc:1.8}); Tl(chairParts('#6a2a24',-1),{x:95,y:TY-122,sc:1.8}); Tl(seatedParts(-1,tz),{x:95,y:TY-112,key:1});
      const kt=y=>1.25/(1+(TY+y)*.0012);
      const onT=(parts,r,sc=1)=>Tl(parts,{...r,y:TY+r.y,z:tz+6,key:-200,sc},.2);
-     onT(nameplateParts('CHRIS','PRIME MINISTER',kt(44)*1.2),{x:-95,y:44},1.2); onT(mugParts('red','',kt(50)),{x:-40,y:50},1.1);
-     onT(place(nameplateParts('ANDERS','FINANCE MINISTER',kt(-44)*1.2),{rz:180*D}),{x:95,y:-44},1.2); onT(mugParts('navy','',kt(-50)),{x:140,y:-52},1.1);
-     const pk=kt(0)*1.4; const plq=[plane([[-22,0,0],[22,0,0],[22,8,14],[-22,8,14]],'#b8913e',(()=>{ const t=new Tex(44,16,'#c9a24a',pk,pk); t.rect(0,0,44,1,'#f0d48a'); t.text('JOIN CODE',22,1,'#3a2a18',{align:'center'}); t.text('K7Q2MX',22,8,'#2a1f10',{font:'silk',align:'center'}); return t; })()), plane([[-22,8,14],[22,8,14],[22,14,0],[-22,14,0]],'#7a5a24')];
+     seats.forEach((st,i)=>{ if(!st||!st.name) return; const [x,f]=POS[i], y=f*44; const np=nameplateParts(String(st.name).toUpperCase().slice(0,12),st.title||'',kt(y)*1.2); onT(f>0?np:place(np,{rz:180*D}),{x,y},1.2); onT(mugParts(st.mug||'white','',kt(y+6*f)),{x:x+(f>0?55:45),y:y+6*f},1.1); });
+     const pk=kt(0)*1.4; const plq=[plane([[-22,0,0],[22,0,0],[22,8,14],[-22,8,14]],'#b8913e',(()=>{ const t=new Tex(44,16,'#c9a24a',pk,pk); t.rect(0,0,44,1,'#f0d48a'); t.text('JOIN CODE',22,1,'#3a2a18',{align:'center'}); t.text(o.code||'K7Q2MX',22,8,'#2a1f10',{font:'silk',align:'center'}); return t; })()), plane([[-22,8,14],[22,8,14],[22,14,0],[-22,14,0]],'#7a5a24')];
      onT([plq],{x:0,y:4},1.4);
      const doc=(lab,val,r)=>{ const dk=kt(r.y)*1.5; const b=box(30,22,.5,'#f2ecdc'); const t=new Tex(30,22,'#f2ecdc',dk,dk*.9); t.text(lab,2,1.5,'#7a7366'); t.text(val,2,8,'#26231f',{font:'silk'}); t.rect(2,17,26,.6,'#b3ac9a'); texTop(b[0],t); onT([b],r,1.5); };
-     doc('ERA','OIL SHOCK',{rz:-6*D,x:-128,y:-16}); doc('DIFFICULTY','HARD',{rz:5*D,x:-74,y:-30}); doc('LENGTH','12 QTRS',{rz:-3*D,x:-22,y:-20});
+     doc('ERA',o.era||'OIL SHOCK',{rz:-6*D,x:-128,y:-16}); doc('DIFFICULTY',o.diff||'HARD',{rz:5*D,x:-74,y:-30}); doc('LENGTH',o.len||'12 QTRS',{rz:-3*D,x:-22,y:-20});
      const note=(r)=>{ const b=box(12,8,1,'#f4efe2'); const t=new Tex(12,8,'#f4efe2',1.6,1.4); t.rect(0,4,12,.5,'#c8c0aa'); t.line(2,2,9,2,'#2a3a6a'); texTop(b[0],t); onT([b],r,1.6); };
      note({rz:30*D,x:40,y:36}); note({rz:-20*D,x:34,y:-44});
    },
    {seat:'lobby',base:.8,win:0,lamps:[[0,118,230,.32]],lampScr:[240,0],vig:.35},
-   ()=>{ const q=pj([95,236,70]); hoverLabel(q[0],q[1],'EMPTY SEAT · CENTRAL BANK · CLICK TO SIT');
-     vtText('Cabinet room · 3 of 4 seats taken',8,252,'#e9dcc0'); vtText('Host: start when ready',472,252,'#e9dcc0',1,'right'); });
+   ()=>{ if(!o.game){ const q=pj([95,236,70]); hoverLabel(q[0],q[1],'EMPTY SEAT · CENTRAL BANK · CLICK TO SIT'); }
+     const n=seats.filter(x=>x&&x.name).length, tot=seats.filter(x=>x).length; vtText(`Cabinet room · ${n} of ${tot} seats taken`,8,252,'#e9dcc0'); if(o.status) vtText(o.status,472,252,'#e9dcc0',1,'right'); });
 }
 // filing cabinet: modes and eras
 function cabinet(cv){
@@ -1190,41 +1229,42 @@ function cabinet(cv){
 }
 // records office
 function tinyText(str,x,y,col,align){ str=String(str).toUpperCase(); const w=str.length*4-1; let x0=Math.round(align==='center'?x-w/2:x); for(const ch of str){ const g=TINY[ch]||TINY[' ']; for(let j=0;j<5;j++) for(let i=0;i<3;i++) if(g[j*3+i]==='1') put(x0+i,y+j,C(col),1); x0+=4; } }
-function records(cv){
+function records(cv,o={}){
+  const ST=o.stats||[['GAMES','41'],['WINS','23'],['BEST','192.4'],['ERAS','5/7'],['MUGS','14/26']], ER=o.eraBest||[['DEPRES.','118'],['OIL','168'],['VOLCKER','142'],['PEG','--'],['GFC','177']];
   runScene(cv,{ox:240,oy:282,s:1.45,k:.0012,gy:.9,gz:.6},
    {seat:'fm',horizon:132,wall:false,sky:(fy)=>{ for(let y=0;y<Math.ceil(fy)+2;y++) for(let x=0;x<W;x++) put(x,y,C(x%9===0?'#42302a':'#3a2a24')); for(let x=0;x<W;x++){ put(x,Math.round(fy),C('#a06d43')); put(x,Math.round(fy)+1,C('#8a5a36')); } },stains:[],blot:[-104,72,22,120]},
    (F,Tl)=>{
      const ledger=box(70,46,4,'#3a2418'); const L=new Tex(33,44,'#f2ecdc',1.35,1.15), Rp=new Tex(33,44,'#f2ecdc',1.35,1.15);
-     L.text('CAREER',2,1,'#7a2a33'); [['GAMES','41'],['WINS','23'],['BEST','192.4'],['ERAS','5/7'],['MUGS','14/26']].forEach(([a,b],i)=>{ L.text(a,2,8+i*6,'#3a3946'); L.text(b,31,8+i*6,'#26231f',{align:'right'}); });
-     Rp.text('BY ERA',2,1,'#7a2a33'); [['DEPRES.','118'],['OIL','168'],['VOLCKER','142'],['PEG','--'],['GFC','177']].forEach(([a,b],i)=>{ Rp.text(a,2,8+i*6,'#3a3946'); Rp.text(b,31,8+i*6,b==='--'?'#a39c8d':'#26231f',{align:'right'}); });
+     L.text('CAREER',2,1,'#7a2a33'); ST.slice(0,5).forEach(([a,b],i)=>{ L.text(a,2,8+i*6,'#3a3946'); L.text(b,31,8+i*6,'#26231f',{align:'right'}); });
+     Rp.text('BY ERA',2,1,'#7a2a33'); ER.slice(0,5).forEach(([a,b],i)=>{ Rp.text(a,2,8+i*6,'#3a3946'); Rp.text(b,31,8+i*6,b==='--'?'#a39c8d':'#26231f',{align:'right'}); });
      const pl=box(33,44,.8,'#f2ecdc',{z0:4}), pr=box(33,44,.8,'#f2ecdc',{z0:4}); texTop(pl[0],L); texTop(pr[0],Rp);
-     F([ledger,T(pl,{x:-17}),T(pr,{x:17})],{rz:-4*D,x:-30,y:70});
+     F([ledger,T(pl,{x:-17}),T(pr,{x:17})],{rz:-4*D,x:-30,y:70,id:'ledger'});
      const bind=box(40,52,10,'#2a3a5a'); const bt=new Tex(40,52,'#2a3a5a',1.35,1.2); bt.rect(0,0,6,52,'#1e2c46'); bt.rect(12,14,24,10,'#e9e2cf'); bt.text('REPORT',24,15,'#26231f',{align:'center'}); bt.text('CARDS',24,20,'#26231f',{align:'center'}); texTop(bind[0],bt);
-     Tl([bind],{rz:12*D,x:76,y:80});
-     Tl(mugParts('red','IT WAS THE LAG',1.3),{x:136,y:60});
+     Tl([bind],{rz:12*D,x:76,y:80,id:'binder'});
+     Tl(mugParts(o.mug||'red',o.mugText||'',1.3),{x:136,y:60}); if(o.game){ } 
    },
    {seat:'fm',base:.9,win:0,lamps:[[0,80,150,.2]],lampScr:[0,0],vig:.32},
    ()=>{ const fy=Math.round(pj([0,132,0])[1]);
-     const mcol=['#a8232b','#253760','#2f5a3c','#c9a23a','#e9e5da','#2a272d'];
+     const mcol=['#a8232b','#253760','#2f5a3c','#c9a23a','#e9e5da','#2a272d']; const MU=o.mugs||null;
      const mug=(x,y,col,locked,label)=>{ const c=locked?'#4a3a32':col; for(let yy=0;yy<30;yy++) for(let xx=0;xx<26;xx++) put(x+xx,y+yy,locked?C('#4a3a32'):shade(col,xx<7?.85:xx>19?.4:.62),0);
        for(let yy=0;yy<3;yy++) for(let xx=1;xx<25;xx++) put(x+xx,y+yy,locked?C('#56463c'):C('#3a2214'),0);
        for(let yy=8;yy<22;yy++){ put(x+26,y+yy,C(c)); put(x+27,y+yy,C(c)); put(x+30,y+yy,C(c)); put(x+31,y+yy,C(c)); } for(let xx=26;xx<32;xx++){ put(x+xx,y+8,C(c)); put(x+xx,y+21,C(c)); }
        if(locked) vtText('?',x+9,y+6,'#6a5a50'); tinyText(label,x+14,y+34,locked?'#6a5a50':'#e9dcc0','center'); };
      const shelf=(sy,items)=>{ for(let x=16;x<306;x++){ put(x,sy,C('#8a5a36')); put(x,sy+1,C('#6a4228')); put(x,sy+2,C('#4a2c1a')); } items.forEach(([lab,ci],i)=>{ mug(26+i*58,sy-31,mcol[ci||0],!lab,lab||'LOCKED'); }); };
-     shelf(40,[['IT WAS THE LAG',0],['STEADY HANDS',1],['DEBT FREE',2],['20% AND RISING',3],['DAY ONE',4]]);
-     shelf(fy-16,[['LIFER',5],[null],['TIGHT MONEY',1],[null],[null]]);
+     if(MU){ shelf(40,MU.slice(0,5)); shelf(fy-16,MU.slice(5,10)); } else { shelf(40,[['IT WAS THE LAG',0],['STEADY HANDS',1],['DEBT FREE',2],['20% AND RISING',3],['DAY ONE',4]]);
+     shelf(fy-16,[['LIFER',5],[null],['TIGHT MONEY',1],[null],[null]]); }
      // framed best game
      const fx=322,fyy=6,fw=146,fh=50; for(let y=fyy;y<fyy+fh;y++) for(let x=fx;x<fx+fw;x++){ const e=Math.min(x-fx,fx+fw-1-x,y-fyy,fyy+fh-1-y); put(x,y,C(e<2?'#7a5a24':e<4?'#c9a24a':e<5?'#8a6a2a':'#ece5d0')); }
-     vtText('BEST GAME 192.4',fx+73,fyy+8,'#26231f',1,'center'); vtText('Golden Age · Oil',fx+73,fyy+26,'#2f6b45',1,'center');
+     vtText(o.best?('BEST GAME '+o.best[0]):'BEST GAME 192.4',fx+73,fyy+8,'#26231f',1,'center'); vtText(o.best?o.best[1]:'Golden Age · Oil',fx+73,fyy+26,'#2f6b45',1,'center');
      // trophy case
      const tx=322, ty=62, tw=146, th=fy-6-ty; for(let y=ty;y<ty+th;y++) for(let x=tx;x<tx+tw;x++){ const e=Math.min(x-tx,tx+tw-1-x,y-ty,ty+th-1-y); put(x,y,C(e<3?'#4a2c1a':((x+y)%17<2?'#4a5a62':'#2c3438'))); }
      for(let x=tx+3;x<tx+tw-3;x++) put(x,(ty+th/2)|0,C('#7a8a92'));
      const cup=(x,y,won)=>{ const g=won?'#e2c171':'#4a4a4a', d=won?'#a8853a':'#3a3a3a'; for(let yy=0;yy<10;yy++){ const half=Math.round(7-yy*.4); for(let xx=-half;xx<=half;xx++) put(x+xx,y+yy,C(xx<0?g:d)); } for(let yy=10;yy<15;yy++) put(x,y+yy,C(d)); for(let xx=-5;xx<=5;xx++){ put(x+xx,y+15,C(g)); put(x+xx,y+16,C(d)); } for(let yy=2;yy<6;yy++){ put(x-9,y+yy,C(g)); put(x+9,y+yy,C(d)); } };
-     const eras=[['DEPR',1],['OIL',1],['VOLC',1],['BUBBLE',0],['PEG',0],['GFC',1],['TRANS',1]];
+     const eras=o.eraWins||[['DEPR',1],['OIL',1],['VOLC',1],['BUBBLE',0],['PEG',0],['GFC',1],['TRANS',1]];
      eras.forEach(([n,w],i)=>{ const row=i<4?0:1, col=row?i-4:i, x=tx+18+col*(row?40:32), y=Math.round(row?ty+th/2+4:ty+8); cup(x,y,w); tinyText(n,x,y+19,w?'#e9dcc0':'#6a6a6a','center'); });
      tinyText('ERA WINS',tx+tw-6-31,ty+4,'#9aa8b0');
-     vtText('Mugs: 14 of 26 unlocked · scroll for more',16,fy+4,'#e9dcc0');
-     vtText('Records office',8,252,'#e9dcc0'); });
+     vtText(o.mugLine||'Mugs: 14 of 26 unlocked · scroll for more',16,fy+4,'#e9dcc0');
+     if(!o.game) vtText('Records office',8,252,'#e9dcc0'); });
 }
 // settings drawer: a real drawer sliding out of the desk
 function settings(cv){
@@ -1276,7 +1316,23 @@ function tutorial(cv){
   end();
 }
 
-return {MUGC, scene, closeups, sceneSeat, title, lobby, cabinet, records, settings, tutorial};
+function cabinetPick(cv,o={}){
+  const names=o.names||['STANDARD','CAMPAIGN','ENDLESS','DAILY'], sub=o.subs||['','','',''];
+  return runScene(cv,{ox:240,oy:300,s:1.6,k:.0012,gy:.9,gz:.6},
+   {seat:'pm',horizon:230,decor:'bigmap',weather:'cloud',stains:[]},
+   (F,Tl)=>{
+     const CW=150, CD=60, H=150, cy=90, kk=1.6/(1+(cy-CD/2)*.0012);
+     const cab=box(CW,CD,H,'#5f6e6a'); const tp=new Tex(CW,CD,'#6a7a75',kk,kk*.9); tp.noise(['#5f6e6a',null],.1,1,8); texTop(cab[0],tp);
+     const ft=new Tex(CW,H,'#55625e',kk,kk*.6); texSide(cab[1],ft);
+     const parts=[cab]; const dh=(H-8)/4;
+     Tl(parts,{x:0,y:cy});
+     names.forEach((n,i)=>{ const z0=H-4-(i+1)*dh+1, d=box(CW-10,3,dh-2,'#6a7a75'); const t=new Tex(CW-10,dh-2,'#6a7a75',kk,kk*.6); t.noise(['#62716c','#72827d'],.06,1,i+2); t.rect(0,0,CW-10,1.4,'#8a9a95'); t.rect(0,dh-3.4,CW-10,1.4,'#46524e'); t.rect((CW-10)/2-34,4,68,13,'#e6dfcc'); t.rect((CW-10)/2-35,3,70,1.4,'#c9ced3'); t.text(n,(CW-10)/2,6,'#2a2620',{font:'silk',align:'center'}); if(sub[i]) t.text(sub[i],(CW-10)/2,20,'#e9e2cf',{align:'center'}); t.rect((CW-10)/2-16,26,32,4,'#c9ced3'); texSide(d[1],t); Tl([T(d,{y:-CD/2-1.5,z:z0})],{x:0,y:cy,key:-1,id:'drw'+i},0); });
+   },
+   {seat:'pm',base:.85,win:.12,lampScr:[0,0],vig:.35});
+}
+function gov(cv,mood){ const g=govTex(mood||'calm'), ctx2=cv.getContext('2d'); cv.width=g.w*2; cv.height=g.h*2; for(let j=0;j<g.h;j++) for(let i=0;i<g.w;i++){ const c=g.get(i,j); if(c){ ctx2.fillStyle=c; ctx2.fillRect(i*2,j*2,2,2); } } }
+function resetFonts(){ for(const k in vtCache) delete vtCache[k]; for(const k in silkCache) delete silkCache[k]; }
+return {MUGC, resetFonts, gov, cabinetPick, scene, closeups, sceneSeat, title, lobby, cabinet, records, settings, tutorial};
 })();
 
 /* Easter egg concept: the founding governor (an original character) cranks a money printer inside his portrait frame. Smooth vector animation. */
@@ -2785,13 +2841,94 @@ function achScan(){
   if (!G || !G.E || !G.E.h) return;
   const st=achState(), now=new Date().toISOString().slice(0,10); let got=[];
   const endNow = G.phase==='end' && !G.achDone;
-  if (endNow){ G.achDone=true; try { localStorage.setItem('bp_games', String(achCount()+1)); } catch(e){} }
   const t = endNow ? totals(G.E, G.played) : null;
+  if (endNow){ G.achDone=true; try { localStorage.setItem('bp_games', String(achCount()+1)); const good=['Golden Age','Steady Hands','Muddled Through'].includes(t.tier); localStorage.setItem('bp_last_tier', good?'good':'bad');
+    if (G.scen){ const er=JSON.parse(localStorage.getItem('bp_eras')||'{}'), o=er[G.scen]||{best:-1e9,won:false}; er[G.scen]={best:Math.max(o.best,t.total), won:o.won||(good&&!t.fails)}; localStorage.setItem('bp_eras', JSON.stringify(er)); }
+    if (G.daily){ const k='bp_daily_'+G.daily, o=+(localStorage.getItem(k)||-1e9); if (t.total>o) localStorage.setItem(k, String(t.total)); } } catch(e){} }
   for (const a of ACH){ if (st[a.id]) continue; let ok=false;
     try { ok = (a.q && a.q(G.E)) || (endNow && a.end && a.end(t)); } catch(e){}
     if (ok){ st[a.id]=now; got.push(a); } }
   if (got.length){ try { localStorage.setItem('bp_ach', JSON.stringify(st)); } catch(e){} for (const a of got) achToast(`Achievement: ${a.name}. New mug text: "${a.mug}"`); if (window.NET && NET.achSync) NET.achSync(st); }
 }
+
+/* ---------- G4: settings drawer, glossary, plain talk, guided first year ---------- */
+const GLOSSARY = [
+  ['Inflation','How fast prices are rising, per year. The central bank aims for about 2%.'],
+  ['Inflation target','The inflation rate the central bank promises to aim for.'],
+  ['Interest rate','The central bank\'s main rate. Higher rates cool spending and prices after 2 to 4 quarters.'],
+  ['GDP','The value of everything the country produces. Growth means GDP got bigger.'],
+  ['Output gap','How far the economy is from running at full speed. Positive means overheating; negative means slack.'],
+  ['Unemployment','The share of people who want a job but can\'t find one.'],
+  ['Natural rate','The unemployment rate the economy settles at when it is neither overheating nor slumping.'],
+  ['Deficit','How much more the government spends than it collects in taxes this year.'],
+  ['Debt','Everything the government owes, built up from past deficits.'],
+  ['Fiscal policy','Taxes and spending, run by the finance minister.'],
+  ['Monetary policy','Interest rates and bond buying, run by the central bank.'],
+  ['Exchange rate','What your currency is worth abroad. A strong currency makes imports cheap and exports harder to sell.'],
+  ['Tariff','A tax on imports. Raises money and protects some firms, but pushes prices up.'],
+  ['Recession','When the economy shrinks, usually for two quarters in a row.'],
+  ['Confidence vote','Lawmakers vote on whether an official keeps their job.'],
+  ['Bond buying (QE)','The central bank buys government bonds to push long-term rates down.']
+];
+const PLAIN = [[/output gap/gi,'distance from full speed'],[/monetary policy/gi,'interest-rate policy'],[/fiscal policy/gi,'tax-and-spending policy'],[/the natural rate/gi,'the normal jobless rate'],[/natural rate/gi,'normal jobless rate'],[/basis points/gi,'hundredths of a percent'],
+  [/real GDP/gi,'the economy, after inflation'],[/quantitative easing/gi,'bond buying'],[/\bQE\b/g,'bond buying'],[/primary balance/gi,'budget balance before interest'],[/sterilize/gi,'cancel out'],[/demand shock/gi,'sudden swing in spending'],[/supply shock/gi,'sudden swing in costs'],
+  [/annual rate/gi,'yearly pace'],[/expectations/gi,'what people expect'],[/disinflation/gi,'slowing price rises'],[/deflation/gi,'falling prices'],[/fiscal/gi,'budget'],[/monetary/gi,'interest-rate']];
+const plainTalk = () => { try { return localStorage.getItem('bp_plaintalk')==='1'; } catch(e){ return false; } };
+function applyPlainTalk(){
+  if (!plainTalk()) return; const app=document.getElementById('app'); if (!app) return;
+  const w=document.createTreeWalker(app, NodeFilter.SHOW_TEXT, {acceptNode:n=>{ const p=n.parentNode; if (!p || /SCRIPT|STYLE|TEXTAREA|INPUT|OPTION/.test(p.nodeName) || p.closest('.big,.code')) return NodeFilter.FILTER_REJECT; return /\S/.test(n.nodeValue)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT; }});
+  const nodes=[]; while (w.nextNode()) nodes.push(w.currentNode);
+  for (const n of nodes){ let t=n.nodeValue, o=t; for (const [re,rep] of PLAIN) t=t.replace(re, m => m[0]===m[0].toUpperCase() ? rep[0].toUpperCase()+rep.slice(1) : rep); if (t!==o) n.nodeValue=t; }
+}
+function nameOverride(){ try { return localStorage.getItem('bp_name')||''; } catch(e){ return ''; } }
+function drawerHtml(){
+  const mp=mugPrefs(), un=achUnlocked(), lamp=(document.documentElement.dataset.theme||'')==='dark';
+  const sw=(id,label,a,b,on)=>`<div class="dsw"><b>${label}</b><button class="dtog ${on?'on':''}" id="${id}" role="switch" aria-checked="${on}"><i></i></button><span>${on?b:a}</span></div>`;
+  return `<div class="drawer" id="drawer" role="dialog" aria-label="Settings drawer"><div class="dinner">
+    <details class="gloss"><summary>Glossary</summary><dl>${GLOSSARY.map(([t,d])=>`<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl></details>
+    <div class="dcol">${sw('d-plain','Language','Economist talk','Plain talk',plainTalk())}${sw('d-sound','Sound','Off','On',SND.on())}${sw('d-lamp','Desk lamp','Off','On',lamp)}${sw('d-pview','Desk','Pixel desk','Plain view',plainPref())}</div>
+    <div class="dcol"><b>Your mug</b><div class="dmugs">${Object.entries(MUG_COLORS).map(([k,c])=>`<button class="dmug ${k===mp.color?'on':''}" data-mug="${k}" aria-label="${k} mug" style="--m:${c}"></button>`).join('')}</div>
+      <label>Mug text<select id="d-mugtxt"><option value="">Plain</option>${un.map(a=>`<option ${a.mug===mp.text?'selected':''}>${esc(a.mug)}</option>`).join('')}</select></label>
+      <label>Nameplate<input id="d-name" maxlength="16" value="${esc(nameOverride())}" placeholder="Your sign-in name"></label>
+      <button class="dclose" id="d-close">Close drawer</button></div></div></div>`;
+}
+function openDrawer(){
+  if (document.getElementById('drawer')) return closeDrawer();
+  document.body.insertAdjacentHTML('beforeend', drawerHtml()); SND.rustle && SND.rustle();
+  const on=(id,fn)=>{ const el=document.getElementById(id); if (el) el.onclick=fn; }, set=(k,v)=>{ try { localStorage.setItem(k,v); } catch(e){} };
+  const refresh=()=>{ closeDrawer(true); artCache.key=null; render(); openDrawer(); };
+  on('d-plain', ()=>{ set('bp_plaintalk', plainTalk()?'0':'1'); refresh(); });
+  on('d-sound', ()=>{ SND.toggle(); refresh(); });
+  on('d-lamp', ()=>{ const cur=document.documentElement.dataset.theme||'light'; set('bp_lamp', cur==='dark'?'light':'dark'); applyLamp(); refresh(); });
+  on('d-pview', ()=>{ set('bp_plain', plainPref()?'0':'1'); refresh(); });
+  for (const b of document.querySelectorAll('[data-mug]')) b.onclick=()=>{ const mp=mugPrefs(); set('bp_mug', JSON.stringify({...mp, color:b.dataset.mug})); if (window.NET && NET.achSync) NET.achSync(achState()); refresh(); };
+  const mt=document.getElementById('d-mugtxt'); if (mt) mt.onchange=()=>{ const mp=mugPrefs(); set('bp_mug', JSON.stringify({...mp, text:mt.value})); if (window.NET && NET.achSync) NET.achSync(achState()); artCache.key=null; render(); };
+  const nm=document.getElementById('d-name'); if (nm) nm.onchange=()=>{ set('bp_name', nm.value.trim()); artCache.key=null; render(); };
+  on('d-close', ()=>closeDrawer());
+}
+function closeDrawer(quiet){ const d=document.getElementById('drawer'); if (d) d.remove(); }
+function drawerHandle(){ if (document.getElementById('drawer-h')) return; document.body.insertAdjacentHTML('beforeend','<button class="drawerh" id="drawer-h" aria-label="Open the settings drawer"><i></i>Settings</button>'); document.getElementById('drawer-h').onclick=openDrawer; }
+// guided first year: the founding governor points things out
+const TUT_STEPS = {
+  fm:[['decide','Welcome, Minister. Start with the red box: that is your budget. Open it, set taxes and spending, then sign.'],['phone','The phone lights up when the prime minister or lawmakers want something. Slips pile up beside it.'],['paper','The newspaper tells you what the public thinks happened last quarter.'],['report','The accounts folder breaks growth into spending, investment, trade and the government.'],['watch','My old pocket watch shows the political pressure on you. In the red, votes come for your job.'],['decide','That is all. Open the box, make your choices and sign at the bottom. I will be watching.']],
+  cb:[['decide','Welcome, Governor. The green ledger is your rate decision. Interest rates take 2 to 4 quarters to bite.'],['phone','The phone brings messages from the finance minister and lawmakers.'],['paper','The newspaper shows what everyone else believes. Expectations matter.'],['report','The accounts folder shows where growth came from.'],['watch','My pocket watch shows political pressure. Too much, and lawmakers vote on you.'],['decide','Open the ledger, set the rate and sign. I founded this bank; do not embarrass me.']]
+};
+function tutorialOverlay(){
+  const old=document.getElementById('tut'); if (old) old.remove();
+  if (!G || !G.tut || G.qn>1 || !['fiscal','cb'].includes(G.phase) || plainPref()) return;
+  const seat=G.phase==='cb'?'cb':'fm', steps=TUT_STEPS[seat]; const tutStep=G.tutStep||0; if (tutStep>=steps.length){ G.tut=0; return; }
+  const wrap=document.querySelector('.artwrap'); if (!wrap) return;
+  const [id,text]=steps[tutStep], sp=(artCache.spots||[]).find(s=>s.id===id);
+  const box=sp?`left:${sp.x/4.8}%;top:${sp.y/2.7}%;width:${sp.w/4.8}%;height:${sp.h/2.7}%`:'display:none';
+  wrap.insertAdjacentHTML('beforeend',`<div class="tut" id="tut"><div class="tutspot" style="${box}"><i class="tuthand"></i></div>
+    <div class="tutbubble"><canvas class="tutface" width="44" height="56"></canvas><div><small>The founder · step ${tutStep+1} of ${steps.length}</small><p class="tuttext">${esc(text)}</p>
+    <p><button class="sm" id="tut-next">${tutStep<steps.length-1?'Next':'Got it'}</button> <button class="sm alt2" id="tut-skip">Skip tutorial</button></p></div></div></div>`);
+  const fc=wrap.querySelector('.tutface'); if (fc && Desk2.gov) Desk2.gov(fc,'smug');
+  const tt=wrap.querySelector('.tuttext'); if (tt && motionOK()){ const full=tt.textContent; tt.textContent=''; let k=0; const iv=setInterval(()=>{ if (!tt.isConnected) return clearInterval(iv); tt.textContent=full.slice(0,++k); if (k>=full.length) clearInterval(iv); }, 18); tt.onclick=()=>{ clearInterval(iv); tt.textContent=full; }; }
+  document.getElementById('tut-next').onclick=()=>{ G.tutStep=tutStep+1; tutorialOverlay(); };
+  document.getElementById('tut-skip').onclick=()=>{ G.tut=0; tutorialOverlay(); };
+}
+function afterRender(){ drawerHandle(); applyPlainTalk(); tutorialOverlay(); }
 
 /* ---------- pressure gauge, what happened, staff advice ---------- */
 const clamp100 = v => Math.max(0, Math.min(100, v));
@@ -2923,7 +3060,7 @@ function artState(){
   const pr = seat==='pm' ? Math.max(0,100-pmState().trust) : seat==='opp' ? Math.round(100-Math.min(100,Math.max(0,(G.pol.seats||28)/56*100))) : pressure(seat==='cb'?'cb':'fm').score;
   const goal = String(goalLine(who)||'').replace(/<[^>]+>/g,'').toUpperCase().split(/\s+/).filter(Boolean); const lines=[]; let cur=''; for(const w of goal){ if((cur+' '+w).trim().length<=7) cur=(cur+' '+w).trim(); else { if(cur) lines.push(cur); cur=w; } if(lines.length>=4) break; } if(cur&&lines.length<4) lines.push(cur);
   const yr=Math.floor((G.qn-1)/4)+1, paper=String(country().paper||'BULLETIN').split(' ').pop().toUpperCase().slice(0,9);
-  return {seat, o:{seat, weather, lamp:(document.documentElement.dataset.theme||'')==='dark' || seat==='cb' || crisis, crisis, head, paper, pressure:Math.round(pr), mood, slips:inbox, lit:inbox>0, litCB:false, outbox:Math.max(0,G.qn-1), review:G.phase==='mdesk'&&G.seat==='pmr', mug:mp.color, mugText:mp.text, name:String(nm||'The Minister').toUpperCase().slice(0,16), cal:['Q'+G.qn,'YEAR '+yr], goal:lines.length?lines:null, note:seat==='fm'&&inbox?['CALL','THE PM']:false},
+  return {seat, o:{seat, weather, lamp:(document.documentElement.dataset.theme||'')==='dark' || seat==='cb' || crisis, crisis, head, paper, pressure:Math.round(pr), mood, slips:inbox, lit:inbox>0, litCB:false, outbox:Math.max(0,G.qn-1), review:G.phase==='mdesk'&&G.seat==='pmr', mug:mp.color, mugText:mp.text, name:String(nameOverride()||nm||'The Minister').toUpperCase().slice(0,16), cal:['Q'+G.qn,'YEAR '+yr], goal:lines.length?lines:null, note:seat==='fm'&&inbox?['CALL','THE PM']:false},
     labels:{decide:{fm:'BUDGET BOX · YOUR DECISION',cb:'RATE LEDGER · YOUR DECISION',pm:G.seat==='pmr'?'BUDGET REVIEW':'DISPATCH FOLDER · PRIORITIES',opp:'NOTEBOOK · YOUR STRATEGY'}[seat], bell:'BELL · END YOUR TURN', cards:'RESPONSE CARDS', qcards:'QUESTION CARDS', mic:'MIC · ASK THE MINISTERS', tray:seat==='pm'?'IN-TRAY · BUDGET TO REVIEW':'OUTBOX · '+Math.max(0,G.qn-1)+' SEALED',
       phone:`PHONE · ${inbox} NEW MESSAGE${inbox===1?'':'S'}`, phone2:'GOVERNOR LINE', paper:String(country().paper||'').toUpperCase(), report:'NATIONAL ACCOUNTS', redpen:"THE MINISTER'S BUDGET", charts:'STAFF BRIEFING · CHARTS', poll:'APPROVAL · LAST 8 QUARTERS', data:'DATA SHEET', clip:'WHIP COUNT', seats:'SEAT COUNT', watch:seat==='pm'?'POCKET WATCH · TRUST':seat==='opp'?'POCKET WATCH · ELECTION ODDS':'POCKET WATCH · PRESSURE '+Math.round(pr),
       mug:mp.text?'MUG · '+mp.text.toUpperCase():'YOUR MUG', name:'NAMEPLATE', lamp:'LAMP', cal:`Q${G.qn} · YEAR ${yr}`, portrait:'THE FOUNDING GOVERNOR'}, pi:r.pi};
@@ -2954,7 +3091,7 @@ function drawDeskArt(){
     c.style.cssText=`left:${pr.x/4.8}%;top:${pr.y/2.7}%;width:${pr.w/4.8}%;height:${pr.h/2.7}%`; box.appendChild(c); Egg.start(c,{full:true}); }
 }
 function bindDesk(){
-  drawDeskArt(); if (document.fonts && !window.__bpFonts){ window.__bpFonts=true; Promise.all(['8px "Silkscreen"','16px "VT"'].map(f=>document.fonts.load(f))).then(()=>{ artCache.key=null; drawDeskArt(); }).catch(()=>{}); }
+  drawDeskArt(); if (document.fonts && !window.__bpFonts){ window.__bpFonts=true; Promise.all(['8px "Silkscreen"','16px "VT"'].map(f=>document.fonts.load(f))).then(()=>{ Desk2.resetFonts(); artCache.key=null; drawDeskArt(); }).catch(()=>{}); }
   for (const b of document.querySelectorAll('[data-open]')) b.onclick=()=>openItem(b.dataset.open);
   for (const b of document.querySelectorAll('.backdesk')) b.onclick=closeItem;
   const l=document.getElementById('lamp'); if (l) l.onclick=()=>{ const cur=document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'); try { localStorage.setItem('bp_lamp', cur==='dark'?'light':'dark'); } catch(e){} applyLamp(); l.textContent = lampPref()==='light'?'Lamp off':'Lamp on'; SND.tick(); };
@@ -3264,7 +3401,7 @@ function render(){
   const prevPhase=render.last; render.last=G.phase;
   try { document.body.dataset.seat = seatKey(); } catch(e){} applyLamp(); try { achScan(); } catch(e){}
   $('#app').innerHTML = topbar() + v();
-  bind(); bindTabs(); bindDesk(); bindSound(); drawCharts(); if (!window.NET || NET.scrollTop()) window.scrollTo(0,0);
+  bind(); bindTabs(); bindDesk(); bindSound(); drawCharts(); try { afterRender(); } catch(e){ console.warn(e); } if (!window.NET || NET.scrollTop()) window.scrollTo(0,0);
   if (prevPhase!==G.phase){ animateIn(); soundFor(G.phase, prevPhase); }
 }
 function bind(){
@@ -3320,7 +3457,7 @@ function updFc(){
   fc.innerHTML = f ? `Staff forecast, a year out: inflation <b>${f1(f.piLo)}–${f1(f.piHi)}%</b> (most likely ${f1(f.pi)}%), output gap <b>${sgn(f.yLo)} to ${sgn(f.yHi)}</b>. The range covers 8 in 10 outcomes${DIFFICULTY[G.diff].forecast==='noisy'?'; on this difficulty the staff can also be biased':''}.${note}` : 'Hard mode: no staff forecasts. Trust your gut.';
 }
 window.bpState = () => G;
-window.BP = {get G(){return G}, set G(v){G=v}, SND, render, mugPrefs, achUnlocked, ACH, MUG_COLORS, pickX, FM_X, CB_X, initMulti, multiGoalPool, applyReshuffle, settleBudget, applyPmPlan, aiPmReview, pmState, aiFisBudget, aiIss:()=>aiIss(), lastParts, aiPmPlan, seatOf, isMulti, resolve, setupGame, extendDecision, endPlay, chainProgress, SCEN, SCEN_ORDER, KIND_OPTS, newEconomy, newPolitics, draw, pick, gauss, rng, AGENDAS, CARDS, DIFFICULTY, last, isBudget, aiMove, totals, esc, f1, f2, $};
+window.BP = {get G(){return G}, set G(v){G=v}, SND, render, mugPrefs, openDrawer, achState, nameOverride, plainTalk, achUnlocked, ACH, MUG_COLORS, pickX, FM_X, CB_X, initMulti, multiGoalPool, applyReshuffle, settleBudget, applyPmPlan, aiPmReview, pmState, aiFisBudget, aiIss:()=>aiIss(), lastParts, aiPmPlan, seatOf, isMulti, resolve, setupGame, extendDecision, endPlay, chainProgress, SCEN, SCEN_ORDER, KIND_OPTS, newEconomy, newPolitics, draw, pick, gauss, rng, AGENDAS, CARDS, DIFFICULTY, last, isBudget, aiMove, totals, esc, f1, f2, $};
 const ro = new ResizeObserver(()=>drawCharts()); ro.observe(document.body);
 if (!window.BP_ONLINE) window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 }
