@@ -241,6 +241,22 @@ details.more summary{cursor:pointer;font-size:22px;margin:8px 0}
 .pc-opt:hover,.pc-opt:focus-visible{background:#fff;outline:3px solid #e2c171}
 .pc-hang{margin:4px 18px 0;font:20px 'VT',monospace}
 .dgame{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.dgame button{font:20px 'VT',monospace;min-height:40px}#d-end{background:#9b1d26;color:#f8e8d0;border:2px solid #f0b0a0}
+
+.livedraft{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;background:#f6f1e2;border:2px solid #26231f;padding:8px 12px;margin:0 0 10px;font-family:'VT',monospace}
+.livedraft small{font:400 12px 'Silkscreen',monospace;color:#a8232b;flex-basis:100%}
+.livedraft span{font-size:22px}.livedraft b{font-weight:400;color:#a8232b}
+#o-veto{font:24px 'VT',monospace;background:#a8232b;color:#f2ecdc;border:3px solid #f2ecdc;outline:3px solid #a8232b;padding:4px 16px;margin:0 0 12px;cursor:pointer}
+#o-veto.on{background:#f2ecdc;color:#a8232b}
+.vetobanner{background:#a8232b;color:#f2ecdc;font:24px 'VT',monospace;padding:10px 14px;margin:0 0 12px;border:3px solid #f2ecdc;outline:3px solid #a8232b}
+.votestep{min-height:100vh;display:grid;place-items:center;background:repeating-linear-gradient(0deg,#3a2416 0 6px,#33200f 6px 12px);padding:20px;font-family:'VT',monospace}
+.vs-board{width:min(760px,100%);background:#1f1a14;border:6px solid #14110e;color:#f3e9d2;padding:20px 24px}
+.vs-board h2{font:400 26px 'Silkscreen',monospace;color:#f0d48a;margin:0 0 10px}
+.vs-q{font-size:28px;margin:4px 0}
+.vs-count{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.vs-count span{background:#3a332a;color:#9a9284;padding:6px 12px;font-size:22px}.vs-count span.in{background:#efe7d2;color:#26231f}
+.vs-ballot{background:#f4efe2;color:#26231f;padding:14px 16px;margin-top:10px}.vs-ballot label{font-size:22px}
+.vs-board button{font:24px 'VT',monospace;background:#9b1d26;color:#f8e8d0;border:2px solid #f0b0a0;min-height:46px;padding:0 20px;cursor:pointer}
+.votereveal div{display:flex;justify-content:space-between;font-size:22px;border-bottom:1px solid #3a332a;padding:4px 0}
+body[data-mode=paper] .votestep{margin:-14px}
 .code{font:700 44px "IBM Plex Mono",monospace;letter-spacing:.15em;margin:8px 0}
 .timer{font-variant-numeric:tabular-nums}.timer.low{color:var(--hot);font-weight:700}
 .notice{display:block;width:100%;background:#e8a33d;color:#111;padding:6px 10px;border-radius:4px;font-weight:600}
@@ -1537,7 +1553,7 @@ function scene2(cv,o){
   // flat layer
   F(folderParts('BRIEFING','#cdab64',0,12,kA(46)),{rz:7*D,x:96,y:38,id:'charts'}); A('charts',96,38,2);
   if(fm||o.seat==='pm'){ F(censureParts(o.strikes??1,kA(34)),{rz:-9*D,x:-136,y:34,id:'censure'}); A('censure',-136,34,3);
-  F(memoPileParts(o.memos??3,kA(40)),{rz:12*D,x:-70,y:30,id:'memos'}); A('memos',-70,30,3); } else if(o.seat==='cb'){ F(censureParts(o.strikes??0,kA(34)),{rz:-6*D,x:-56,y:30,id:'censure'}); A('censure',-56,30,3); }
+  F(memoPileParts(o.memos??3,kA(40)),{rz:12*D,x:-70,y:30,id:'memos'}); A('memos',-70,30,3); } else if(o.seat==='cb'){ F(censureParts(o.strikes??0,kA(30)),{rz:-10*D,x:-156,y:26,id:'censure'}); A('censure',-156,26,3); }
   F(stickyParts(o.goal||['GOAL:','JOBS','NEAR','NATURAL'],kA(56)),{rz:6*D,x:gov?76:40,y:gov?76:62,id:'goal'}); A('goal',gov?76:40,gov?76:62,1);
   if(o.pledge!==null && (fm||o.pledge)) F([(()=>{ const s=box(28,28,.5,'#f2a9c0'); const t=new Tex(28,28,'#f2a9c0',kA(60)*1.0,kA(60)*.9); t.noise(['#e594ae',null],.1,1,6); (o.pledge||['PLEDGE:','NO TAX','RISE','TO Q11']).forEach((l,i)=>t.text(l,1,(2+i*6.4)/(kA(60)*.9),'#5a1a3a')); texTop(s[0],t); return s; })()],{rz:-5*D,x:70,y:66,id:'pledge'}); A('pledge',70,66,1);
   if(o.est!==null) F(staffNoteParts(kA(80),o.est||[['GROWTH','+0.3','#2f6b45'],['INFLATION','+0.1','#a32a30'],['JOBLESS','-0.2','#2f6b45'],['DEFICIT','+0.4','#a32a30']]),{rz:-8*D,x:-92,y:78,id:'staff'}); A('staff',-92,78,1);
@@ -1554,7 +1570,7 @@ function scene2(cv,o){
     if(o.draft!==null){ F(telexParts(kA(64),o.draft||[['FM SPEND','+0.5','#a32a30'],['FM TAX','-0.5','#a32a30'],['CHAIR RATE','4.50','#253760'],['DEFICIT','4.1%','#a32a30']]),{rz:9*D,x:-128,y:44,id:'peek'}); A('peek',-128,44,1); } }
   else if(fm){ Tl(heroBoxParts(kA(112),o.levers||[['SPENDING',.6],['INVEST',.75],['TRANSFER',.5],['INC TAX',.35],['CORP TAX',.5],['SALES TAX',.5]],o.lid),{x:-6,y:116,sc:1.42,id:'decide'}); A('decide',-6,116,32); }
   else { F(openLedgerParts(kA(112),o.hist||[['Q3','3.00'],['Q4','3.25'],['Q5','3.50'],['Q6','3.75'],['Q7','4.00'],['Q8','4.00'],['Q9','4.25'],['Q10','4.25']],o.from||'4.25%',o.to||'4.50%',o.qn),{x:-6,y:112,sc:1.5,id:'decide'},.12); A('decide',-6,112,6);
-    if(o.draft!==null) { F(telexParts(kA(64),o.draft||[['SPENDING','+0.5','#a32a30'],['INVEST','+0.3','#a32a30'],['INC TAX','-0.5','#a32a30'],['SALES TAX','0.0','#5a554b'],['DEFICIT','4.1%','#a32a30']]),{rz:9*D,x:-128,y:44,id:'peek'}); A('peek',-128,44,1); } }
+    if(o.draft!==null) { F(telexParts(kA(44),o.draft||[['SPENDING','+0.5','#a32a30'],['INVEST','+0.3','#a32a30'],['INC TAX','-0.5','#a32a30'],['SALES TAX','0.0','#5a554b'],['DEFICIT','4.1%','#a32a30']]),{rz:-5*D,x:-46,y:40,id:'peek'}); A('peek',-46,40,1); } }
   const sx=fm?62:o.seat==='pm'?104:98; Tl(waxSetParts(kA(104)),{rz:-14*D,x:sx,y:100,id:'seal'}); A('seal',sx,100,14);
   Tl(timerParts(o.left??(o.total??300),o.total??300,kA(64),o.clockLabel),{...wr,id:'watch'},.22); A('watch',wr.x,wr.y,4);
   Tl(tickerParts(kA(130),o.score??-75.9,o.delta??2.1),{rz:-10*D,x:160,y:132,id:'ticker'}); A('ticker',160,132,40);
@@ -2169,7 +2185,7 @@ function vPM(){
     ${Object.entries(PRIOS).filter(([k])=>k!=='notax'||G.qn%6===5).map(([k,v])=>`<label><input type="radio" name="prio" value="${k}"> ${esc(v.t)}</label>`).join('')}
     <p class="note">If ${esc(fmName)} delivers, their trust in your office rises 12; if not, it falls 15. Below 30, lawmakers vote on them.</p></fieldset>`
     : `<p>Current priority through Q${pm.prio.due}: <b>${esc(PRIOS[pm.prio.id].t)}</b></p>`;
-  const fmVote = pm.votePending ? `<fieldset class="choice"><legend>Confidence vote on the finance minister: how does your party vote?</legend>
+  const fmVote = pm.votePending && !BALLOT() ? `<fieldset class="choice"><legend>Confidence vote on the finance minister: how does your party vote?</legend>
     <label><input type="radio" name="fmwhip" value="for"> Back ${esc(fmName)}</label><label><input type="radio" name="fmwhip" value="against"> Vote them out <small>A second lost vote removes them</small></label></fieldset>` : '';
   return `<section class="desk"><h2>${deskTitle('pm')} ${isBudget()?'<em>Budget quarter</em>':''}</h2>
     <p class="sub">You lead the ${esc(typeParty(pmType()))} government. ${esc(fmName)} runs the budget; you set priorities, answer event cards, whip votes${isBudget()?', and review the budget before lawmakers see it':''}.</p>
@@ -2178,13 +2194,14 @@ function vPM(){
 }
 function aiPmPlan(){ const c=CARDS[G.card], r=last(G.E), P=G.E.P, faith=G.scen?Math.min(.25,P.C0-.15):.25; return {choice: c.choice ? (c.choice.aiPick||'b') : null, whip: G.pol.votePending ? ((r.C<faith && (r.pi>P.tgt+1.5 || r.i>P.rs+P.tgt)) ? 'against' : 'for') : null, fmWhip:null, prio:null, ai:true}; }
 function vFM(){ return vFiscal(); }
+const BALLOT = () => !!(NETON() && isMulti());
 function lockPM(){
   const c=CARDS[G.card]; let choice=null;
   if (c.choice){ const ch=document.querySelector('input[name=ch]:checked'); if(!ch){ $('#err').textContent='Choose how to respond to the '+c.name+' first.'; return; } choice=ch.value; }
-  let whip=null; if (G.pol.votePending){ whip=readWhip(); if(!whip){ $('#err').textContent='Decide how your party votes on the central bank chief.'; return; } }
-  let fmWhip=null; if (pmState().votePending){ const w=document.querySelector('input[name=fmwhip]:checked'); if(!w){ $('#err').textContent='Decide how your party votes on the finance minister.'; return; } fmWhip=w.value; }
+  let whip=null; if (G.pol.votePending && !BALLOT()){ whip=readWhip(); if(!whip){ $('#err').textContent='Decide how your party votes on the central bank chief.'; return; } }
+  let fmWhip=null; if (pmState().votePending && !BALLOT()){ const w=document.querySelector('input[name=fmwhip]:checked'); if(!w){ $('#err').textContent='Decide how your party votes on the finance minister.'; return; } fmWhip=w.value; }
   let prio=null; if (!pmState().prio){ const p=document.querySelector('input[name=prio]:checked'); if(!p){ $('#err').textContent='Set a priority for the finance minister.'; return; } prio=p.value; }
-  readMand('fiscal'); readRot('pm');
+  readMand('fiscal'); if (!BALLOT()) readRot('pm');
   G.pmPlan = {choice, whip, fmWhip, prio, mandF:G.mand?G.mand.fiscal:null, rotIn:(G.rotIn||{}).pm||null};
   applyPmPlan(G.pmPlan);
   if (NETON()) return NET.pmDone(G.pmPlan);
@@ -2227,8 +2244,8 @@ function lockPMR(){
 }
 function lockOppMulti(){
   const a=document.querySelector('input[name=opp]:checked'); if(!a){ $('#err').textContent='Pick an opposition action.'; return; }
-  let w=null; if (G.pol.votePending){ w=readWhip(); if(!w){ $('#err').textContent='Decide how your party votes on the central bank chief.'; return; } }
-  G.oppAction=a.value; G.oppBloc=$('#oppbloc')?.value||'workers'; G.oppWhip=w; readRot('opp');
+  let w=null; if (G.pol.votePending && !BALLOT()){ w=readWhip(); if(!w){ $('#err').textContent='Decide how your party votes on the central bank chief.'; return; } }
+  G.oppAction=a.value; G.oppBloc=$('#oppbloc')?.value||'workers'; G.oppWhip=w; if (!BALLOT()) readRot('opp');
   if (G.qn%4===0){ const sel=n=>[...document.querySelectorAll(`input[name=${n}]:checked`)].map(e=>e.value).slice(0,3); const auto=pickQs(), fill=(a,b)=>a.concat(b.filter(x=>!a.includes(x))).slice(0,3); G.oppQs={fm:fill(sel('oq_fm'),auto.fm), cb:fill(sel('oq_cb'),auto.cb)}; }
   if (NETON()) return NET.oppDone({oppAction:G.oppAction, oppBloc:G.oppBloc, oppWhip:w, oppQs:G.oppQs||null, rot:(G.rotIn||{}).opp||null});
   nextSeat('opp');
@@ -2716,14 +2733,16 @@ function passBudget(m){
 function halfMove(m,p){ const lp=lastParts(p), b0={...lp, tax:p.tax, base:p.base, inv:p.inv, tr:p.tr||0}, out={...m}; for (const k of FKEYS) if (m[k]!=null) out[k]=b0[k]+(m[k]-b0[k])/2; return out; }
 function readWhip(){ const w=document.querySelector('input[name=whip]:checked'); return w?w.value:null; }
 function lockFiscal(){
-  if (isMulti()) readRot('fm');
+  if (isMulti() && !BALLOT()) readRot('fm');
+  if (BALLOT() && window.NET && NET.vetoBlocks && NET.vetoBlocks()){ $('#err').textContent='The prime minister stamped VETO on your draft. Change it before you seal.'; return; }
   const c=CARDS[G.card], hp=humanPM();
   if (c.choice && !hp){ const ch=document.querySelector('input[name=ch]:checked'); if(!ch){ $('#err').textContent='Choose how to respond to the '+c.name+' first.'; return; } G.choice=ch.value; } else if (!hp) G.choice=null;
-  if (G.pol.votePending && !hp){ G.whip=readWhip(); if(!G.whip){ $('#err').textContent='Advise the prime minister on the vote on the central bank chief.'; return; } }
+  if (G.pol.votePending && !hp && !BALLOT()){ G.whip=readWhip(); if(!G.whip){ $('#err').textContent='Advise the prime minister on the vote on the central bank chief.'; return; } }
   G.iss = document.querySelector('input[name=iss]:checked')?.value || G.iss || 'bal';
   readPledge('fiscal'); readMand('fiscal');
   { const je=readFmJoint(); if (je){ $('#err').textContent=je; return; } }
   const prop = readFiscal(), budget = isBudget() || G.emPkg;
+  if (budget && hp && BALLOT()){ settleBudget(prop, 'ok'); return NET.fmDone(); }
   if (budget && hp){ G.fmProp=prop; if (NETON()) return NET.fmDone(); return nextSeat('fm'); }
   settleBudget(prop, budget ? aiPmReview(prop) : 'ok');
   if (isMulti()){ if (NETON()) return NET.fmDone(); return nextSeat('fm'); }
@@ -3022,7 +3041,7 @@ function pollBox(full){
   <p class="note">${pol.humanOpp?`Opposition: ${esc(typeParty(pol.opp))}, led by ${esc(pName(seatOf('opp')))}.`:`Opposition: ${esc(typeParty(pol.opp))} (${esc(OPPOSITION[pol.opp].n.toLowerCase())}). ${esc(OPPOSITION[pol.opp].d)}`}</p></div>`;
 }
 function whipBox(){
-  if (!G.pol.votePending) return '';
+  if (!G.pol.votePending || BALLOT()) return '';
   const adv = !isMulti() || (G.seat==='fm');
   return `<fieldset class="choice"><legend>Confidence vote on the central bank chief: ${adv&&!humanPM()?'your advice to the prime minister':'how does your party vote?'}</legend>${adv&&!humanPM()?`<p class="note">The prime minister follows your advice if their trust in you is 50 or more (now ${Math.round(pmState().trust)}).</p>`:''}
     <p class="note">${esc(G.pol.voteReason)}. Sealed until next quarter's paper.</p>
@@ -3561,7 +3580,8 @@ function bindDesk(){
 }
 
 function deskShell(who, decide, charts, action, fiscalPolls){
-  if (isMulti() && rotOn()) decide = rotBallot(rotSeat()) + decide;
+  if (isMulti() && rotOn() && !BALLOT()) decide = rotBallot(rotSeat()) + decide;
+  if (NETON()) decide = `<div id="o-livebox"></div>` + decide;
   const key=`${G.qn}-${G.phase}-${G.seat||''}`; if (key!==deskKey){ deskKey=key; deskTab='decide'; deskView='desk'; }
   const tab=(t,l)=>`<button role="tab" data-t="${t}" aria-selected="${deskTab===t}">${l}</button>`;
   const news=(G.news||[]).slice(0,4).map(n=>`<h4>${esc(n.h)}</h4>${n.s?`<p class="note">${esc(n.s)}</p>`:''}`).join('');
@@ -3897,7 +3917,7 @@ function bind(){
   if ($('#rp-q')) $('#rp-q').onchange=e=>{ G.rq=+e.target.value; render(); };
   on('again', ()=>{ if (window.NET) return NET.toLobby(); const pr=G.profile, df=G.diff, md=G.mode; G=fresh(); G.profile=pr; G.diff=df; G.mode=md; render(); });
   for (const el of document.querySelectorAll('input[type=range]')){
-    const upd=()=>{ $('#'+el.id+'-o').textContent=f2(+el.value)+'%'; updFc(); };
+    const upd=()=>{ $('#'+el.id+'-o').textContent=f2(+el.value)+'%'; updFc(); if (window.NET && NET.draftChanged) NET.draftChanged(); };
     el.oninput=upd;
   }
   for (const el of document.querySelectorAll('input[name=ch],input[name=qe]')) el.onchange=()=>{ if (el.name==='ch'){ G.choice=el.value; G.choiceQ=G.qn; } updFc(); };
@@ -3917,7 +3937,7 @@ function updFc(){
   fc.innerHTML = f ? `Staff forecast, a year out: inflation <b>${f1(f.piLo)}–${f1(f.piHi)}%</b> (most likely ${f1(f.pi)}%), output gap <b>${sgn(f.yLo)} to ${sgn(f.yHi)}</b>. The range covers 8 in 10 outcomes${DIFFICULTY[G.diff].forecast==='noisy'?'; on this difficulty the staff can also be biased':''}.${note}` : 'Hard mode: no staff forecasts. Trust your gut.';
 }
 window.bpState = () => G;
-window.BP = {get G(){return G}, set G(v){G=v}, autoCB, rotOn, SND, render, mugPrefs, openDrawer, achState, nameOverride, plainTalk, achUnlocked, ACH, MUG_COLORS, pickX, FM_X, CB_X, initMulti, multiGoalPool, applyReshuffle, settleBudget, applyPmPlan, aiPmReview, pmState, aiFisBudget, aiIss:()=>aiIss(), lastParts, aiPmPlan, seatOf, isMulti, resolve, setupGame, extendDecision, endPlay, chainProgress, SCEN, SCEN_ORDER, KIND_OPTS, newEconomy, newPolitics, draw, pick, gauss, rng, AGENDAS, CARDS, DIFFICULTY, last, isBudget, aiMove, totals, esc, f1, f2, $};
+window.BP = {get G(){return G}, set G(v){G=v}, rotBallot, readRot, drawDeskArt:()=>{ artCache.key=null; drawDeskArt(); }, readFiscal, sgn, f1, f2, autoCB, rotOn, SND, render, mugPrefs, openDrawer, achState, nameOverride, plainTalk, achUnlocked, ACH, MUG_COLORS, pickX, FM_X, CB_X, initMulti, multiGoalPool, applyReshuffle, settleBudget, applyPmPlan, aiPmReview, pmState, aiFisBudget, aiIss:()=>aiIss(), lastParts, aiPmPlan, seatOf, isMulti, resolve, setupGame, extendDecision, endPlay, chainProgress, SCEN, SCEN_ORDER, KIND_OPTS, newEconomy, newPolitics, draw, pick, gauss, rng, AGENDAS, CARDS, DIFFICULTY, last, isBudget, aiMove, totals, esc, f1, f2, $};
 const ro = new ResizeObserver(()=>drawCharts()); ro.observe(document.body);
 if (!window.BP_ONLINE) window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 }

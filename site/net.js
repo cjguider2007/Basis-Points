@@ -12,6 +12,7 @@ const FIREBASE_CONFIG = {
   appId: "1:821864032919:web:36853b7102bec6711b97d2"
 };
 const TURN_MS = 5*60*1000, GRACE_MS = 3000;
+const QMS = () => { const c=gdoc&&gdoc.clock; return c===0 ? 24*3600*1000 : (c||TURN_MS); };   // the host's quarter clock; 0 = off
 const ROLE_NAME = {fiscal:'Finance Minister', cb:'Central bank', pm:'Prime Minister', fm:'Finance Minister', opp:'Opposition Leader', fmout:'Former finance minister', pending:'Awaiting a cabinet post'};
 const PROFILE_NAME = {emerging:'Republic of Volatilia (small emerging)', mid:'Grand Duchy of Basispointe (mid-size advanced)', large:'Federation of Printmoria (large reserve currency)'};
 
@@ -35,6 +36,10 @@ function firebaseBackend(){
     },
     async createMove(id, mid, obj){ await F.setDoc(F.doc(db,'games',id,'moves',mid), obj); }, // rules allow create only, so a second writer is refused
     async getMove(id, mid){ try { const s=await F.getDoc(F.doc(db,'games',id,'moves',mid)); return s.exists()?s.data():null; } catch(e){ return null; } },
+    async setDraft(id, r, obj){ await F.setDoc(F.doc(db,'games',id,'drafts',r), obj); },
+    watchDraft(id, r, cb){ return F.onSnapshot(F.doc(db,'games',id,'drafts',r), s=>cb(s.exists()?s.data():null), ()=>{}); },
+    async castBallot(id, q, uid, obj){ await F.setDoc(F.doc(db,'games',id,'ballots',`${q}_${uid}`), obj); },
+    async getBallot(id, q, uid){ try { const s=await F.getDoc(F.doc(db,'games',id,'ballots',`${q}_${uid}`)); return s.exists()?s.data():null; } catch(e){ return null; } },
     async setSecret(id, uid, obj){ await F.setDoc(F.doc(db,'games',id,'secrets',uid), obj); },
     async getSecret(id, uid){ try { const s=await F.getDoc(F.doc(db,'games',id,'secrets',uid)); return s.exists()?s.data():null; } catch(e){ return null; } },
     async saveResult(uid, gid, rec, name){
@@ -70,6 +75,10 @@ function mockBackend(user){
     async publish(id,ver,f){ try { await api('cas',{k:'games/'+id, ver, f}); } catch(e){ throw new Error('stale'); } },
     async createMove(id,mid,obj){ const d=await get('games/'+id), role=mid.split('_')[1]; const vals=Object.values(d.roles), mine=d.roles[user.uid], ok = mine===role || (role==='pmr'&&mine==='pm') || (role==='fm'&&mine==='pm'&&!vals.includes('fm')) || (role==='fm'&&!vals.includes('fm')&&!vals.includes('pm')) || (role==='cb'&&!vals.includes('cb')&&d.uids.includes(user.uid)); if (!ok && Date.now()<=d.deadline) throw new Error('denied'); await api('create',{k:`games/${id}/moves/${mid}`, v:obj}); },
     async getMove(id,mid){ const m=await get(`games/${id}/moves/${mid}`); if (!m || !(await canReadMove(id,mid,m))) return null; return m; },
+    async setDraft(id,r,obj){ const d=await get('games/'+id); if (d.roles[user.uid]!==r) throw new Error('denied'); await api('put',{k:`games/${id}/drafts/${r}`, v:obj}); },
+    watchDraft(id,r,cb){ let last='', on=true; const poll=async()=>{ if(!on) return; try { const d=await get('games/'+id); const mine=d.roles[user.uid]; if (!(['fm','fiscal'].includes(mine) && r==='cb')){ const v=await get(`games/${id}/drafts/${r}`); const s=JSON.stringify(v); if (s!==last){ last=s; cb(v); } } } catch(e){} setTimeout(poll, 400); }; poll(); return ()=>{ on=false; }; },
+    async castBallot(id,q,uid,obj){ if (uid!==user.uid) throw new Error('denied'); await api('create',{k:`games/${id}/ballots/${q}_${uid}`, v:obj}); },
+    async getBallot(id,q,uid){ const b=await get(`games/${id}/ballots/${q}_${uid}`); if (!b) return null; if (uid===user.uid) return b; const d=await get('games/'+id); if (d.status==='ended' || Date.now()>d.deadline) return b; for (const u of d.uids) if (!(await get(`games/${id}/ballots/${q}_${u}`))) return null; return b; },
     async setSecret(id,uid,obj){ if (uid!==user.uid) throw new Error('denied'); await api('create',{k:`games/${id}/secrets/${uid}`, v:obj}); },
     async getSecret(id,uid){ const s=await get(`games/${id}/secrets/${uid}`); if (!s) return null; if (uid!==user.uid && (await get('games/'+id)).status!=='ended') return null; return s; },
     async saveResult(uid,gid,rec,name){ try { await api('create',{k:`users/${uid}/games/${gid}`, v:rec}); } catch(e){ return; } await api('put',{k:'users/'+uid, v:bumpStats((await get('users/'+uid))||{}, rec, name)}); },
@@ -122,7 +131,7 @@ async function createGame(o){
   const np=+o.np||2, seats=['pm','fm','cb','opp'].slice(0,np);
   const myRole = np>2 ? (rl==='random' ? cryptoPick(seats) : rl==='cb' ? 'cb' : 'pm') : (rl==='random' ? cryptoPick(['fiscal','cb']) : rl);
   const id=randomId(), code=randomCode();
-  await B.createGame(id, {code, status:'lobby', hostUid:me.uid, uids:[me.uid], roles:{[me.uid]:myRole}, names:{[me.uid]:me.name}, profile:pr, diff:df, kind, np, ver:0, q:0, state:'', fiscalLockedQ:0, budget:'', deadline:0, created:Date.now()});
+  await B.createGame(id, {code, status:'lobby', hostUid:me.uid, uids:[me.uid], roles:{[me.uid]:myRole}, names:{[me.uid]:me.name}, profile:pr, diff:df, kind, np, len:o.len||0, clock:o.clock??TURN_MS, ver:0, q:0, state:'', fiscalLockedQ:0, budget:'', deadline:0, created:Date.now()});
   openGame(id);
 }
 function startSolo(o){
@@ -132,7 +141,7 @@ function startSolo(o){
   solo=true; local=false; endReady=false; saved=false; notice='';
   setG({seed: crypto.getRandomValues(new Uint32Array(1))[0]||1});
   const g = BP.setupGame({mode:md, profile:o.profile, diff:o.diff, kind, seed:G().seed, chainProg: kind==='chain' ? BP.chainProgress() : null});
-  g.soloId=randomId(); if (o.tut){ g.tut=1; g.tutStep=0; }
+  g.soloId=randomId(); if (o.tut){ g.tut=1; g.tutStep=0; } if (o.len && (kind==='standard'||!kind)) g.len=o.len;
   g.agenda = {fiscal:cryptoPick(BP.AGENDAS.fiscal).id, cb:cryptoPick(BP.AGENDAS.cb).id};
   g.news[0].s += ` You run the ${ROLE_NAME[r]}; an AI runs the ${ROLE_NAME[r==='fiscal'?'cb':'fiscal']}. No clock in solo games.`;
   g.phase = g.chain&&g.chain.inherit ? 'interlude' : md==='soloC'?'agenda-cb':'agenda-fiscal';
@@ -181,18 +190,18 @@ async function startAsHost(){
   setG({seed: crypto.getRandomValues(new Uint32Array(1))[0]||1});
   const np=d.np||2;
   const g = BP.setupGame({mode:np>2?'multi':'duo', profile:d.profile, diff:d.diff, kind:d.kind||'standard', seed:G().seed});
-  g.online=true;
+  g.online=true; if (d.len && (d.kind||'standard')==='standard') g.len=d.len;
   if (np>2){
     const byRole=r=>d.uids.find(u=>d.roles[u]===r);
     BP.initMulti(np, ['pm','fm','cb','opp'].slice(0,np).map(r=>d.names[byRole(r)]));
     g.multi.players.forEach(pl=>{ pl.uid=byRole(pl.role); });
-    g.news[0].s = g.multi.players.map(pl=>`${pl.name}: ${ROLE_NAME[pl.role]}`).join('; ')+'. '+g.news[0].s+' Each turn has a 5-minute clock.';
+    g.news[0].s = g.multi.players.map(pl=>`${pl.name}: ${ROLE_NAME[pl.role]}`).join('; ')+'. '+g.news[0].s+(d.clock===0?' No clock: the quarter waits for everyone.':` Each quarter has a ${Math.round((d.clock||TURN_MS)/60000)}-minute clock.`);
   } else {
     const fN=d.names[d.uids.find(u=>d.roles[u]==='fiscal')], cN=d.names[d.uids.find(u=>d.roles[u]==='cb')];
-    g.news[0].s = `${fN} is finance minister; ${cN} runs the central bank. ` + g.news[0].s + ' Each turn has a 5-minute clock.';
+    g.news[0].s = `${fN} is finance minister; ${cN} runs the central bank. ` + g.news[0].s + (d.clock===0?' No clock: the quarter waits for both desks.':` Each quarter has a ${Math.round((d.clock||TURN_MS)/60000)}-minute clock.`);
   }
   g.phase='front';
-  try { await B.publish(gid, 0, {state:publicState(), ver:1, q:1, phase:'front', status:'playing', fiscalLockedQ:0, pmLockedQ:0, fmLockedQ:0, oppLockedQ:0, budget:'', deadline:Date.now()+TURN_MS}); } catch(e){ /* the other tab started it */ }
+  try { await B.publish(gid, 0, {state:publicState(), ver:1, q:1, phase:'front', status:'playing', fiscalLockedQ:0, pmLockedQ:0, fmLockedQ:0, oppLockedQ:0, cbLockedQ:0, budget:'', deadline:Date.now()+QMS()}); } catch(e){ /* the other tab started it */ }
 }
 async function ensureAgenda(){
   if (myAgenda) return;
@@ -228,6 +237,7 @@ async function onGame(d){
   }
   if (G() && G().phase==='extend'){ if (gdoc.uids.every(u=>gdoc[`ext_${u}`]!=null)) decideExtend(false); return render(); }
   if (applyLock()) render();
+  else if (isMG() && G() && G().phase==='mvote'){ const g=G(), pl=g.multi.players.filter(p=>p.uid); if (pl.every(p=>gdoc[`voted_${g.qn}_${p.uid}`])) fetchReveal(); render(); }
   else if (isMG() && G() && G().multi && ['front','wait'].includes(G().phase)){ const sg=mStage(G(),gdoc).stage; if (sg!==lastStage){ lastStage=sg; render(); } else updTimer(); }
   else updTimer();
 }
@@ -237,23 +247,25 @@ async function rejoinPhase(g){
   if (isMG()){ if (g.qn===1 && !seen) return 'm-myagenda'; if (mMyLocked(g)) return 'wait'; return g.phase; }
   if (g.qn===1 && !seen) return 'agenda-'+role();
   if (role()==='fiscal' && gdoc.fiscalLockedQ===g.qn) return 'wait';
+  if (role()==='cb' && gdoc.cbLockedQ===g.qn) return 'wait';
   return g.phase;
 }
 function applyLock(){ // central bank: the finance minister has moved, so open the desk
   if (isMG()) return mApply();
-  const g=G(); if (!g || role()!=='cb' || g.phase!=='front' || gdoc.fiscalLockedQ!==g.qn) return false;
-  if (gdoc.budget){ const b=JSON.parse(gdoc.budget); Object.assign(g, b); g.phase='budget'; } else g.phase='cb';
-  return true;
+  return false; // simultaneous turns: the central bank opens its own desk from the paper
 }
 
 /* ---------- 3-4 players online ---------- */
 // stages each quarter: prime minister -> finance minister -> (budget review by the PM) -> opposition -> central bank
 function mStage(g, d){
-  const q=g.qn, has=r=>g.multi.players.some(p=>p.role===r), humanPM=has('pm'), humanFM=has('fm'), humanOpp=has('opp');
-  const pmDone = !humanPM || d.pmLockedQ===q, fmDone = d.fmLockedQ===q, pmrDone = d.reviewQ!==q || d.pmrLockedQ===q, oppDone = !humanOpp || d.oppLockedQ===q;
-  return {q, humanPM, humanFM, humanOpp, pmDone, fmDone, pmrDone, oppDone, stage: !pmDone ? 'pm' : !fmDone ? 'fm' : !pmrDone ? 'pmr' : !oppDone ? 'opp' : 'cb'};
+  const q=g.qn, has=r=>g.multi.players.some(p=>p.role===r), humanPM=has('pm'), humanFM=has('fm'), humanOpp=has('opp'), humanCB=has('cb');
+  const pmDone = !humanPM || d.pmLockedQ===q, fmDone = d.fmLockedQ===q, pmrDone = true, oppDone = !humanOpp || d.oppLockedQ===q, cbDone = d.cbLockedQ===q;
+  const voteDue = mVoteDue(g), voted = !voteDue || g.multi.players.every(p=>!p.uid || d[`voted_${q}_${p.uid}`]);
+  return {q, humanPM, humanFM, humanOpp, humanCB, pmDone, fmDone, pmrDone, oppDone, cbDone, voteDue, voted, stage: !voted ? 'vote' : (pmDone && fmDone && oppDone) ? 'cb' : 'desks'};
 }
-function mMyLocked(g){ const st=mStage(g,gdoc), r=role(); return (r==='pm' && st.stage!=='pm' && st.stage!=='pmr') || (r==='fm'&&st.fmDone) || (r==='opp'&&gdoc.oppLockedQ===g.qn); }
+function mVoteDue(g){ try { return !!((g.pol && g.pol.votePending && !g.pol.cbOut) || (g.pm && g.pm.votePending)); } catch(e){ return false; } }
+function mLockedKey(r){ return {pm:'pmLockedQ', fm:'fmLockedQ', opp:'oppLockedQ', cb:'cbLockedQ'}[r]; }
+function mMyLocked(g){ const r=role(); return !!(r && gdoc[mLockedKey(r)]===g.qn); }
 let mFetching=false;
 function mFinal(g){ return {rot:(g.rotIn||{}).fm||null, fiscalMove:g.fiscalMove, prop:g.fmProp||null, choice:g.choice, whip:g.whip, fmWhip:g.fmWhip||null, iss:g.iss, pend:{fiscal:(g.pend||{}).fiscal||null}, emPkg:!!g.emPkg, passShare:g.passShare??null, passApplied:!!g.passApplied, budgetNews:g.budgetNews||null, budgetSub:g.budgetSub||'', pmAct:g.pmAct||null, seed:g.seed, pol:g.pol, pm:g.pm, mandF:g.mand?g.mand.fiscal:null, x:P().pickX(g,P().FM_X)}; }
 function mPatch(){ return JSON.stringify(mFinal(G())); }
@@ -262,16 +274,12 @@ const pubBudget = g => (P().isBudget() || g.emPkg) ? JSON.stringify({fiscalMove:
 function mApply(){
   const g=G(); if (!g || !g.multi || !['front','wait'].includes(g.phase)) return false;
   const st=mStage(g,gdoc), r=role(), q=g.qn;
-  if (r==='fm' && st.stage==='fm'){
+  if (false){
     if (st.humanPM && !g.pmPlan){ if (!mFetching){ mFetching=true; B.getMove(gid, `${q}_pm`).then(mv=>{ mFetching=false; const gg=G(); if (mv && gg && gg.qn===q && ['front','wait'].includes(gg.phase)){ gg.pmPlan=JSON.parse(mv.data); P().applyPmPlan(gg.pmPlan); gg.seat='fm'; gg.phase='mdesk'; render(); } }); } return false; }
     if (!st.humanPM && !g.pmPlan){ g.pmPlan=P().aiPmPlan(); P().applyPmPlan(g.pmPlan); }
     g.seat='fm'; g.phase='mdesk'; return true;
   }
-  if (r==='pm' && st.stage==='pmr'){
-    if (!mFetching){ mFetching=true; B.getMove(gid, `${q}_fm`).then(mv=>{ mFetching=false; const gg=G(); if (mv && gg && gg.qn===q && ['front','wait'].includes(gg.phase)){ mTake(gg, JSON.parse(mv.data)); gg.seat='pmr'; gg.phase='mdesk'; render(); } }); }
-    return false;
-  }
-  if (r==='cb' && st.stage==='fm' && !st.humanFM && !st.humanPM && !mFetching){ // nobody to write the budget: the civil service does it
+  if (r==='cb' && !st.fmDone && !st.humanFM && !st.humanPM && !mFetching){ // nobody to write the budget: the civil service does it
     mFetching=true; const gg=adopt(gdoc.state); const keep=G(); setG(gg); P().applyPmPlan(P().aiPmPlan()); aiFmMove(gg, false); const data=mPatch(), pub=pubBudget(gg); setG(keep);
     B.createMove(gid, `${q}_fm`, {by:me.uid, role:'fm', q, data, at:Date.now(), auto:true}).then(()=>B.updateGame(gid, {fmLockedQ:q, budget:pub})).catch(()=>{}).finally(()=>{ mFetching=false; });
     return false;
@@ -282,15 +290,11 @@ function mApply(){
     B.createMove(gid, `${q}_cb`, {by:me.uid, role:'cb', q, data:JSON.stringify(cb), at:Date.now(), auto:true}).then(()=>resolveQuarter(cb)).catch(e=>console.warn(e)).finally(()=>{ mFetching=false; busy=false; });
     return false;
   }
-  if (r==='cb' && st.stage==='cb'){
-    if (gdoc.budget){ const b=JSON.parse(gdoc.budget); Object.assign(g, b); g.phase='budget'; } else g.phase='cb';
-    return true;
-  }
   return false;
 }
 async function lockStep(key, data, fields, msg){
   const g=G(); if (busy) return; busy=true;
-  try { await B.createMove(gid, `${g.qn}_${key}`, {by:me.uid, role:key, q:g.qn, data, at:Date.now()}); await B.updateGame(gid, {...fields, deadline:Date.now()+TURN_MS}); g.phase='wait'; }
+  try { await B.createMove(gid, `${g.qn}_${key}`, {by:me.uid, role:key, q:g.qn, data, at:Date.now()}); await B.updateGame(gid, {...fields}); g.phase='wait'; }
   catch(e){ notice=msg; console.warn(e); }
   busy=false; render();
 }
@@ -303,7 +307,7 @@ function aiFmMove(g, review){
 async function pmDone(plan){
   const g=G(), q=g.qn, st=mStage(g,gdoc);
   if (!st.humanFM){ // no finance minister: write the civil-service budget now
-    const review = P().isBudget(); aiFmMove(g, review);
+    const review = false; aiFmMove(g, false);
     if (busy) return; busy=true;
     try {
       await B.createMove(gid, `${q}_pm`, {by:me.uid, role:'pm', q, data:JSON.stringify(plan), at:Date.now()});
@@ -322,7 +326,7 @@ async function fmDone(){
 async function pmrDone(){ const g=G(); return lockStep('pmr', mPatch(), {pmrLockedQ:g.qn, budget:pubBudget(g)}, 'Your decision could not be sent (the clock may have run out).'); }
 async function oppDone(o){ return lockStep('opp', JSON.stringify(o), {oppLockedQ:G().qn}, 'Your move could not be sent (the clock may have run out).'); }
 async function mResolve(cb){
-  const d=gdoc, q=JSON.parse(d.state).qn;
+  const d=gdoc, q=JSON.parse(d.state).qn; { const g0=adopt(d.state), st=mStage(g0,d); if (!(st.pmDone && st.fmDone && st.oppDone) && Date.now()<d.deadline+GRACE_MS){ setTimeout(()=>{ if (gdoc && JSON.parse(gdoc.state).qn===q) mResolve(cb); }, 1200); return; } }
   const fmv = (d.reviewQ===q ? await B.getMove(gid, `${q}_pmr`) : null) || await B.getMove(gid, `${q}_fm`);
   if (!fmv){ setTimeout(()=>mResolve(cb), 1500); return; }
   const g=adopt(d.state); setG(g);
@@ -332,7 +336,14 @@ async function mResolve(cb){
   let rotIn=null; if (P().rotOn && (()=>{ const gg=G(); return gg.multi && gg.multi.n>=3; })()){ try { const pmv=g.multi.players.some(p=>p.role==='pm') ? await B.getMove(gid, `${q}_pm`) : null, fm2=d.reviewQ===q ? await B.getMove(gid, `${q}_fm`) : fmv;
     rotIn={pm:pmv?(JSON.parse(pmv.data).rotIn||null):null, fm:fm2?(JSON.parse(fm2.data).rot||null):null, opp:o.rot||null, cb:cb.rot||null}; } catch(e){ console.warn(e); } }
   mTake(g, f); g.fmProp=null; g.rotIn=rotIn;
-  Object.assign(g, {oppAction:o.oppAction||null, oppBloc:o.oppBloc||null, oppWhip:o.oppWhip||null, oppQs:o.oppQs||null}, cb.x||{});
+  try { const pmv=g.multi.players.some(p=>p.role==='pm') ? await B.getMove(gid, `${q}_pm`) : null; if (pmv){ const plan=JSON.parse(pmv.data); g.pmPlan=plan; P().applyPmPlan(plan); } } catch(e){ console.warn(e); }
+  try { if (mVoteDue(g)){ const bal={}; for (const pl of g.multi.players){ if (!pl.uid) continue; const b=await B.getBallot(gid, q, pl.uid); if (b) bal[pl.role]=b; }
+      const w=v=>v==='remove'?'against':v==='keep'?'for':null, gov=bal.pm||bal.fm;
+      if (g.pol.votePending){ g.whip = w(gov&&gov.cbv) || g.whip || 'for'; g.oppWhip = w(bal.opp&&bal.opp.cbv) || g.oppWhip || null; }
+      if (g.pm && g.pm.votePending){ g.fmWhip = w(bal.pm&&bal.pm.fmv) || g.fmWhip || 'for'; }
+      if (P().rotOn && g.multi.n>=3){ g.rotIn = {}; for (const [r,b] of Object.entries(bal)) if (b.rot) g.rotIn[r]=b.rot; }
+      g.ballots = Object.fromEntries(Object.entries(bal).map(([r,b])=>[r,{cbv:b.cbv||null, fmv:b.fmv||null}])); } } catch(e){ console.warn(e); }
+  Object.assign(g, {oppAction:o.oppAction||null, oppBloc:o.oppBloc||null, oppWhip:o.oppWhip||g.oppWhip||null, oppQs:o.oppQs||null}, cb.x||{});
   g.pend={...g.pend, cb:cb.pend}; g.lolr=cb.lolr; g.qe=cb.qe; g.breakPeg=!!cb.breakPeg;
   if (g.mand && cb.mandC) g.mand.cb=cb.mandC;
   P().resolve({...g.fiscalMove, i:cb.i});
@@ -378,12 +389,84 @@ async function mDefaults(){
   } catch(e){ /* someone else moved first */ } finally { if (!resolved) setG(keep); }
 }
 function mFrontGo(){
-  const g=G(), st=mStage(g,gdoc), r=role();
-  if (r==='pm' && st.stage==='pm') return `<button id="go-f">Your turn: open the Prime Minister's desk</button>`;
-  if (r==='opp' && gdoc.oppLockedQ!==g.qn && st.humanOpp) return `<button id="go-f">Your turn: open the Opposition desk</button>`;
-  const waitFor = {pm:'the prime minister', fm:'the finance minister', pmr:'the prime minister to review the budget', opp:'the opposition', cb:'the central bank'}[st.stage];
-  return `<span class="note">Waiting for ${waitFor}. Your desk opens when it's your turn.</span>`;
+  const g=G(), st=mStage(g,gdoc), r=role(), q=g.qn;
+  if (st.voteDue && !gdoc[`voted_${q}_${me.uid}`]) return `<button id="o-tovote">Parliament votes first: cast your ballot</button>`;
+  if (!mMyLocked(g)) return `<button id="go-f">Open your desk</button>`;
+  const left=g.multi.players.filter(p=>p.uid && gdoc[mLockedKey(p.role)]!==q).map(p=>esc(p.name));
+  return `<span class="note">Sealed. Waiting for ${left.length?left.join(', '):'the count'}.</span>`;
 }
+
+/* ---------- I2: live drafts, veto, sealed ballots ---------- */
+let draftT=null, draftRev=0, live={}, draftSubs=[], draftQ=-1;
+function myDraftRole(){ const r=role(); return r; }
+function draftRows(){
+  const g=G(), BP=P(), r=BP.last(g.E), $i=id=>document.getElementById(id);
+  if ($i('ti')){ const f=BP.readFiscal(), sp=(f.base+(f.tr||0)+f.inv)-(r.base+(r.tr||0)+r.inv), tx=f.tax-r.tax;
+    return [['Spending',BP.sgn(f.base-r.base)],['Investment',BP.sgn(f.inv-r.inv)],['Transfers',BP.sgn((f.tr||0)-(r.tr||0))],['Taxes',BP.sgn(tx)],['Net push',BP.sgn(sp-tx)]]; }
+  if ($i('rate')){ const v=+$i('rate').value; return [['Rate',BP.f2(v)+'%'],['Change',BP.sgn(v-r.i)]]; }
+  return null;
+}
+function draftChanged(){ draftRev++; clearTimeout(draftT); draftT=setTimeout(pushDraft, 600); }
+async function pushDraft(){ if (!gid || !me || solo || local) return; const r=myDraftRole(), rows=draftRows(); if (!r || !rows) return; try { await B.setDraft(gid, r, {by:me.uid, q:G().qn, rev:draftRev, rows, at:Date.now()}); } catch(e){} }
+function watchDrafts(){
+  if (!gid || solo || local) return; const g=G(); if (draftQ===g.qn && draftSubs.length) return;
+  for (const u of draftSubs) try { u(); } catch(e){} draftSubs=[]; live={}; draftQ=g.qn; draftRev=0;
+  const r=role(), want = r==='cb' ? (isMG()?['fm']:['fiscal']) : r==='pm' ? ['fm','cb'] : r==='opp' ? ['fm','cb'] : r==='fm' ? ['pm'] : [];
+  myVeto=false; for (const w of want) draftSubs.push(B.watchDraft(gid, w, d=>{ if (d && d.q!==G().qn) d=null; live[w]=d; liveChanged(); }));
+  setTimeout(pushDraft, 300);
+}
+function liveChanged(){ try { P().drawDeskArt(); } catch(e){} paintLive(); }
+function liveDraft(seat){
+  const fm=live.fm||live.fiscal, cb=live.cb; if (!fm && !cb) return null; const rows=[];
+  if (fm) for (const [l,v] of fm.rows.slice(0,4)) rows.push([(seat==='cb'?l:'FM '+l).toUpperCase().slice(0,10), v, String(v).startsWith('-')?'#2f6b45':'#a32a30']);
+  if (cb && seat!=='cb') rows.push(['CHAIR RATE', cb.rows[0][1], '#253760']);
+  return rows.slice(0,5);
+}
+function vetoState(){ const v=live.pm; return v && v.veto ? v : null; }
+function vetoBlocks(){ const v=vetoState(); return !!(v && role()==='fm' && draftRev<=(v.fmRev||0)); }
+async function toggleVeto(){ const on=!(myVeto); myVeto=on; const fm=live.fm; try { await B.setDraft(gid, 'pm', {by:me.uid, q:G().qn, veto:on, fmRev:fm?fm.rev:0, rows:[], at:Date.now()}); } catch(e){ console.warn(e); } paintLive(); }
+let myVeto=false;
+function paintLive(){
+  const box=document.getElementById('o-livebox'); if (!box) return; const r=role(), esc2=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const tbl=(t,d)=>d?`<div class="livedraft"><small>${t} · live</small>${d.rows.map(([l,v])=>`<span>${esc2(l)} <b>${esc2(v)}</b></span>`).join('')}</div>`:`<div class="livedraft"><small>${t}</small><span>Nothing yet</span></div>`;
+  let h='';
+  if (r==='cb') h=tbl('Finance minister\'s draft', live.fm||live.fiscal);
+  if (r==='pm'){ h=tbl('Finance minister\'s draft', live.fm)+tbl('Chair\'s draft', live.cb)+`<button id="o-veto" class="${myVeto?'on':''}">${myVeto?'Lift the VETO':'Stamp VETO on the FM\'s draft'}</button>`; }
+  if (r==='opp') h=tbl('Finance minister\'s draft', live.fm)+tbl('Chair\'s draft', live.cb);
+  if (r==='fm'){ const v=vetoState(); h = v ? `<div class="vetobanner">VETO · The prime minister stamped your draft. Change it before you seal.</div>` : ''; }
+  box.innerHTML=h; const vb=document.getElementById('o-veto'); if (vb) vb.onclick=toggleVeto;
+}
+function readyList(){ const g=G(); if (!g || !gdoc || solo || local) return []; const q=g.qn, cols={pm:'#2f5a3c',fm:'#9b1d26',cb:'#253760',opp:'#c9a23a',fiscal:'#9b1d26'};
+  if (isMG()) return g.multi.players.filter(p=>p.uid && p.uid!==me.uid).map(p=>({name:String(p.name).toUpperCase().slice(0,8), col:cols[p.role], in:gdoc[mLockedKey(p.role)]===q}));
+  const o=other(), orole=gdoc.roles[o]; return [{name:String(gdoc.names[o]||'').toUpperCase().slice(0,8), col:cols[orole], in: orole==='cb' ? gdoc.cbLockedQ===q : gdoc.fiscalLockedQ===q}]; }
+// Parliament votes: everyone at once, sealed until all have voted
+function vMVote(){
+  const g=G(), BP=P(), q=g.qn, r=role(), mine=gdoc[`voted_${q}_${me.uid}`];
+  const cbV = g.pol.votePending && !g.pol.cbOut, fmV = g.pm && g.pm.votePending;
+  const pl=g.multi.players.filter(p=>p.uid), voted=pl.filter(p=>gdoc[`voted_${q}_${p.uid}`]);
+  const rot = BP.rotOn && g.multi.n>=3 ? BP.rotBallot(r) : '';
+  const tallies = voteReveal ? `<div class="votereveal">${pl.map(p=>{ const b=voteReveal[p.uid]; return `<div><b>${esc(p.name)}</b> <span>${b?(b.cbv?('Chair: '+(b.cbv==='remove'?'REMOVE':'KEEP')):'')+(b.fmv?(' · FM: '+(b.fmv==='remove'?'REMOVE':'KEEP')):''):'—'}</span></div>`; }).join('')}</div>` : '';
+  return `<section class="votestep"><div class="vs-board"><h2>Parliament votes · Q${q}</h2>
+    ${cbV?`<p class="vs-q">Confidence in the central bank chair${g.pol.voteReason?': '+esc(g.pol.voteReason):''}</p>`:''}${fmV?`<p class="vs-q">Confidence in the finance minister</p>`:''}
+    <div class="vs-count">${pl.map(p=>`<span class="${gdoc[`voted_${q}_${p.uid}`]?'in':''}">${esc(p.name)}</span>`).join('')}</div>
+    <p class="note">${voted.length} of ${pl.length} ballots in. Ballots stay sealed until everyone has voted.</p>${tallies}
+    ${mine ? (voted.length===pl.length ? `<p><button id="go-f">Open your desk</button></p>` : `<p class="note">Your ballot is sealed. Waiting for the others.</p>`) :
+      `<div class="vs-ballot">${cbV?`<fieldset class="choice"><legend>The central bank chair</legend><label><input type="radio" name="b_cb" value="keep"> Keep</label><label><input type="radio" name="b_cb" value="remove"> Remove</label></fieldset>`:''}
+      ${fmV?`<fieldset class="choice"><legend>The finance minister</legend><label><input type="radio" name="b_fm" value="keep"> Keep</label><label><input type="radio" name="b_fm" value="remove"> Remove</label></fieldset>`:''}
+      ${rot}<p class="err" id="err"></p><button id="o-castvote">Seal my ballot</button></div>`}
+  </div></section>`;
+}
+let voteReveal=null, voteRevealQ=-1, voteFetching=false;
+async function castVote(){
+  const g=G(), q=g.qn, v=n=>(document.querySelector(`input[name=${n}]:checked`)||{}).value||null;
+  const cbV = g.pol.votePending && !g.pol.cbOut, fmV = g.pm && g.pm.votePending;
+  if ((cbV && !v('b_cb')) || (fmV && !v('b_fm'))){ const e=$('#err'); if (e) e.textContent='Mark every question on your ballot.'; return; }
+  P().readRot(role()); const rot=(g.rotIn||{})[role()]||null;
+  try { await B.castBallot(gid, q, me.uid, {by:me.uid, q, role:role(), cbv:v('b_cb'), fmv:v('b_fm'), rot, at:Date.now()}); await B.updateGame(gid, {[`voted_${q}_${me.uid}`]:true}); }
+  catch(e){ notice='Your ballot could not be sent.'; console.warn(e); }
+  render();
+}
+async function fetchReveal(){ const g=G(); if (!g || voteFetching || (voteRevealQ===g.qn && voteReveal)) return; voteFetching=true; const out={}; for (const p of g.multi.players) if (p.uid){ const b=await B.getBallot(gid, g.qn, p.uid); if (!b){ voteFetching=false; return; } out[p.uid]=b; } voteReveal=out; voteRevealQ=g.qn; voteFetching=false; render(); }
 
 /* ---------- moves ---------- */
 function fiscalPatch(){
@@ -396,7 +479,7 @@ async function fiscalDone(){
   try {
     await B.createMove(gid, `${g.qn}_fiscal`, {by:me.uid, role:'fiscal', q:g.qn, data:fiscalPatch(), at:Date.now()});
     const pub = (P().isBudget() || g.emPkg) ? JSON.stringify({fiscalMove:g.fiscalMove, budgetNews:g.budgetNews, emPkg:!!g.emPkg, passShare:g.passShare??null, jprop:g.jprop||''}) : '';
-    await B.updateGame(gid, {fiscalLockedQ:g.qn, budget:pub, deadline:Date.now()+TURN_MS});
+    await B.updateGame(gid, {fiscalLockedQ:g.qn, budget:pub});
     g.phase='wait';
   } catch(e){ notice='Your move could not be sent (the clock may have run out). '; console.warn(e); }
   busy=false; render();
@@ -404,15 +487,16 @@ async function fiscalDone(){
 async function cbDone(i){
   const g=G(); if (busy) return; busy=true;
   const cb={i, lolr:!!g.lolr, qe:g.qe||'hold', pend:(g.pend||{}).cb||null, breakPeg:!!g.breakPeg, mandC:g.mand?g.mand.cb:null, x:P().pickX(g,P().CB_X), rot:(g.rotIn||{}).cb||null};
-  try { await B.createMove(gid, `${g.qn}_cb`, {by:me.uid, role:'cb', q:g.qn, data:JSON.stringify(cb), at:Date.now()}); }
+  try { await B.createMove(gid, `${g.qn}_cb`, {by:me.uid, role:'cb', q:g.qn, data:JSON.stringify(cb), at:Date.now()}); B.updateGame(gid, {cbLockedQ:g.qn}).catch(()=>{}); }
   catch(e){ busy=false; notice='Your decision could not be sent; the clock had run out.'; return render(); }
+  if (!isMG()){ g.phase='wait'; render(); }
   await resolveQuarter(cb); busy=false;
 }
 async function resolveQuarter(cb){
   if (isMG()) return mResolve(cb);
   const d=gdoc, q=JSON.parse(d.state).qn;
   const fm = await B.getMove(gid, `${q}_fiscal`);
-  if (!fm){ notice='Waiting for the finance minister\'s move to arrive…'; setTimeout(()=>resolveQuarter(cb), 1500); return; }
+  if (!fm){ setTimeout(()=>{ if (gdoc && JSON.parse(gdoc.state).qn===q) resolveQuarter(cb); }, 1500); return; }
   const f=JSON.parse(fm.data), g=adopt(d.state);
   Object.assign(g, {fiscalMove:f.fiscalMove, choice:f.choice, whip:f.whip, iss:f.iss, emPkg:f.emPkg, passShare:f.passShare, passApplied:f.passApplied, budgetNews:f.budgetNews, budgetSub:f.budgetSub||'', pmAct:f.pmAct||null, oppAction:f.oppAction, oppBloc:f.oppBloc, seed:f.seed, pol:f.pol}, f.x||{}, cb.x||{});
   g.pend={fiscal:f.pend, cb:cb.pend}; g.lolr=cb.lolr; g.qe=cb.qe; g.breakPeg=!!cb.breakPeg;
@@ -451,6 +535,7 @@ async function tick(){
   try {
     if (gdoc.phase==='extend'){ await decideExtend(true); return; }
     if (isMG()){ await mDefaults(); return; }
+    if (gdoc.fiscalLockedQ===q && gdoc.cbLockedQ===q && role()==='fiscal'){ const mv=await B.getMove(gid, `${q}_cb`); if (mv) await resolveQuarter(JSON.parse(mv.data)); return; }
     if (gdoc.fiscalLockedQ!==q && role()==='cb') await defaultFiscal();
     else if (gdoc.fiscalLockedQ===q && role()==='fiscal') await defaultCB();
   } finally { firing=false; }
@@ -581,7 +666,7 @@ function vMulti(){
   return `<section class="menu">${back('m-play')}<h2>Multiplayer</h2><div class="choices">
     ${card('data-pick="host"','Host an online game','Pick the mode and settings, then send your friend a code.','<em>Google sign-in</em>')}
     ${card('data-go="m-join"','Join with a code','Your friend already set it up. Type the 6-letter code.','<em>Google sign-in</em>')}
-    ${card('data-pick="local"','Same screen','Two players, one device. Pass it between turns.')}
+    ${params.get('hotseat')?card('data-pick="local"','Same screen (test)','Two players, one device.'):''}
     ${resumeId()?card('id="o-resume"','Back to your online game','Pick up where you left off.'):''}
   </div></section>`;
 }
@@ -617,7 +702,7 @@ function vSetupSheet(){
     ${ctx!=='local'?`<p><b>Your desk</b></p>${seg('o-role',[['fiscal','Finance minister (or prime minister)'],['cb','Central bank'],['random','Random']],nav.role||'fiscal')}`:''}
     ${ctx==='single'&&k!=='endless'?`<label class="chk" for="o-tut"><input type="checkbox" id="o-tut" ${(()=>{ try { return localStorage.getItem('bp_tut_seen')?'':'checked'; } catch(e){ return ''; } })()}> Guided first year: the founding governor shows you around (optional)</label>`:''}
     ${!sc && !k.startsWith('chain')?`<label class="sel" for="o-pr">Economy<select id="o-pr">${Object.entries(PROFILE_NAME).map(([v,t])=>`<option value="${v}" ${v==='mid'?'selected':''}>${t}</option>`).join('')}</select></label>`:''}
-    <p><b>Difficulty</b></p>${seg('o-df',[['easy','Easy'],['normal','Normal'],['hard','Hard']],'normal')}
+    <p><b>Difficulty</b></p>${seg('o-df',[['easy','Easy'],['normal','Normal'],['hard','Hard']],'normal')}${k==='standard'||!k?`<p><b>Length</b></p>${seg('o-len',[['4','Quick · 4 quarters'],['8','Standard · 8'],['12','Full · 12']],'8')}`:''}${ctx==='host'?`<p><b>Quarter clock</b></p>${seg('o-clock',[['0','Off'],['2','2 min'],['3','3 min'],['5','5 min']],'3')}`:''}
     <p class="note">Easy: exact data and a warning about next quarter's event. Normal: data gets revised. Hard: noisy data, spun headlines, no forecast.</p>
     ${(()=>{ const mp=P().mugPrefs(), un=P().achUnlocked(); return `<p><b>Your mug</b></p>${seg('o-mug',Object.keys(P().MUG_COLORS).map(k=>[k,k[0].toUpperCase()+k.slice(1)]),mp.color)}
       <label class="sel" for="o-mugtxt">Mug text<select id="o-mugtxt"><option value="">Plain</option>${un.map(a=>`<option value="${esc(a.mug)}" ${a.mug===mp.text?'selected':''}>${esc(a.mug)}</option>`).join('')}</select></label>
@@ -625,7 +710,7 @@ function vSetupSheet(){
     <p class="err">${esc(lobbyMsg)}</p>
     <p><button id="m-start">${start}</button></p></section>`;
 }
-function readSheet(){ const v=n=>(document.querySelector(`input[name=${n}]:checked`)||{}).value; try { localStorage.setItem('bp_mug', JSON.stringify({color:v('o-mug')||'white', text:($('#o-mugtxt')||{}).value||''})); } catch(e){} const tut=!!($('#o-tut')||{}).checked; if (tut) { try { localStorage.setItem('bp_tut_seen','1'); } catch(e){} } return {tut, np:+(v('o-np')||2), role:v('o-role')||'fiscal', diff:v('o-df')||'normal', profile:($('#o-pr')||{}).value||'mid', kind:nav.kind}; }
+function readSheet(){ const v=n=>(document.querySelector(`input[name=${n}]:checked`)||{}).value; try { localStorage.setItem('bp_mug', JSON.stringify({color:v('o-mug')||'white', text:($('#o-mugtxt')||{}).value||''})); } catch(e){} const tut=!!($('#o-tut')||{}).checked; if (tut) { try { localStorage.setItem('bp_tut_seen','1'); } catch(e){} } return {tut, len:+(v('o-len')||0), clock:v('o-clock')!=null?(+v('o-clock'))*60000:TURN_MS, np:+(v('o-np')||2), role:v('o-role')||'fiscal', diff:v('o-df')||'normal', profile:($('#o-pr')||{}).value||'mid', kind:nav.kind}; }
 function vJoin(){
   const pj = params.get('join')||'';
   return `<section class="menu sheet">${back('m-multi')}<h2>Join a game</h2>
@@ -723,27 +808,27 @@ async function decideExtend(force){
   deciding=false;
 }
 async function publishNow(d){
-  const ng=G(), f={state:publicState(), ver:d.ver+1, q:ng.qn, phase:ng.phase, ...(ng.multi&&isMG()?{roles:Object.fromEntries(ng.multi.players.map(p=>[p.uid,p.role]))}:{}), status: ng.phase==='end'?'ended':'playing', fiscalLockedQ:0, budget:'', deadline:Date.now()+TURN_MS};
+  const ng=G(), f={state:publicState(), ver:d.ver+1, q:ng.qn, phase:ng.phase, ...(ng.multi&&isMG()?{roles:Object.fromEntries(ng.multi.players.map(p=>[p.uid,p.role]))}:{}), status: ng.phase==='end'?'ended':'playing', fiscalLockedQ:0, cbLockedQ:0, budget:'', deadline:Date.now()+QMS()};
   for (const u of d.uids) f[`ext_${u}`]=null;
   try { await B.publish(gid, d.ver, f); localVer=d.ver+1; if (ng.phase==='end'){ await loadEnd(); render(); } }
   catch(e){ console.warn('publish', e); localVer=-1; if (gdoc) onGame(gdoc); }
 }
 async function endRun(){ const d=gdoc, g=adopt(d.state); setG(g); P().endPlay(); await publishNow(d); }
 function chainNext(){ if (local){ const g=G(); return startLocal({profile:g.profile, diff:g.diff, kind:'chain'}); } if (solo){ const g=G(); startSolo({role:g.mode==='soloF'?'fiscal':'cb', profile:g.profile, diff:g.diff, kind:'chain'}); } }
-const VIEWS = {'m-board':vBoard, 'm-myagenda':vMyAgenda, 'm-howto':vHowto, 'm-title':vTitle, 'm-play':vPlay, 'm-multi':vMulti, 'm-modes':vModes, 'm-eras':vEras, 'm-setup':vSetupSheet, 'm-join':vJoin, 'm-signin':vSigninM, 'm-record':vRecord, 'o-waitjoin':vWaitJoin, 'o-loading':vLoading, wait:vWait};
+const VIEWS = {'m-board':vBoard, 'm-myagenda':vMyAgenda, 'm-howto':vHowto, 'm-title':vTitle, 'm-play':vPlay, 'm-multi':vMulti, 'm-modes':vModes, 'm-eras':vEras, 'm-setup':vSetupSheet, 'm-join':vJoin, 'm-signin':vSigninM, 'm-record':vRecord, 'o-waitjoin':vWaitJoin, 'o-loading':vLoading, wait:vWait, mvote:vMVote};
 const NET = window.NET = {
   _dbg(){ return {gdoc, localVer, role:role(), phase:G()&&G().phase, qn:G()&&G().qn}; },
   myName(){ return me && me.name ? me.name : ''; },
   achSync(st){ if (!me) return; let mug={}; try { mug=JSON.parse(localStorage.getItem('bp_mug')||'{}'); } catch(e){} B.setAch(me.uid, {ach:st, mug}).catch(()=>{}); },
-  endRun(){ return endRun(); },
+  endRun(){ return endRun(); }, draftChanged, liveDraft, readyList, vetoBlocks, clockSecs:()=>Math.round(QMS()/1000), paintLive,
   inbox(){ if (!gdoc || !me || solo || local) return []; return gdoc.uids.filter(u=>u!==me.uid).map(u=>({u, m:gdoc[`msg_${u}`]})).filter(x=>x.m && x.m.at>Date.now()-15*60000).map(x=>({from:gdoc.names[x.u]||'Player', text:`${x.m.k!=null?OFFERS[x.m.k]||'':''} ${x.m.t?'"'+x.m.t+'"':''}`.trim()})); },
-  role, fiscalDone, cbDone, pmDone, fmDone, pmrDone, oppDone, pickFM:()=>{}, isMe:i=>{ const g=G(); return !!(g&&g.multi&&g.multi.players[i]&&me&&g.multi.players[i].uid===me.uid); }, frontStart(){ const g=G(), r=role(), st=mStage(g,gdoc); if ((r==='pm' && st.stage==='pm') || (r==='opp' && gdoc.oppLockedQ!==g.qn)){ g.seat=r; g.phase='mdesk'; render(); } }, seatDone(){}, chainNext, chainKey, boardBox:boardBoxF, extendBox:extendBoxF,
+  role, fiscalDone, cbDone, pmDone, fmDone, pmrDone, oppDone, pickFM:()=>{}, isMe:i=>{ const g=G(); return !!(g&&g.multi&&g.multi.players[i]&&me&&g.multi.players[i].uid===me.uid); }, frontStart(){ const g=G(), r=role(), st=mStage(g,gdoc); if (st.voteDue && !gdoc[`voted_${g.qn}_${me.uid}`]){ g.phase='mvote'; return render(); } if (!mMyLocked(g)){ g.seat=r; g.phase= r==='cb' ? 'cb' : 'mdesk'; watchDrafts(); render(); } }, seatDone(){}, chainNext, chainKey, boardBox:boardBoxF, extendBox:extendBoxF,
   live(){ return !!gid && !solo; },
   view(phase){ if (phase==='end' && !endReady && !G().fromStats && !solo) return vEndLoading; return VIEWS[phase] || null; },
   frontGo(){
     if (isMG()) return mFrontGo();
-    if (role()==='fiscal') return `<button id="go-f">Your turn: open the Finance Minister's desk</button>`;
-    return `<span class="note">Waiting for the finance minister (${esc(gdoc.names[other()]||'')}) to move. Your desk opens as soon as they do.</span>`;
+    if (role()==='fiscal') return gdoc.fiscalLockedQ===G().qn ? `<span class="note">Sealed. Waiting for the central bank.</span>` : `<button id="go-f">Open the Finance Ministry</button>`;
+    return gdoc.cbLockedQ===G().qn ? `<span class="note">Sealed. Waiting for the finance minister.</span>` : `<button id="o-opencb">Open the Central Bank</button>`;
   },
   agendaDone(){ try { localStorage.setItem('bp_seen_'+gid,'1'); } catch(e){} const g=G(); g.phase=JSON.parse(gdoc.state).phase; if (isMG()){ if (mMyLocked(g)) g.phase='wait'; mApply(); return render(); } if (role()==='fiscal' && gdoc.fiscalLockedQ===g.qn) g.phase='wait'; applyLock(); render(); },
   reactBar,
@@ -774,7 +859,10 @@ const NET = window.NET = {
     on('o-resume', ()=>needSignIn('Sign in to get back to your online game.', ()=>openGame(resumeId())));
     on('o-ext-yes', ()=>voteExtend(true)); on('o-ext-no', ()=>voteExtend(false));
     for (const b of document.querySelectorAll('[data-board]')) b.onclick=()=>{ boardDiff=b.dataset.board; render(); };
+    { const g=G(); if (g && !solo && !local && gid && ['fiscal','cb','mdesk'].includes(g.phase)){ watchDrafts(); paintLive(); } }
     on('o-quit', ()=>{ toLobby(); });
+    on('o-opencb', ()=>{ const g=G(); g.phase='cb'; watchDrafts(); render(); });
+    on('o-castvote', castVote); on('o-tovote', ()=>{ const g=G(); g.phase='mvote'; render(); });
     if ((solo||local) && G() && G().E){
       const g=G();
       if (g.phase==='end'){ try { localStorage.removeItem(offKey()); } catch(e){} if (solo && !saved){ saved=true; saveStats(g).catch(e=>console.warn('stats',e)); } }
