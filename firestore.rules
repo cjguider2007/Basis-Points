@@ -32,6 +32,7 @@ service cloud.firestore {
               || (m.split('_')[1] == 'fm' && game(g).roles[request.auth.uid] == 'pm'
                   && !game(g).roles.values().hasAny(['fm']))                                // civil-service budget when no one is FM
               || (m.split('_')[1] == 'fm' && !game(g).roles.values().hasAny(['fm', 'pm']))   // ...and no one is PM either
+              || (m.split('_')[1] == 'cb' && !game(g).roles.values().hasAny(['cb']))          // acting chief when no player is the central banker
               || request.time.toMillis() > game(g).deadline);   // fill in for a player whose clock ran out
         // Readable by its writer; by the finance minister for the prime minister's plan;
         // by everyone once the quarter's budget and rate are both sealed.

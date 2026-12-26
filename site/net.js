@@ -68,7 +68,7 @@ function mockBackend(user){
     watchGame(id,cb){ let last='', on=true; const poll=async()=>{ if(!on) return; try { const v=await get('games/'+id); const s=JSON.stringify(v); if (s!==last){ last=s; cb(v); } } catch(e){} setTimeout(poll, 250); }; poll(); return ()=>{ on=false; }; },
     async updateGame(id,f){ const d=await get('games/'+id); if (!d.uids.includes(user.uid) && !(d.status==='lobby'&&d.uids.length<(d.np||2))) throw new Error('denied'); await api('patch',{k:'games/'+id, f}); },
     async publish(id,ver,f){ try { await api('cas',{k:'games/'+id, ver, f}); } catch(e){ throw new Error('stale'); } },
-    async createMove(id,mid,obj){ const d=await get('games/'+id), role=mid.split('_')[1]; const vals=Object.values(d.roles), mine=d.roles[user.uid], ok = mine===role || (role==='pmr'&&mine==='pm') || (role==='fm'&&mine==='pm'&&!vals.includes('fm')) || (role==='fm'&&!vals.includes('fm')&&!vals.includes('pm')); if (!ok && Date.now()<=d.deadline) throw new Error('denied'); await api('create',{k:`games/${id}/moves/${mid}`, v:obj}); },
+    async createMove(id,mid,obj){ const d=await get('games/'+id), role=mid.split('_')[1]; const vals=Object.values(d.roles), mine=d.roles[user.uid], ok = mine===role || (role==='pmr'&&mine==='pm') || (role==='fm'&&mine==='pm'&&!vals.includes('fm')) || (role==='fm'&&!vals.includes('fm')&&!vals.includes('pm')) || (role==='cb'&&!vals.includes('cb')&&d.uids.includes(user.uid)); if (!ok && Date.now()<=d.deadline) throw new Error('denied'); await api('create',{k:`games/${id}/moves/${mid}`, v:obj}); },
     async getMove(id,mid){ const m=await get(`games/${id}/moves/${mid}`); if (!m || !(await canReadMove(id,mid,m))) return null; return m; },
     async setSecret(id,uid,obj){ if (uid!==user.uid) throw new Error('denied'); await api('create',{k:`games/${id}/secrets/${uid}`, v:obj}); },
     async getSecret(id,uid){ const s=await get(`games/${id}/secrets/${uid}`); if (!s) return null; if (uid!==user.uid && (await get('games/'+id)).status!=='ended') return null; return s; },
@@ -255,7 +255,7 @@ function mStage(g, d){
 }
 function mMyLocked(g){ const st=mStage(g,gdoc), r=role(); return (r==='pm' && st.stage!=='pm' && st.stage!=='pmr') || (r==='fm'&&st.fmDone) || (r==='opp'&&gdoc.oppLockedQ===g.qn); }
 let mFetching=false;
-function mFinal(g){ return {fiscalMove:g.fiscalMove, prop:g.fmProp||null, choice:g.choice, whip:g.whip, fmWhip:g.fmWhip||null, iss:g.iss, pend:{fiscal:(g.pend||{}).fiscal||null}, emPkg:!!g.emPkg, passShare:g.passShare??null, passApplied:!!g.passApplied, budgetNews:g.budgetNews||null, budgetSub:g.budgetSub||'', pmAct:g.pmAct||null, seed:g.seed, pol:g.pol, pm:g.pm, mandF:g.mand?g.mand.fiscal:null, x:P().pickX(g,P().FM_X)}; }
+function mFinal(g){ return {rot:(g.rotIn||{}).fm||null, fiscalMove:g.fiscalMove, prop:g.fmProp||null, choice:g.choice, whip:g.whip, fmWhip:g.fmWhip||null, iss:g.iss, pend:{fiscal:(g.pend||{}).fiscal||null}, emPkg:!!g.emPkg, passShare:g.passShare??null, passApplied:!!g.passApplied, budgetNews:g.budgetNews||null, budgetSub:g.budgetSub||'', pmAct:g.pmAct||null, seed:g.seed, pol:g.pol, pm:g.pm, mandF:g.mand?g.mand.fiscal:null, x:P().pickX(g,P().FM_X)}; }
 function mPatch(){ return JSON.stringify(mFinal(G())); }
 function mTake(g, f){ Object.assign(g, {fiscalMove:f.fiscalMove, fmProp:f.prop, choice:f.choice, whip:f.whip, fmWhip:f.fmWhip, iss:f.iss, emPkg:f.emPkg, passShare:f.passShare, passApplied:f.passApplied, budgetNews:f.budgetNews, budgetSub:f.budgetSub, pmAct:f.pmAct, seed:f.seed, pol:f.pol, pm:f.pm}, f.x||{}); g.pend={...(g.pend||{}), fiscal:(f.pend||{}).fiscal||null}; if (g.mand && f.mandF) g.mand.fiscal=f.mandF; }
 const pubBudget = g => (P().isBudget() || g.emPkg) ? JSON.stringify({fiscalMove:g.fiscalMove, budgetNews:g.budgetNews, emPkg:!!g.emPkg, passShare:g.passShare??null, jprop:g.jprop||''}) : '';
@@ -274,6 +274,12 @@ function mApply(){
   if (r==='cb' && st.stage==='fm' && !st.humanFM && !st.humanPM && !mFetching){ // nobody to write the budget: the civil service does it
     mFetching=true; const gg=adopt(gdoc.state); const keep=G(); setG(gg); P().applyPmPlan(P().aiPmPlan()); aiFmMove(gg, false); const data=mPatch(), pub=pubBudget(gg); setG(keep);
     B.createMove(gid, `${q}_fm`, {by:me.uid, role:'fm', q, data, at:Date.now(), auto:true}).then(()=>B.updateGame(gid, {fmLockedQ:q, budget:pub})).catch(()=>{}).finally(()=>{ mFetching=false; });
+    return false;
+  }
+  if (st.stage==='cb' && !g.multi.players.some(p=>p.role==='cb') && r===['pm','fm','opp'].find(x=>g.multi.players.some(p=>p.role===x)) && !mFetching && !busy){ // acting chief: no human central banker
+    mFetching=true; busy=true; const gg=adopt(gdoc.state); const keep=G(); setG(gg); const i=P().autoCB(); setG(keep);
+    const cb={i, lolr:false, qe:'hold', pend:null, breakPeg:false, mandC:null, x:{}, rot:null};
+    B.createMove(gid, `${q}_cb`, {by:me.uid, role:'cb', q, data:JSON.stringify(cb), at:Date.now(), auto:true}).then(()=>resolveQuarter(cb)).catch(e=>console.warn(e)).finally(()=>{ mFetching=false; busy=false; });
     return false;
   }
   if (r==='cb' && st.stage==='cb'){
@@ -323,7 +329,9 @@ async function mResolve(cb){
   const hasOpp = g.multi.players.some(p=>p.role==='opp');
   const om = hasOpp ? await B.getMove(gid, `${q}_opp`) : null;
   const f=JSON.parse(fmv.data), o=om?JSON.parse(om.data):{};
-  mTake(g, f); g.fmProp=null;
+  let rotIn=null; if (P().rotOn && (()=>{ const gg=G(); return gg.multi && gg.multi.n>=3; })()){ try { const pmv=g.multi.players.some(p=>p.role==='pm') ? await B.getMove(gid, `${q}_pm`) : null, fm2=d.reviewQ===q ? await B.getMove(gid, `${q}_fm`) : fmv;
+    rotIn={pm:pmv?(JSON.parse(pmv.data).rotIn||null):null, fm:fm2?(JSON.parse(fm2.data).rot||null):null, opp:o.rot||null, cb:cb.rot||null}; } catch(e){ console.warn(e); } }
+  mTake(g, f); g.fmProp=null; g.rotIn=rotIn;
   Object.assign(g, {oppAction:o.oppAction||null, oppBloc:o.oppBloc||null, oppWhip:o.oppWhip||null, oppQs:o.oppQs||null}, cb.x||{});
   g.pend={...g.pend, cb:cb.pend}; g.lolr=cb.lolr; g.qe=cb.qe; g.breakPeg=!!cb.breakPeg;
   if (g.mand && cb.mandC) g.mand.cb=cb.mandC;
@@ -395,7 +403,7 @@ async function fiscalDone(){
 }
 async function cbDone(i){
   const g=G(); if (busy) return; busy=true;
-  const cb={i, lolr:!!g.lolr, qe:g.qe||'hold', pend:(g.pend||{}).cb||null, breakPeg:!!g.breakPeg, mandC:g.mand?g.mand.cb:null, x:P().pickX(g,P().CB_X)};
+  const cb={i, lolr:!!g.lolr, qe:g.qe||'hold', pend:(g.pend||{}).cb||null, breakPeg:!!g.breakPeg, mandC:g.mand?g.mand.cb:null, x:P().pickX(g,P().CB_X), rot:(g.rotIn||{}).cb||null};
   try { await B.createMove(gid, `${g.qn}_cb`, {by:me.uid, role:'cb', q:g.qn, data:JSON.stringify(cb), at:Date.now()}); }
   catch(e){ busy=false; notice='Your decision could not be sent; the clock had run out.'; return render(); }
   await resolveQuarter(cb); busy=false;
