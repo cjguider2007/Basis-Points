@@ -147,6 +147,44 @@ body:has(#drawer-h){padding-bottom:44px}
 .tutbubble{position:absolute;right:2%;top:3%;width:min(420px,60%);display:grid;grid-template-columns:auto 1fr;gap:10px;background:#f2ead8;color:#26231f;padding:10px 12px;border:2px solid #c9b48a;font-family:'VT',monospace;font-size:20px;pointer-events:auto;box-shadow:4px 4px 0 rgba(0,0,0,.45)}
 .tutbubble small{color:#7a7366;font-size:16px}.tutbubble p{margin:4px 0}.tutface{width:44px;height:56px;image-rendering:pixelated;border:3px solid #b8913e}
 @media(prefers-reduced-motion:reduce){.tuthand{animation:none}.drawer{animation:none}}
+
+/* ===== I1: full-screen desk ===== */
+body[data-mode=desk]{overflow:hidden;background:#0c0a08}
+body[data-mode=desk] #app{padding:0;max-width:none;margin:0}
+body[data-mode=desk] header.bar{position:fixed;top:10px;right:12px;left:auto;z-index:30;display:flex;gap:8px;align-items:center;background:rgba(18,14,10,.82);border:2px solid #5a4630;padding:4px 8px;font:20px 'VT',monospace;color:#efe4cc;width:auto;max-width:60vw;flex-wrap:wrap;justify-content:flex-end}
+body[data-mode=desk] header.bar>*{display:none}
+body[data-mode=desk] header.bar>span:has(button),body[data-mode=desk] header.bar>button,body[data-mode=desk] header.bar>.timer,body[data-mode=desk] header.bar>.notice{display:inline-flex}
+body[data-mode=desk] header.bar button{font:20px 'VT',monospace;background:#1c1713;color:#efe4cc;border:1px solid #c9b48a;min-height:36px;padding:0 10px}
+body[data-mode=desk] header.bar .timer{display:none}
+.deskwrap .deskbar{display:none!important}
+.deskwrap .surface{position:fixed;inset:0;margin:0;padding:0;border-radius:0;min-height:0;background:#0c0a08!important;box-shadow:none;overflow:hidden;z-index:1}
+.deskwrap .surface .deskhead,.deskwrap .surface .items{display:none!important}
+.deskwrap .artwrap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max(100vw,177.78vh);height:max(56.25vw,100vh);margin:0;border-radius:0;box-shadow:none}
+.deskwrap .artwrap canvas{width:100%;height:100%;aspect-ratio:auto}
+.deskwrap[data-view=pane] .surface{display:block!important}
+.deskwrap[data-view=pane] .surface::after{content:'';position:absolute;inset:0;background:rgba(10,8,6,.66)}
+.deskwrap[data-view=pane] .spots{display:none}
+.deskwrap .paperwrap{position:fixed;inset:0;z-index:10;overflow:auto;margin:0;padding:18px max(16px,calc(50vw - 470px)) 120px}
+.deskwrap .liftbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+.deskwrap .liftabs{display:flex;gap:4px;flex-wrap:wrap}
+.deskwrap .liftabs button{font:20px 'VT',monospace;background:#c9a764;color:#3a2c14;border:0;border-radius:4px 4px 0 0;min-height:36px;padding:0 14px;cursor:pointer}
+.deskwrap .liftabs button[aria-selected=true]{background:#ece5d0}
+.deskwrap .paperwrap .panes{animation:none}
+.deskwrap[data-view=pane] .actbar{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;width:min(940px,calc(100vw - 24px));z-index:12;background:#1c1713;border:2px solid #c9b48a;padding:10px 14px;font-family:'VT',monospace}
+.deskwrap[data-view=pane] .actbar button{font:22px 'VT',monospace}
+.deskwrap[data-view=pane] .actbar .fc{font:18px 'VT',monospace;background:#26211b;border-color:#5a4630;color:#efe4cc}
+.deskwrap[data-view=pane] .actbar [id^=lock]{background:#9b1d26;color:#f8e8d0;border:2px solid #f0b0a0;border-radius:999px;min-height:48px;padding:0 22px}
+.spots.showall .spot::after{content:attr(data-label);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#1c1713;color:#f3e9d2;border:1px solid #c9b48a;font:18px/1 'VT',monospace;padding:3px 6px;white-space:nowrap;pointer-events:none;z-index:4}
+.spots.showall .spot{outline:2px dashed rgba(255,224,138,.5)}
+.spots.showall::before{content:'HOLDING TAB · ALL NUMBERS';position:fixed;top:12px;left:14px;color:#f0d48a;font:22px 'VT',monospace;text-shadow:2px 2px 0 #000;z-index:5}
+body[data-mode=desk] .drawerh{z-index:31}
+.deskwrap .paperwrap input[type=range]{-webkit-appearance:none;appearance:none;height:28px;background:transparent;accent-color:#c9a24a}
+.deskwrap .paperwrap input[type=range]::-webkit-slider-runnable-track{height:8px;background:#2a1c10;border:2px solid #7a5a24}
+.deskwrap .paperwrap input[type=range]::-moz-range-track{height:8px;background:#2a1c10;border:2px solid #7a5a24}
+.deskwrap .paperwrap input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:28px;margin-top:-12px;background:linear-gradient(#f4dd94 0 25%,#d6b45c 25%);border:2px solid #7a5a24;border-radius:2px;cursor:grab}
+.deskwrap .paperwrap input[type=range]::-moz-range-thumb{width:16px;height:26px;background:linear-gradient(#f4dd94 0 25%,#d6b45c 25%);border:2px solid #7a5a24;border-radius:2px;cursor:grab}
+.deskwrap .paperwrap .spots,.spots .spot{touch-action:manipulation}
+.spots .arttip{max-width:60vw;white-space:normal}
 .code{font:700 44px "IBM Plex Mono",monospace;letter-spacing:.15em;margin:8px 0}
 .timer{font-variant-numeric:tabular-nums}.timer.low{color:var(--hot);font-weight:700}
 .notice{display:block;width:100%;background:#e8a33d;color:#111;padding:6px 10px;border-radius:4px;font-weight:600}
@@ -1189,7 +1227,7 @@ function lobby(cv,o={}){
    },
    {seat:'lobby',base:.8,win:0,lamps:[[0,118,230,.32]],lampScr:[240,0],vig:.35},
    ()=>{ if(!o.game){ const q=pj([95,236,70]); hoverLabel(q[0],q[1],'EMPTY SEAT · CENTRAL BANK · CLICK TO SIT'); }
-     const n=seats.filter(x=>x&&x.name).length, tot=seats.filter(x=>x).length; vtText(`Cabinet room · ${n} of ${tot} seats taken`,8,252,'#e9dcc0'); if(o.status) vtText(o.status,472,252,'#e9dcc0',1,'right'); });
+     const n=seats.filter(x=>x&&x.name).length, tot=seats.filter(x=>x).length; if(!o.nocap) vtText(`Cabinet room · ${n} of ${tot} seats taken`,8,252,'#e9dcc0'); if(o.status) vtText(o.status,472,252,'#e9dcc0',1,'right'); });
 }
 // filing cabinet: modes and eras
 function cabinet(cv){
@@ -1333,7 +1371,159 @@ function cabinetPick(cv,o={}){
 }
 function gov(cv,mood){ const g=govTex(mood||'calm'), ctx2=cv.getContext('2d'); cv.width=g.w*2; cv.height=g.h*2; for(let j=0;j<g.h;j++) for(let i=0;i<g.w;i++){ const c=g.get(i,j); if(c){ ctx2.fillStyle=c; ctx2.fillRect(i*2,j*2,2,2); } } }
 function resetFonts(){ for(const k in vtCache) delete vtCache[k]; for(const k in silkCache) delete silkCache[k]; }
-return {MUGC, resetFonts, gov, cabinetPick, scene, closeups, sceneSeat, title, lobby, cabinet, records, settings, tutorial};
+// ================= PROOFS: Milestone I (Steam pass) =================
+// --- new desk objects ---
+function timerTex(left,total,k=1.4,label){ const t=new Tex(30,30,null,k,k*.9), c=15;
+  t.ring(c,c,12.4,14.8,'#c9a24a'); t.ring(c,c,13.6,14.6,'#e2c171',150,300); t.ring(c,c,12.4,13.2,'#8a6a2a',-30,120);
+  t.disc(c,c,12.4,'#efe8d4'); const f=Math.max(0,Math.min(1,left/total));
+  t.ring(c,c,4,11.6,f<.2?'#e9b0b0':'#d9e6d2',-90,-90+360*f);
+  for(let k=0;k<12;k++){ const a=(k*30-90)*D; t.line(c+Math.cos(a)*10.4,c+Math.sin(a)*10.4,c+Math.cos(a)*12,c+Math.sin(a)*12,'#2a2520'); }
+  const a=(-90+360*f)*D; t.line(c,c,c+Math.cos(a)*10.8,c+Math.sin(a)*10.8,f<.2?'#a32a30':'#1c1a18');
+  t.disc(c,c,1.6,'#b8913e'); t.text(label||(Math.floor(left/60)+':'+String(left%60).padStart(2,'0')),c,c+4,f<.2&&!label?'#a32a30':'#3a342c',{align:'center'}); return t; }
+function timerParts(left,total,k,label){ const cs=lathe([[15,0],[16.2,1.2],[16.2,3],[14.8,4.2]],'#b8913e',{metal:1,capTex:timerTex(left,total,k,label),capM:'#c9a24a',n:26});
+  const crown=T(box(4,5,3,'#d6b45c',{metal:1}),{y:18.5,z:1}); const bow=T(lathe([[3.2,0],[3.6,1],[3.2,2]],'#c9a24a',{metal:1,n:10,inner:[2.2]}),{y:22,z:.2}); return [cs,crown,bow]; }
+function tapeTex(txt,k){ const t=new Tex(90,6,'#f1ead6',k,k*.9); t.noise(['#e4dcc4',null],.1,1,3); let x=2; for(const [s,col] of txt){ x+=t.text(s,x,.6,col)/t.sx+4; } return t; }
+function tickerParts(k,score,delta){
+  const base=box(36,28,7,'#3a2416'); const bt=new Tex(36,28,'#4a2e1c'); bt.rect(0,0,36,1,'#6a4228'); texTop(base[0],bt);
+  const col=lathe([[6,7],[6,9],[3.4,10],[3.4,20],[7,22],[7,24]],'#c9a24a',{metal:1,n:14});
+  const dome=lathe([[9.5,24],[9.5,36],[8.4,40],[5.4,42.4],[0,43]],'#cfe2e8',{n:18}); const knob=T(lathe([[2.4,0],[2.4,2],[0,3]],'#c9a24a',{metal:1,n:10}),{z:43});
+  const up=delta>=0, txt=[['SCORE','#5a554b'],[score.toFixed(1),'#26231f'],[(up?'+':'')+delta.toFixed(1),up?'#2f6b45':'#a32a30'],['Q11','#5a554b'],['LAST','#5a554b'],[(score-delta).toFixed(1),'#5a554b']];
+  const tv=plane([[-5,-14,8],[5,-14,8],[5,-18,1],[-5,-18,1]],'#f1ead6');
+  // the flat run of tape carries the score, laid along the desk toward the player
+  const strip=box(90,6,.3,'#f1ead6',{z0:.4}); texTop(strip[0],tapeTex(txt,k));
+  const plate=T(box(18,1,5,'#d6b45c',{metal:1,z0:1}),{y:-14.4}); return [base,col,dome,knob,plate,[tv],T(strip,{rz:-90*D+0.18,x:-4,y:-58})];
+}
+function cigarParts(rz,len,x,y){ const c=box(len,3.6,3.6,'#5e3519',{z0:4.6}); const ct=new Tex(len,3.6,'#5e3519'); ct.noise(['#4a2812','#74431f'],.2,1,5); texTop(c[0],ct);
+  const ash=T(box(3.4,3.8,3.8,'#8f8c86',{z0:4.5}),{x:-len/2-1.5}); const glowE=T(box(.8,3.2,3.2,'#c8431e',{z0:4.8}),{x:-len/2+.2}); const band=T(box(1.8,4,4,'#c9a24a',{z0:4.4,metal:1}),{x:len/2-4});
+  return [c,ash,glowE,band].map(f=>T(f,{rz,x,y})); }
+function cigarAshtrayParts(pressure){ const tray=lathe([[16,0],[18.4,6.4],[15.6,7.2],[12.6,3.4]],'#9cb6c2',{n:24,inner:[2.4],capM:'#7a8a8c'});
+  const ashT=new Tex(24,24,null); ashT.disc(12,12,11,'#6f7270'); for(let k=0;k<40;k++) ashT.px(2+hash(k,3)*20,2+hash(k,8)*20,hash(k,1)<.5?'#8a8d8a':'#535654');
+  const ashP=plane([[-11,-11,3.6],[11,-11,3.6],[11,11,3.6],[-11,11,3.6]],null,ashT);
+  const n=Math.max(1,Math.round(pressure/16)); const parts=[tray,[ashP]];
+  const spots=[[-30,4,-1],[22,-3,3],[140,-2,-5],[70,5,6],[-75,-6,-6],[200,0,8]];
+  for(let i=0;i<n;i++){ const [a,dx,dy]=spots[i%spots.length]; parts.push(...cigarParts(a*D,i===n-1?22:9+((i*5)%6),dx,dy)); }
+  return parts; }
+function censureParts(strikes,k){ const pg=T(box(55,41,1,'#f1ece0'),{x:3,y:-1}); const f=box(58,44,1.6,'#8e1c24',{z0:1}); const t=new Tex(58,44,'#8e1c24',k,k*.9); t.noise(['#7a141c','#a02a32'],.14,1,13);
+  t.rect(4,4,50,.7,'#d6b45c'); t.text('CENSURE',29,7,'#f0d48a',{font:'silk',align:'center'}); t.text('STRIKES',29,19,'#e8c9a0',{align:'center'});
+  for(let s=0;s<2;s++){ const x=21+s*10; t.rect(x,26,6,10,s<strikes?'#f4efe2':'#6a1018'); if(s<strikes){ t.line(x+1,35,x+5,27,'#8e1c24'); } }
+  texTop(f[0],t); const tab=box(30,7,1.6,'#8e1c24',{z0:1}); const tt=new Tex(30,7,null,k,k*.9); tt.text('PARLIAMENT',15,1,'#f0d48a',{align:'center'}); texTop(tab[0],tt); return [pg,f,T(tab,{x:-12,y:25})]; }
+function memoTex(i,k){ const t=new Tex(40,30,'#f4efe2',k,k*.9); t.noise(['#e8e1cf',null],.08,1,i+2); t.rect(0,0,40,6,'#253760'); t.text('FROM THE PM',20,.6,'#f4efe2',{align:'center'});
+  for(let r=0;r<4;r++) t.rect(3,9+r*4,30-(r*7+i*3)%12,.8,'#4a4a66'); if(i===0){ t.text('SEE ME',26,23,'#a8232b',{align:'center'}); t.line(14,28,38,27,'#a8232b'); } return t; }
+function memoPileParts(n,k){ const parts=[]; for(let i=0;i<n;i++){ const m=box(40,30,.6,'#f4efe2',{z0:i*.7}); texTop(m[0],memoTex(n-1-i,k)); parts.push(T(m,{rz:((i*23)%30-15)*D,x:((i*11)%7)-3,y:((i*5)%5)-2})); } return parts; }
+function canisterParts(col,label,k){ const c=T(lathe([[0,0],[3.6,.8],[4.4,2.6],[4.4,15.4],[3.6,17.2],[0,18]],'#c9a24a',{metal:1,n:12}),{ry:90*D,x:-9,z:4.4});
+  const band=T(lathe([[4.7,0],[4.7,7]],col,{n:12}),{ry:90*D,x:-4,z:4.4});
+  return [c,band]; }
+function tubeParts(ready,k){ // pneumatic tube: brass pipe drops from the ceiling into a flared mouth over a wire basket
+  const pipe=T(lathe([[4.6,46],[4.6,240]],'#b8913e',{metal:1,n:14}),{y:6});
+  const collar=T(lathe([[5.6,44],[5.6,48]],'#d6b45c',{metal:1,n:14}),{y:6});
+  const mouth=T(lathe([[9,30],[7,36],[5,44]],'#c9a24a',{metal:1,n:16,inner:[5.4]}),{y:6});
+  const arm=T(box(3,10,3,'#7a5a24',{metal:1,z0:38}),{y:12});
+  const tray=box(44,30,10,'#2a1c10'); const tt=new Tex(44,30,'#1e140a'); for(let x=2;x<44;x+=4) tt.rect(x,0,.8,30,'#8a6a2a'); for(let y=3;y<30;y+=6) tt.rect(0,y,44,.8,'#8a6a2a'); texTop(tray[0],tt);
+  const sides=[T(box(44,1.4,10,'#c9a24a',{metal:1}),{y:-14.4}),T(box(1.4,30,10,'#b8913e',{metal:1}),{x:-21.4}),T(box(1.4,30,10,'#b8913e',{metal:1}),{x:21.4})];
+  const parts=[tray,...sides,pipe,collar,mouth,arm];
+  ready.forEach((r,i)=>{ if(r.in) parts.push(...canisterParts(r.col,r.name,k).map(f=>T(f,{y:-6+i*12,x:0,z:7,rz:(i*6-3)*D,sc:[1.6,1.6,1.6]}))); });
+  return parts; }
+function waxSetParts(k){ const stick=box(26,5,5,'#a8232b'); const st=new Tex(26,5,'#a8232b'); st.rect(0,0,26,1,'#c8333c'); st.rect(23,0,3,5,'#6a1018'); texTop(stick[0],st);
+  const wick=T(box(3,1,1,'#2a2a2a',{z0:2}),{x:14.5});
+  const handle=T(lathe([[6.4,0],[6.4,2.2],[3,3.2],[2.4,9],[3.6,12],[3.8,17],[2.8,19.5],[0,20]],'#4a2c1a',{n:16}),{x:0,y:14});
+  const base=T(lathe([[6.8,0],[6.8,2.4]],'#c9a24a',{metal:1,n:16}),{y:14});
+  const drop=T(lathe([[6,0],[6.4,.8],[5.6,1.6],[0,1.8]],'#9b1d26',{n:16,capTex:crestTex(12,'#9b1d26','#d24a52',1.1),capM:'#9b1d26'}),{x:-20,y:12});
+  return [stick,wick,base,handle,drop]; }
+function crestTex(sz,bg,fg,k=1.2){ const t=new Tex(sz,sz,null,k,k); const c=sz/2; t.disc(c,c,c-.2,bg); t.ring(c,c,c-1.6,c-1,fg);
+  // pennant crest: a swallow-tail banner over two crossed keys (Basispointe)
+  t.rect(c-3,c-3.2,6,2.4,fg); t.px((c+3)*k,(c-2)*k,null); t.line(c-2.6,c+3,c+2.6,c-.4,fg); t.line(c+2.6,c+3,c-2.6,c-.4,fg); return t; }
+function staffNoteTex(k,lines){ const t=new Tex(48,36,'#fbf7ea',k,k*.9); t.noise(['#efe9d6',null],.07,1,21); t.rect(0,0,48,6.5,'#2f5a3c'); t.text('STAFF ESTIMATE',24,1,'#fbf7ea',{align:'center'});
+  lines.forEach(([l,v,col],i)=>{ t.text(l,2,9+i*6.4,'#3a3946'); t.text(v,46,9+i*6.4,col,{align:'right'}); }); return t; }
+function staffNoteParts(k,lines){ const n=box(48,36,.5,'#fbf7ea'); texTop(n[0],staffNoteTex(k,lines)); return [n]; }
+function heroBoxParts(k,vals,lidT){ // the open budget box, its levers right on the desk
+  const b=box(66,40,16,'#9b1d26'); const inner=new Tex(66,40,'#4a1018',k,k*.9); inner.rect(0,0,66,2.4,'#8a1a22'); inner.rect(0,0,2.4,40,'#7a161e'); inner.rect(63.6,0,2.4,40,'#6a121a');
+  vals.forEach(([lab,f,tx],i)=>{ const y=4+i*5.8; inner.text(lab,3.4,y,'#f0d48a'); const a=27, w=34; inner.rect(a,y+1.6,w,1.4,'#1e060a'); for(let s=0;s<=4;s++) inner.rect(a+s*w/4,y+.9,.5,2.8,'#7a3a3a');
+    const kx=a+f*w; inner.rect(kx-1.4,y,2.8,4.2,'#d6b45c'); inner.rect(kx-1.4,y,2.8,1,'#f4dd94'); });
+  texTop(b[0],inner);
+  const fr=new Tex(66,16,'#9b1d26'); fr.noise(['#86161f',null],.15,1,5); fr.rect(29,2,8,4,'#d6b45c'); texSide(b[1],fr);
+  const lid=T(T(box(66,40,5,'#9b1d26'),{y:-20}),{rx:-104*D,y:20,z:16}); const lin=new Tex(66,40,'#b42a34',k*.9,k*.8); lin.noise(['#a2242d',null],.15,1,7);
+  lin.text('BUDGET',33,6,'#f0d48a',{font:'silk',align:'center'}); lin.text((lidT||[])[0]||'Q11 TWEAKS',33,18,'#f2c9a0',{align:'center'}); lin.text((lidT||[])[1]||'+/-0.5 A LINE',33,25,'#f2c9a0',{align:'center'}); texSide(lid[5],lin);
+  return [b,lid]; }
+function openLedgerParts(k,hist,from,to,qn){ // the central bank's leather rate ledger, open, new rate in wet ink
+  const cover=box(92,58,2.4,'#1f4a33'); const ct=new Tex(92,58,'#1f4a33'); ct.noise(['#173a27','#275a3e'],.14,1,9); texTop(cover[0],ct);
+  const L=T(box(44,54,2.2,'#efe8d4',{z0:2.4}),{x:-22.6,rz:-1.5*D}), R=T(box(44,54,2.2,'#efe8d4',{z0:2.4}),{x:22.6,rz:1.5*D});
+  const lt=new Tex(44,54,'#efe8d4',k,k*.9); lt.noise(['#e2dac4',null],.06,1,5); lt.text('POLICY RATE',22,2,'#1f4a33',{align:'center'}); for(let r=0;r<7;r++) lt.rect(3,16+r*6.4,38,.4,'#c9c0a8');
+  hist.slice(-6).forEach(([q,v],i)=>{ lt.text(q,4,10.5+i*6.4,'#5a554b'); lt.text(v,40,10.5+i*6.4,'#3a3946',{align:'right'}); }); texTop(L[0],lt);
+  const rt=new Tex(44,54,'#efe8d4',k,k*.9); rt.noise(['#e2dac4',null],.06,1,6); rt.text('Q'+(qn||11)+' DECISION',22,2,'#1f4a33',{align:'center'}); rt.text('FROM '+from,22,11,'#5a554b',{align:'center'});
+  rt.text(to,22,19,'#1b2a5c',{font:'silk',s:2*rt.ts,align:'center'}); rt.rect(5,34,14,7,'#d9cfb2'); rt.text('-.25',12,35.5,'#7a3a2a',{align:'center'}); rt.rect(25,34,14,7,'#d9cfb2'); rt.text('+.25',32,35.5,'#2f6b45',{align:'center'}); rt.line(4,44,40,44,'#c9c0a8'); rt.text('SIGNED',22,47,'#8a8476',{align:'center'}); texTop(R[0],rt);
+  const ribbon=T(box(2,30,.4,'#a8232b',{z0:4.7}),{x:6,y:-20});
+    return [cover,L,R,ribbon]; }
+function telexTex(k,rows,live){ const t=new Tex(40,46,'#f6f1e2',k,k*.9); t.noise(['#ebe4cf',null],.06,1,15); t.rect(0,0,40,6,'#26231f'); t.text('FM DRAFT',3,1,'#f6f1e2'); if(live){ t.disc(35,3,1.8,'#e23a3a'); t.text('LIVE',31,1,'#f6f1e2',{align:'right'}); }
+  rows.forEach(([l,v,col],i)=>{ t.text(l,2,9+i*5.4,'#3a3946'); t.text(v,38,9+i*5.4,col,{align:'right'}); }); t.text('...TYPING',2,9+rows.length*5.4+1,'#8a8476'); return t; }
+function telexParts(k,rows){ const m=box(40,46,.5,'#f6f1e2'); texTop(m[0],telexTex(k,rows,true)); const clip=T(box(12,3,2,'#c9a24a',{metal:1,z0:.5}),{y:21}); return [m,clip]; }
+function vetoStampParts(){ const pad=box(16,10,4,'#2a2a2a'); const pt=new Tex(16,10,'#a8232b'); pt.text('VETO',8,2.5,'#f2ecdc',{align:'center'}); const handle=T(lathe([[3,4],[2.2,6],[2.2,12],[4,14],[4,17],[0,18]],'#4a2c1a',{n:12}),{}); return [pad,handle]; }
+function actionCardsParts(k){ const labs=[['BLOCK','#253760'],['CAMPAIGN','#2f6b45'],['ATTACK','#a8232b'],['SHADOW','#5a4a6a']]; return labs.map(([l,c],i)=>{ const b=box(24,34,.5,'#efe9da',{z0:i*.6}); const t=new Tex(24,34,'#efe9da',k,k*.9); t.rect(0,0,24,8,c); t.text(l,12,1.5,'#f4efe2',{align:'center'}); for(let r=0;r<4;r++) t.rect(3,13+r*4.5,18-(r*5)%7,.7,'#4a4a66'); texTop(b[0],t); return T(b,{rz:((i-1.5)*16)*D,x:(i-1.5)*16,y:-Math.abs(i-1.5)*3}); }); }
+function chipStackParts(n){ const parts=[]; for(let i=0;i<n;i++){ const t=new Tex(14,14,null); t.disc(7,7,6.8,'#c9a24a'); t.ring(7,7,4.6,5.4,'#7a5a24'); t.text('1',7,4.5,'#5a3a14',{align:'center'}); parts.push(T(lathe([[6.6,0],[6.6,1.6]],'#b8913e',{metal:1,n:16,capTex:t,capM:'#c9a24a'}),{z:i*1.7,x:((i*7)%3-1)*.4})); } return parts; }
+function powerCardParts(k,title,cost,lines,col){ const b=box(34,46,.6,'#efe9da'); const t=new Tex(34,46,'#efe9da',k,k*.9); t.rect(0,0,34,8,col); t.text(title,17,1.5,'#f4efe2',{align:'center'}); lines.forEach((l,i)=>t.text(l,17,12+i*5.5,'#3a3946',{align:'center'})); t.disc(17,38,5,'#c9a24a'); t.ring(17,38,3.4,4,'#7a5a24'); t.text(String(cost),17,36,'#3a2410',{align:'center'}); texTop(b[0],t); return [b]; }
+function momentumTex(v,max,k){ const t=new Tex(40,28,'#efe8d4',k,k*.9); t.noise(['#e2dac4',null],.06,1,4); const cx=20, cy=26;
+  for(let i=0;i<=max;i++){ const a=(180+i*180/max)*D; t.line(cx+Math.cos(a)*15,cy+Math.sin(a)*15,cx+Math.cos(a)*18,cy+Math.sin(a)*18,i<=v?'#a8232b':'#5a554b'); }
+  t.ring(cx,cy,12.5,14,'#a8232b',180,180+180*v/max); t.ring(cx,cy,12.5,14,'#c9c0a8',180+180*v/max,360);
+  const a=(180+v*180/max)*D; t.line(cx,cy,cx+Math.cos(a)*13,cy+Math.sin(a)*13,'#1c1a18'); t.disc(cx,cy,1.6,'#b8913e'); t.text('MOMENTUM',cx,.6,'#3a3630',{align:'center'}); t.text(String(v),cx,cy-7,'#a8232b',{align:'center'}); return t; }
+function momentumParts(v,max,k){ const base=box(46,16,6,'#3a2416'); const bt=new Tex(46,16,'#4a2e1c'); texTop(base[0],bt);
+  const face=plane([[-20,-1,6],[20,-1,6],[20,1,36],[-20,1,36]],'#efe8d4',momentumTex(v,max,k)); const fr=T(box(44,3,34,'#c9a24a',{metal:1,z0:4}),{y:2.5}); return [base,fr,[face]]; }
+
+// --- the full-screen FM / CB desk (480x270 art layer) ---
+function scene2(cv,o){
+  begin(cv,480,270); seed=7; NOTEXT=false;
+  cam={ox:240,oy:282,s:1.45,k:.0012,gy:.9,gz:.6};
+  const kA=y=>cam.s/(1+y*cam.k), farY=pj([0,230,0])[1], fm=o.seat==='fm', gov=o.seat==='pm'||o.seat==='opp';
+  const env={seat:o.seat,farY,weather:o.weather||'cloud',portrait:!gov,decor:o.seat==='pm'?'bigmap':o.seat==='opp'?'opp':null,mood:o.mood||'calm',stains:[[112,64,11],[-60,182,10]],blot:[-104,72,22,178]};
+  drawWall(env); drawGround(env);
+  const flat=[], tall=[], tags=[], anchors={};
+  const F=(parts,r,sh=.18)=>{ const pp=place(parts,r); flat.push({parts:pp,sh}); if(r.id) tags.push({id:r.id,parts:pp}); },
+        Tl=(parts,r,sh=.34)=>{ const pp=place(parts,r); tall.push({parts:pp,sh,key:r.y}); if(r.id) tags.push({id:r.id,parts:pp}); };
+  const A=(id,x,y,z)=>{ anchors[id]=pj([x,y,z||0]); };
+  // flat layer
+  F(folderParts('BRIEFING','#cdab64',0,12,kA(46)),{rz:7*D,x:96,y:38,id:'charts'}); A('charts',96,38,2);
+  if(fm||o.seat==='pm'){ F(censureParts(o.strikes??1,kA(34)),{rz:-9*D,x:-136,y:34,id:'censure'}); A('censure',-136,34,3);
+  F(memoPileParts(o.memos??3,kA(40)),{rz:12*D,x:-70,y:30,id:'memos'}); A('memos',-70,30,3); } else if(o.seat==='cb'){ F(censureParts(o.strikes??0,kA(34)),{rz:-6*D,x:-56,y:30,id:'censure'}); A('censure',-56,30,3); }
+  F(stickyParts(o.goal||['GOAL:','JOBS','NEAR','NATURAL'],kA(56)),{rz:6*D,x:gov?76:40,y:gov?76:62,id:'goal'}); A('goal',gov?76:40,gov?76:62,1);
+  if(o.pledge!==null && (fm||o.pledge)) F([(()=>{ const s=box(28,28,.5,'#f2a9c0'); const t=new Tex(28,28,'#f2a9c0',kA(60)*1.0,kA(60)*.9); t.noise(['#e594ae',null],.1,1,6); (o.pledge||['PLEDGE:','NO TAX','RISE','TO Q11']).forEach((l,i)=>t.text(l,1,(2+i*6.4)/(kA(60)*.9),'#5a1a3a')); texTop(s[0],t); return s; })()],{rz:-5*D,x:70,y:66,id:'pledge'}); A('pledge',70,66,1);
+  if(o.est!==null) F(staffNoteParts(kA(80),o.est||[['GROWTH','+0.3','#2f6b45'],['INFLATION','+0.1','#a32a30'],['JOBLESS','-0.2','#2f6b45'],['DEFICIT','+0.4','#a32a30']]),{rz:-8*D,x:-92,y:78,id:'staff'}); A('staff',-92,78,1);
+  F(pencilParts('#e0b43a'),{rz:30*D,x:96,y:96}); if(o.paper) { F(paperParts(o.paper,o.head||'STEADY',2,[48,30],kA(170)*.9),{rz:24*D,x:172,y:52,sc:.62,id:'paper'}); A('paper',172,52,2); }
+  const wr={x:-132,y:64,rz:24*D};
+  flat.push({draw:()=>{ const c=Math.cos(wr.rz), s=Math.sin(wr.rz), at=(x,y)=>[wr.x+x*c-y*s, wr.y+x*s+y*c]; const st=at(0,30); chain(bez(st,[st[0]-30,st[1]+30],[st[0]-50,st[1]-20],[-200,10],40)); }});
+  // tall layer
+  if(o.seat==='pm'){ F(dispatchParts(kA(112)),{x:-10,y:112,sc:1.55,id:'decide'}); if(o.draft!==null) F(telexParts(kA(110)*1.4,o.draft||[['SPENDING','+0.5','#a32a30'],['INVEST','+0.3','#a32a30'],['INC TAX','-0.5','#a32a30'],['SALES TAX','0.0','#5a554b'],['DEFICIT','4.1%','#a32a30']]),{rz:-4*D,x:-14,y:112,z:4,sc:1.35,id:'peek'}); A('decide',-10,112,6); A('peek',-14,112,6);
+    Tl(vetoStampParts(),{rz:20*D,x:62,y:96,sc:1.4,id:'veto'}); A('veto',62,96,20);
+    F(powerCardParts(kA(56),'FAST-TRACK',3,['ONE LINE','PASSES IN','FULL'],'#2f6b45'),{rz:-6*D,x:-2,y:46,id:'fast'}); A('fast',-2,46,1);
+    F(powerCardParts(kA(56),'EMERGENCY',8,['REBATE,','SPENDING','OR BAILOUT'],'#a8232b'),{rz:5*D,x:40,y:44,id:'emerg'}); A('emerg',40,44,1);
+    Tl(chipStackParts(o.chips??6),{x:-60,y:70,id:'chips'}); A('chips',-60,70,10); Tl(chipStackParts(2),{x:-44,y:62}); }
+  else if(o.seat==='opp'){ F(seatboardParts(kA(126)),{x:-6,y:126,sc:1.55,id:'decide'}); A('decide',-6,126,8); F(actionCardsParts(kA(60)),{x:-30,y:58,id:'cards'}); A('cards',-30,58,2); F(powerCardParts(kA(56),'LEAK',2,['PICK THE','FRONT PAGE'],'#5a4a6a'),{rz:8*D,x:42,y:50,id:'leak'}); A('leak',42,50,1); F(powerCardParts(kA(56),'FILIBUSTER',6,['NOTHING','PASSES','THIS QTR'],'#26231f'),{rz:-4*D,x:78,y:54,id:'fili'}); A('fili',78,54,1); Tl(momentumParts(o.momentum??5,10,kA(120)*1.6),{rz:6*D,x:-84,y:180,sc:1.6,id:'momentum'}); A('momentum',-84,180,52);
+    if(o.draft!==null){ F(telexParts(kA(64),o.draft||[['FM SPEND','+0.5','#a32a30'],['FM TAX','-0.5','#a32a30'],['CHAIR RATE','4.50','#253760'],['DEFICIT','4.1%','#a32a30']]),{rz:9*D,x:-128,y:44,id:'peek'}); A('peek',-128,44,1); } }
+  else if(fm){ Tl(heroBoxParts(kA(112),o.levers||[['SPENDING',.6],['INVEST',.75],['TRANSFER',.5],['INC TAX',.35],['CORP TAX',.5],['SALES TAX',.5]],o.lid),{x:-6,y:116,sc:1.42,id:'decide'}); A('decide',-6,116,32); }
+  else { F(openLedgerParts(kA(112),o.hist||[['Q3','3.00'],['Q4','3.25'],['Q5','3.50'],['Q6','3.75'],['Q7','4.00'],['Q8','4.00'],['Q9','4.25'],['Q10','4.25']],o.from||'4.25%',o.to||'4.50%',o.qn),{x:-6,y:112,sc:1.5,id:'decide'},.12); A('decide',-6,112,6);
+    if(o.draft!==null) { F(telexParts(kA(64),o.draft||[['SPENDING','+0.5','#a32a30'],['INVEST','+0.3','#a32a30'],['INC TAX','-0.5','#a32a30'],['SALES TAX','0.0','#5a554b'],['DEFICIT','4.1%','#a32a30']]),{rz:9*D,x:-128,y:44,id:'peek'}); A('peek',-128,44,1); } }
+  const sx=fm?62:o.seat==='pm'?104:98; Tl(waxSetParts(kA(104)),{rz:-14*D,x:sx,y:100,id:'seal'}); A('seal',sx,100,14);
+  Tl(timerParts(o.left??(o.total??300),o.total??300,kA(64),o.clockLabel),{...wr,id:'watch'},.22); A('watch',wr.x,wr.y,4);
+  Tl(tickerParts(kA(130),o.score??-75.9,o.delta??2.1),{rz:-10*D,x:160,y:132,id:'ticker'}); A('ticker',160,132,40);
+  Tl(cigarAshtrayParts(o.pressure??72),{x:-172,y:150,id:'ash'}); A('ash',-172,150,8);
+  Tl(phoneParts({lit:o.ring??false,off:false}),{rz:22*D,x:-138,y:108,id:'phone'}); A('phone',-138,108,20);
+  Tl(tubeParts(o.ready||[{name:'ZACH',col:'#253760',in:true},{name:'ANDERS',col:'#2f5a3c',in:false}],kA(196)),{rz:-6*D,x:176,y:188,sc:1.25,id:'tube'}); A('tube',176,188,10);
+  Tl(lampParts(o.lamp),{x:-176,y:216,id:'lamp'});
+  Tl(penStandParts(),{rz:12*D,x:62,y:204});
+  Tl(nameplateParts(o.name||'CHRIS',({fm:'FINANCE MINISTER',cb:'CENTRAL BANK',pm:'PRIME MINISTER',opp:'OPPOSITION LEADER'})[o.seat],kA(212)),{x:o.seat==='opp'?-30:-104,y:o.seat==='opp'?218:212,id:'name'});
+  Tl(frameParts(o.mood||'calm',false),{rz:-22*D,x:108,y:208,id:'portrait'});
+  Tl(mugParts(o.mug||'red',o.mugText||'IT WAS THE LAG',kA(96)),{rz:-8*D,x:104,y:156,id:'mug'});
+  // draw
+  for(const ob of flat) if(ob.parts) castShadow(ob.parts,ob.sh); applyShadow();
+  for(const ob of flat){ if(ob.draw) ob.draw(); else for(const fs of ob.parts) drawFaces(fs); }
+  for(const ob of tall) castShadow(ob.parts,ob.sh); applyShadow();
+  tall.sort((a,b)=>b.key-a.key); for(const ob of tall) for(const fs of ob.parts) drawFaces(fs);
+  const lampScr=pj([-176,216,40]);
+  post({seat:o.seat,farY,base:o.base??(fm?.92:.8),win:.12,lamp:o.lamp?[-182,192,95,.42]:null,lampScr,vig:.36});
+  if(o.lamp){ const g2=pj([-176,205,33]); glow(g2[0],g2[1],12,'#ffe9a8',.3); }
+  const cg=pj([-172-11,150+2,6]); glow(cg[0],cg[1],4,'#ff7a3a',.6);
+  if(o.ring){ const pb=pj([-138,108,22]); glow(pb[0],pb[1],9,'#ff4a4a',.6); }
+  end(); return {spots:spotsFrom(tags), anchors};
+}
+
+return {scene2, MUGC, resetFonts, gov, cabinetPick, scene, closeups, sceneSeat, title, lobby, cabinet, records, settings, tutorial};
 })();
 
 /* Easter egg concept: the founding governor (an original character) cranks a money printer inside his portrait frame. Smooth vector animation. */
@@ -3116,9 +3306,9 @@ function openItem(t){
   w.dataset.view='pane'; deskView=t;
   const panes=w.querySelector('.panes'); deskTab=t; panes.dataset.tab=t;
   panes.classList.remove('lift'); void panes.offsetWidth; panes.classList.add('lift');
-  window.scrollTo(0, w.offsetTop-10); drawCharts(); SND.rustle && SND.rustle();
+  const pw=w.querySelector('.paperwrap'); if (pw) pw.scrollTop=0; for (const b of w.querySelectorAll('.liftabs button')) b.setAttribute('aria-selected', b.dataset.t===t); drawCharts(); SND.rustle && SND.rustle();
 }
-function closeItem(){ const w=document.querySelector('.deskwrap'); if (!w) return; w.dataset.view='desk'; deskView='desk'; window.scrollTo(0,0); SND.tick(); }
+function closeItem(){ const w=document.querySelector('.deskwrap'); if (!w) return; w.dataset.view='desk'; deskView='desk'; window.scrollTo(0,0); SND.tick(); drawDeskArt(); }
 // sealing: a stamp lands on the form, then it slides into the outbox
 function sealFx(){
   if (plainPref() || !motionOK()) return;
@@ -3148,35 +3338,72 @@ function artState(){
       phone:`PHONE · ${inbox} NEW MESSAGE${inbox===1?'':'S'}`, phone2:'GOVERNOR LINE', paper:String(country().paper||'').toUpperCase(), report:'NATIONAL ACCOUNTS', redpen:"THE MINISTER'S BUDGET", charts:'STAFF BRIEFING · CHARTS', poll:'APPROVAL · LAST 8 QUARTERS', data:'DATA SHEET', clip:'WHIP COUNT', seats:'SEAT COUNT', watch:seat==='pm'?'POCKET WATCH · TRUST':seat==='opp'?'POCKET WATCH · ELECTION ODDS':'POCKET WATCH · PRESSURE '+Math.round(pr),
       mug:mp.text?'MUG · '+mp.text.toUpperCase():'YOUR MUG', name:'NAMEPLATE', lamp:'LAMP', cal:`Q${G.qn} · YEAR ${yr}`, portrait:'THE FOUNDING GOVERNOR'}, pi:r.pi};
 }
+function artState2(){
+  const st=artState(), o=st.o, seat=st.seat, r=last(G.E), E=G.E;
+  const inp=id=>{ const e=document.getElementById(id); return e?{v:+e.value,f:(+e.value-(+e.min))/((+e.max)-(+e.min)||1)}:null; };
+  const pm=pmState(), who=seat==='cb'?'cb':'fiscal';
+  // timer: online clock text, else the quarter
+  const tt=(document.getElementById('o-timer')||{}).textContent||''; const mt=tt.match(/(\d+):(\d\d)/); const left=mt?(+mt[1])*60+(+mt[2]):null;
+  const tot=(G.clockSecs|| (window.NET&&NET.clockSecs&&NET.clockSecs()) || 300);
+  const n=G.played ?? Math.min(LEN(),E.h.length-2), sc=totals(E,n).total, sp=n>1?totals(E,n-1).total:sc;
+  const pl=(G.pledges||[]).filter(x=>(x.by===who||(who==='fiscal'&&x.by==='fiscal')) && G.qn<=x.to);
+  const plLines=pl.length?(()=>{ const w=String(PLEDGES[pl[0].type].t).toUpperCase().split(/\s+/); const L=['PLEDGE:']; let c=''; for(const x of w){ if((c+' '+x).trim().length<=8) c=(c+' '+x).trim(); else { L.push(c); c=x; } if(L.length>=4) break; } if(c&&L.length<4) L.push(c); return L; })():null;
+  let est=null; try { const m = seat==='cb' ? {i:inp('rate')?inp('rate').v:r.i, tax:r.tax, base:r.base, inv:r.inv, tr:r.tr||0, tar:r.tar||0} : (document.getElementById('ti')?{i:r.i,...readFiscal()}:null); const f=m&&forecast(m,G.choice); if(f) est=[['INFL 1YR',f1(f.pi),f.pi>E.P.tgt+1?'#a32a30':'#2f6b45'],['GAP 1YR',sgn(f.y),Math.abs(f.y)>1.5?'#a32a30':'#2f6b45'],['NOW INFL',f1(r.pi),'#5a554b'],['JOBLESS',f1(r.u),'#5a554b']]; } catch(e){}
+  const lev=[['SPENDING','base'],['INVEST','inv'],['TRANSFER','tr'],['INC TAX','ti'],['CORP TAX','tc'],['SALES TAX','ts']].map(([l,id])=>[l,inp(id)?inp(id).f:.5]);
+  const rate=inp('rate'); const hh=E.h.slice(-8), hist=hh.map((h,k)=>{ const q=G.qn-hh.length+k; return [q<1?'START':'Q'+q, f2(h.i)]; }).filter((x,k,a)=>x[0]!=='START'||k===a.findIndex(y=>y[0]==='START'));
+  const ready=(window.NET&&NET.readyList&&NET.readyList())||[];
+  const draft = seat==='pm'&&G.fmProp ? [['SPENDING',sgn(G.fmProp.base-r.base),'#a32a30'],['INVEST',sgn(G.fmProp.inv-r.inv),'#a32a30'],['TAX',sgn(G.fmProp.tax-r.tax),'#a32a30'],['DEFICIT',f1(-(G.fmProp.pb??0))+'%','#5a554b']] : ((window.NET&&NET.liveDraft&&NET.liveDraft(seat))||null);
+  const strikes = seat==='cb' ? (G.pol.strikes||0) : seat==='fm' ? (pm.strikes||0) : 0;
+  const o2={seat, weather:o.weather, lamp:o.lamp, mood:o.mood, mug:o.mug, mugText:o.mugText, name:o.name, goal:o.goal, pledge:plLines, pressure:o.pressure, strikes,
+    memos:seat==='fm'?Math.max(0,Math.min(5,Math.round((100-pm.trust)/18))):1, left:left??null, total:tot, clockLabel:left==null?('Q'+G.qn):null,
+    score:sc, delta:sc-sp, levers:lev, from:f2(r.i)+'%', to:(rate?f2(rate.v):f2(r.i))+'%', hist, est, ready, draft, chips:G.pmCap??0, momentum:G.oppMom??0, paper:o.paper, head:o.head, qn:G.qn, lid:isBudget()?['BUDGET QUARTER','BIG CHANGES OK']:['Q'+G.qn+' TWEAKS','+/-0.5 A LINE']};
+  const L=st.labels;
+  const labels={decide:L.decide, charts:'BRIEFING FOLDER · CHARTS AND DATA', paper:L.paper||'THE PAPER', phone:L.phone, seal:'WAX SEAL · PRESS TO SEAL YOUR MOVE',
+    watch:left!=null?`POCKET WATCH · ${tt.trim()} LEFT`:`POCKET WATCH · Q${G.qn}${G.endless?'':' OF '+LEN()}`, ash:`ASHTRAY · POLITICAL PRESSURE ${o.pressure}`, ticker:`TICKER · SCORE ${sc.toFixed(1)} (${sc-sp>=0?'+':''}${(sc-sp).toFixed(1)})`,
+    censure:`CENSURE FOLDER · STRIKE ${strikes} OF 2`, memos:`PM MEMOS · TRUST ${Math.round(pm.trust)}`, goal:'SECRET GOAL · '+String(goalLine(who)||'').replace(/<[^>]+>/g,'').replace(/^\s*secret goal:\s*/i,''), pledge:pl.length?'PLEDGE · '+PLEDGES[pl[0].type].t:null,
+    staff:'STAFF ESTIMATE', tube:`TUBE · ${ready.filter(x=>x.in).map(x=>x.name).join(', ')||'NO ONE'} READY`, peek:'LIVE DRAFT', veto:'VETO STAMP', chips:`POLITICAL CAPITAL · ${G.pmCap??0} CHIPS`, momentum:`MOMENTUM · ${G.oppMom??0} OF 10`,
+    fast:'FAST-TRACK · 3 CHIPS', emerg:'EMERGENCY PACKAGE · 8 CHIPS', leak:'LEAK · 2 MOMENTUM', fili:'FILIBUSTER · 6 MOMENTUM', cards:'ACTION CARDS', name:L.name, mug:L.mug, lamp:L.lamp, portrait:L.portrait};
+  return {seat, o:o2, labels, pi:st.pi};
+}
+const ART_OPEN2 = {decide:'decide', charts:'charts', paper:'paper', phone:'inbox', staff:'decide', peek:'decide', veto:'decide', cards:'decide', fast:'decide', emerg:'decide', leak:'decide', fili:'decide', chips:'decide', momentum:'decide', seal:'@seal'};
 function drawDeskArt(){
   const cv=document.getElementById('deskart'); if (!cv || typeof Desk2==='undefined') return;
-  const st=artState(), key=JSON.stringify(st.o);
+  const st=artState2(), key=JSON.stringify(st.o);
   if (artCache.key!==key || !artCache.img){
     const off=document.createElement('canvas');
-    try { artCache.spots = (st.seat==='pm'||st.seat==='opp') ? Desk2.sceneSeat(off, st.o) : Desk2.scene(off, st.o); } catch(e){ console.error(e); return; }
+    try { artCache.spots = (Desk2.scene2(off, st.o)||{}).spots||[]; } catch(e){ console.error(e); return; }
     artCache.key=key; artCache.img=off;
   }
   cv.width=480; cv.height=270; cv.getContext('2d').drawImage(artCache.img,0,0);
   const box=document.getElementById('spots'); if (!box) return;
-  const narrow = window.matchMedia && matchMedia('(max-width:700px)').matches;
   const spots=(artCache.spots||[]).filter(sp=>st.labels[sp.id]);
-  box.innerHTML = narrow ? '' : spots.map(sp=>{ const op=ART_OPEN[sp.id]; return `<button class="spot${op?'':' deco'}" ${op?`data-open="${op}"`:'tabindex="-1"'} data-label="${esc(st.labels[sp.id])}" aria-label="${esc(st.labels[sp.id])}" style="left:${sp.x/4.8}%;top:${sp.y/2.7}%;width:${sp.w/4.8}%;height:${sp.h/2.7}%"></button>`; }).join('') + '<div class="arttip" id="arttip" hidden></div>';
+  box.innerHTML = spots.map(sp=>{ const op=ART_OPEN2[sp.id]; return `<button class="spot${op?'':' deco'}" ${op?`data-open="${op}"`:'tabindex="-1"'} data-label="${esc(st.labels[sp.id])}" aria-label="${esc(st.labels[sp.id])}" style="left:${sp.x/4.8}%;top:${sp.y/2.7}%;width:${sp.w/4.8}%;height:${sp.h/2.7}%"></button>`; }).join('') + '<div class="arttip" id="arttip" hidden></div>';
   const tip=document.getElementById('arttip');
   const show=b=>{ if(!tip) return; tip.textContent=b.dataset.label; tip.hidden=false; tip.style.left=(parseFloat(b.style.left)+parseFloat(b.style.width)/2)+'%'; tip.style.top=b.style.top; };
   for (const b of box.querySelectorAll('.spot')){
     b.onmouseenter=()=>show(b); b.onfocus=()=>show(b); b.onmouseleave=()=>{ if(tip) tip.hidden=true; };
-    b.onpointerdown=e=>{ b._touch = e.pointerType==='touch'; };
-    b.onclick=e=>{ if (b._touch && box._armed!==b){ box._armed=b; show(b); return; } box._armed=null; if (b.dataset.open) openItem(b.dataset.open); };
+    b.onclick=()=>{ const t=b.dataset.open; if (!t) return; if (t==='@seal') return sealFromDesk(); openItem(t); };
   }
-  // easter egg: the money printer in the governor's frame
   const pr=spots.find(sp=>sp.id==='portrait');
   if (pr && st.pi>15 && typeof Egg!=='undefined'){ const c=document.createElement('canvas'); c.width=300; c.height=380; c.className='eggfx'; c.setAttribute('aria-label','The founding governor cranks a money printer');
     c.style.cssText=`left:${pr.x/4.8}%;top:${pr.y/2.7}%;width:${pr.w/4.8}%;height:${pr.h/2.7}%`; box.appendChild(c); Egg.start(c,{full:true}); }
 }
+function sealFromDesk(){
+  const b=['lock-f','lock-c','lock-o','lock-pm','lock-pmr'].map(id=>document.getElementById(id)).find(Boolean); if (!b) return;
+  b.click(); const e=document.getElementById('err'); if (e && e.textContent) openItem('decide');
+}
+if (!window.__bpKeys){ window.__bpKeys=true;
+  addEventListener('keydown', e=>{ const w=document.querySelector('.deskwrap'); if (!w) return;
+    if (e.key==='Escape' && w.dataset.view==='pane'){ closeItem(); e.preventDefault(); }
+    if (e.key==='Tab' && w.dataset.view==='desk' && !e.target.closest('input,select,textarea')){ e.preventDefault(); document.getElementById('spots')?.classList.add('showall'); } });
+  addEventListener('keyup', e=>{ if (e.key==='Tab') document.getElementById('spots')?.classList.remove('showall'); });
+  addEventListener('blur', ()=>document.getElementById('spots')?.classList.remove('showall')); }
 function bindDesk(){
-  drawDeskArt(); if (document.fonts && !window.__bpFonts){ window.__bpFonts=true; Promise.all(['8px "Silkscreen"','16px "VT"'].map(f=>document.fonts.load(f))).then(()=>{ Desk2.resetFonts(); artCache.key=null; drawDeskArt(); }).catch(()=>{}); }
+  drawDeskArt(); clearInterval(window.__bpArtIv); if (document.getElementById('deskart')) window.__bpArtIv=setInterval(()=>{ if (!document.getElementById('deskart')) return clearInterval(window.__bpArtIv); if (document.querySelector('.deskwrap[data-view=desk]')){ const k=JSON.stringify(artState2().o); if (k!==artCache.key) drawDeskArt(); } }, 2500); if (document.fonts && !window.__bpFonts){ window.__bpFonts=true; Promise.all(['8px "Silkscreen"','16px "VT"'].map(f=>document.fonts.load(f))).then(()=>{ Desk2.resetFonts(); artCache.key=null; drawDeskArt(); }).catch(()=>{}); }
   for (const b of document.querySelectorAll('[data-open]')) b.onclick=()=>openItem(b.dataset.open);
   for (const b of document.querySelectorAll('.backdesk')) b.onclick=closeItem;
+  for (const b of document.querySelectorAll('.liftabs button')) b.onclick=()=>openItem(b.dataset.lt);
+  const pw=document.querySelector('.deskwrap .paperwrap'); if (pw) pw.onclick=e=>{ if (e.target===pw) closeItem(); };
   const l=document.getElementById('lamp'); if (l) l.onclick=()=>{ const cur=document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'); try { localStorage.setItem('bp_lamp', cur==='dark'?'light':'dark'); } catch(e){} applyLamp(); l.textContent = lampPref()==='light'?'Lamp off':'Lamp on'; SND.tick(); };
   const pv=document.getElementById('plainv'); if (pv) pv.onclick=()=>{ try { localStorage.setItem('bp_plain', plainPref()?'0':'1'); } catch(e){} render(); };
   for (const id of ['lock-f','lock-c','lock-o','lock-pm','lock-pmr']){ const el=document.getElementById(id); if (el) el.addEventListener('click', sealFx, true); }
@@ -3207,7 +3434,7 @@ function deskShell(who, decide, charts, action, fiscalPolls){
   return `<div class="deskwrap" data-seat="${seatKey()}" data-view="${deskView}">
     <div class="deskbar"><p class="goal">${seatKey()?'Pick up a paper or folder. Seal the decision form to end your turn.':goalLine(who)}</p><button class="alt2 sm" id="plainv">Plain view</button></div>
     ${deskSurface(who, sub)}
-    <div class="paperwrap"><button class="backdesk alt2">← Back to the desk</button>${panes}</div>
+    <div class="paperwrap"><div class="liftbar"><button class="backdesk alt2">← Desk <small>(Esc)</small></button><nav class="liftabs" role="tablist">${[['decide',(FORM_NAME[seatKey()]||FORM_NAME.fm)[0]],['charts','Briefing'],['data','Data'],['report','Accounts'],['inbox','Inbox'],['paper','Paper']].map(([t,l])=>`<button role="tab" data-lt="${t}" aria-selected="${deskTab===t}">${esc(l)}</button>`).join('')}</nav></div>${panes}</div>
     ${act}</div></section>`;
 }
 function setTab(t, dir){
