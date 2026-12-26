@@ -1111,7 +1111,7 @@ function building(w,d,h,k,o,yaw){ const b=box(w,d,h,o.stone); texSide(b[1],facad
   const rt=new Tex(w,d,o.roof,k,k*.9); rt.noise(['#1c1e26','#3a3c48'],.1,1,4); rt.rect(0,d/2-1,w,2,'#4a4c58'); texTop(b[0],rt); return [b]; }
 function title(cv,o={}){
   const lit=o.lit??.45;
-  runScene(cv,{ox:240,oy:300,s:1.55,k:.0012,gy:.9,gz:.6},
+  return runScene(cv,{ox:240,oy:300,s:1.55,k:.0012,gy:.9,gz:.6},
    {seat:'night',horizon:320,sky:(fy)=>{ for(let y=0;y<Math.ceil(fy)+2;y++) for(let x=0;x<W;x++){ const t=y/(fy+2), k=Math.floor(t*6+BAY[(y&3)*4+(x&3)])/6; put(x,y,mix(C('#070b1c'),C('#1e2950'),Math.min(1,k))); }
       if(!o.rain) for(let i=0;i<70;i++){ const x=Math.floor(hash(i,7)*W), y=Math.floor(hash(i,8)*fy); put(x,y,C(hash(i,9)<.3?'#ffffff':'#9fb0d8'),1); }
       for(let y=0;y<14;y++) for(let x=0;x<14;x++){ const d=Math.hypot(x-7,y-7); if(d<6.5) put(410+x,6+y,C(d<5.5?'#f2ecd0':'#c9c2a6'),1); } },
@@ -1168,7 +1168,7 @@ function seatedParts(face,tableZ){ const col='#241c21', hair='#16121a', skin='#3
 }
 function lobby(cv,o={}){
   const seats=o.seats||[{name:'CHRIS',title:'PRIME MINISTER',mug:'red'},{name:null,title:'CENTRAL BANK'},{name:null,title:'OPPOSITION'},{name:'ANDERS',title:'FINANCE MINISTER',mug:'navy'}];
-  runScene(cv,{ox:240,oy:300,s:1.25,k:.0012,gy:.9,gz:.6},
+  return runScene(cv,{ox:240,oy:300,s:1.25,k:.0012,gy:.9,gz:.6},
    {seat:'lobby',horizon:420,decor:'bigmap',weather:'dusk',stains:[],groundFn:(x,y)=>{ const bx=Math.floor((x+800)/28), by=Math.floor((y+800)/28), alt=(bx+by)%2; const inner=((x+800)%28), innery=((y+800)%28); const w=['#2e1810','#3a2016','#46281b']; if(alt? inner<1.4 : innery<1.4) return C('#1c0e08'); return C(w[Math.floor(hash(bx,by)*3)]); }},
    (F,Tl)=>{
      const tz=84, TY=118, kk=1.25/(1+TY*.0012);
@@ -1193,7 +1193,7 @@ function lobby(cv,o={}){
 }
 // filing cabinet: modes and eras
 function cabinet(cv){
-  runScene(cv,{ox:240,oy:282,s:1.45,k:.0012,gy:.9,gz:.6},
+  return runScene(cv,{ox:240,oy:282,s:1.45,k:.0012,gy:.9,gz:.6},
    {seat:'pm',horizon:230,decor:'bigmap',weather:'cloud',stains:[]},
    (F,Tl)=>{
      const CW=112, CD=56, H=132, cy=118, kk=1.45/(1+(cy-CD/2)*.0012);
@@ -1232,7 +1232,7 @@ function cabinet(cv){
 function tinyText(str,x,y,col,align){ str=String(str).toUpperCase(); const w=str.length*4-1; let x0=Math.round(align==='center'?x-w/2:x); for(const ch of str){ const g=TINY[ch]||TINY[' ']; for(let j=0;j<5;j++) for(let i=0;i<3;i++) if(g[j*3+i]==='1') put(x0+i,y+j,C(col),1); x0+=4; } }
 function records(cv,o={}){
   const ST=o.stats||[['GAMES','41'],['WINS','23'],['BEST','192.4'],['ERAS','5/7'],['MUGS','14/26']], ER=o.eraBest||[['DEPRES.','118'],['OIL','168'],['VOLCKER','142'],['PEG','--'],['GFC','177']];
-  runScene(cv,{ox:240,oy:282,s:1.45,k:.0012,gy:.9,gz:.6},
+  return runScene(cv,{ox:240,oy:282,s:1.45,k:.0012,gy:.9,gz:.6},
    {seat:'fm',horizon:132,wall:false,sky:(fy)=>{ for(let y=0;y<Math.ceil(fy)+2;y++) for(let x=0;x<W;x++) put(x,y,C(x%9===0?'#42302a':'#3a2a24')); for(let x=0;x<W;x++){ put(x,Math.round(fy),C('#a06d43')); put(x,Math.round(fy)+1,C('#8a5a36')); } },stains:[],blot:[-104,72,22,120]},
    (F,Tl)=>{
      const ledger=box(70,46,4,'#3a2418'); const L=new Tex(33,44,'#f2ecdc',1.35,1.15), Rp=new Tex(33,44,'#f2ecdc',1.35,1.15);
