@@ -293,7 +293,9 @@ body[data-mode=paper] .votestep{margin:-14px}
 .lobbypanel{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:5;width:min(720px,calc(100vw - 24px));background:rgba(28,23,19,.92);border:3px solid #c9b48a;color:#efe4cc;padding:12px 18px;font-family:'VT',monospace;font-size:21px;box-shadow:6px 6px 0 rgba(0,0,0,.5)}
 .lobbypanel .lp-k{font:400 12px 'Silkscreen',monospace;color:#f0d48a}
 .lobbypanel h2{font:400 28px 'VT',monospace!important;margin:6px 0;color:#efe4cc}.lobbypanel p,.lobbypanel article{font-family:'VT',monospace!important;font-size:21px}.codeplate small{display:block}
-.lp-seats{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.lp-seats span{background:#efe7d2;color:#26231f;padding:2px 10px}.lp-seats span.empty{background:transparent;border:2px dashed #9a9284;color:#9a9284}
+.lp-seats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
+.chair{font:20px 'VT',monospace;text-align:left;background:transparent;border:2px dashed #c9b48a;color:#c9b48a;padding:8px 10px;cursor:pointer;min-height:60px}.chair b{display:block;font:400 11px 'Silkscreen',monospace;color:#f0d48a}
+.chair.taken{background:#efe7d2;color:#26231f;border:2px solid #efe7d2}.chair.taken b{color:#a8232b}.chair.sel{outline:4px solid #ffe08a}.chair:disabled{cursor:default}.chair:not(:disabled):hover{outline:3px solid #ffe08a}
 .lobbypanel button{font:21px 'VT',monospace;min-height:40px}
 .lobbypanel .note{color:#b3a68c}
 .epilogue{display:grid;place-items:center;background:#0d0f0c}
@@ -336,6 +338,49 @@ body[data-mode=paper] section.menu:not(.sheet) h2{font:400 26px 'Silkscreen',mon
 @keyframes walkin{from{transform:scale(1.12);filter:brightness(.4)}to{transform:none;filter:none}}
 body.walk #app>section{animation:walkin .45s ease-out}
 html.fastx body.walk #app>section{animation:none}
+.stepper .stp{display:flex;align-items:center;gap:14px;margin:6px 0}
+.stepb{font:26px 'VT',monospace;min-width:84px;min-height:52px;background:#efe8d4;border:3px solid #1f4a33;color:#1f4a33;cursor:pointer;user-select:none;touch-action:none}
+.stepb:first-child{border-color:#a32a30;color:#a32a30}.stepb:active{transform:translateY(2px)}
+.stepper output{font:400 40px 'Silkscreen',monospace;color:#1b2a5c;min-width:170px;text-align:center}
+
+.dossier{display:grid;place-items:center;background:repeating-linear-gradient(90deg,#3a2416 0 22px,#33200f 22px 44px)}
+.dz{position:relative;width:min(760px,94vw)}
+.folder{position:relative;cursor:pointer;outline:none}
+.folder .ftab{display:inline-block;background:#c9a764;color:#3a2c14;font:400 13px 'Silkscreen',monospace;padding:8px 16px;margin-left:30px}
+.fcover{background:#d8b878;min-height:420px;padding:40px;box-shadow:10px 10px 0 rgba(0,0,0,.45);text-align:center;font-family:'VT',monospace;color:#3a2c14;position:relative}
+.fcover p{font-size:28px;margin-top:120px}.fcover b{font:400 34px 'Silkscreen',monospace}.fcover small{position:absolute;bottom:16px;left:0;right:0;font-size:20px;color:#6a5030}
+.cstamp{position:absolute;top:40px;left:50%;transform:translateX(-50%) rotate(-8deg);font:400 30px 'Silkscreen',monospace;font-style:normal;color:#a8232b;border:5px solid #a8232b;padding:6px 16px}
+.folder:focus-visible .fcover{outline:4px solid #ffe08a}
+.fpaper{display:none;background:#f6f1e2;color:#26231f;min-height:420px;padding:28px 34px;box-shadow:10px 10px 0 rgba(0,0,0,.45);font-family:'VT',monospace;font-size:22px}
+.fpaper small{font:400 12px 'Silkscreen',monospace;color:#a8232b}.fpaper h2{font:400 30px 'VT',monospace;margin:8px 0;border-bottom:2px solid #26231f}
+.fpaper .goal{font:400 34px/1.15 'VT',monospace;background:#fff8d8;padding:10px 14px;border-left:6px solid #a8232b}
+.fpaper button{font:24px 'VT',monospace;background:#26231f;color:#f6f1e2;border:0;min-height:48px;padding:0 22px;cursor:pointer;margin-top:10px}
+.folder.open .fcover{display:none}.folder.open .fpaper{display:block}
+.shredder{position:absolute;z-index:3;left:8%;right:8%;bottom:-70px;height:70px;background:#2a2a2e;border-top:6px solid #4a4a50;display:none}
+.shredder .slot{position:absolute;left:6%;right:6%;top:-3px;height:6px;background:#0c0c0e}
+.folder.shredding .fpaper{animation:feed .9s ease-in forwards}.folder.shredding~.shredder,.dz:has(.shredding) .shredder{display:block}
+@keyframes feed{to{transform:translateY(110%);clip-path:inset(0 0 100% 0)}}
+.shredder .strips i{position:absolute;top:70px;width:4%;height:0;background:#f6f1e2;animation:strip .9s ease-in forwards}
+@keyframes strip{to{height:120px;transform:translateY(20px) rotate(4deg);opacity:.6}}
+
+.switchboard{display:grid;place-items:center;background:repeating-linear-gradient(90deg,#2a1c12 0 30px,#241810 30px 60px)}
+.sb{width:min(820px,94vw);background:#4a2c1a;border:10px solid #2e1a0e;box-shadow:inset 0 0 0 4px #6a4228,10px 10px 0 rgba(0,0,0,.5);padding:0 0 18px;font-family:'VT',monospace;color:#efe4cc}
+.sbh{display:flex;justify-content:space-between;align-items:center;background:#1c1210;padding:10px 18px;border-bottom:4px solid #c9a24a}.sbh b{font:400 18px 'Silkscreen',monospace;color:#f0d48a}.sbh span{font-size:20px;color:#c9b48a}
+.jacks{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;padding:26px}
+.jack{position:relative;background:#1c1210;border:4px solid #c9a24a;color:#efe4cc;padding:18px 14px 16px;cursor:pointer;text-align:center;font-family:'VT',monospace;min-height:190px}
+.jack .lamp{display:block;width:22px;height:22px;margin:0 auto 10px;border-radius:50%;background:#3a2a1a;border:3px solid #7a5a24}
+.jack.lit .lamp{background:#ffcf5a;box-shadow:0 0 12px #ffb020}
+.jack .hole{display:block;width:44px;height:44px;margin:0 auto 12px;border-radius:50%;background:#050403;border:6px solid #b8913e;box-shadow:inset 0 4px 0 #000}
+.jack b{display:block;font:400 16px 'Silkscreen',monospace;color:#f0d48a}.jack small{display:block;font-size:20px;color:#c9b48a;margin-top:6px}
+.jack:hover,.jack:focus-visible{outline:4px solid #ffe08a;background:#2a1a12}.jack:hover .hole{box-shadow:inset 0 4px 0 #000,0 0 0 6px #ffe08a}
+.cords{display:flex;justify-content:center;gap:40px;height:30px}.cords i{width:6px;height:30px;background:#111;border-radius:3px}
+.sbn{text-align:center;color:#c9b48a;font-size:20px;margin:8px 0 0}
+.dial{display:block;margin:28px auto 6px;width:min(520px,86%);text-align:center}.dial small{font:400 12px 'Silkscreen',monospace;color:#f0d48a}
+.dial input{display:block;width:100%;margin-top:10px;background:#0e140f;color:#9fe0a0;border:6px solid #c9a24a;font:400 54px 'Silkscreen',monospace;letter-spacing:.3em;text-align:center;padding:12px 6px;text-transform:uppercase}
+.connect{font:400 22px 'Silkscreen',monospace;background:#9b1d26;color:#f8e8d0;border:4px solid #f0b0a0;min-height:56px;padding:0 30px;cursor:pointer}
+.cabinetscene .hint{top:16px;bottom:auto}
+.ftable{width:100%;border-collapse:collapse;font-family:'VT',monospace;font-size:20px}.ftable th,.ftable td{text-align:left;padding:4px 8px;border-bottom:1px solid #5a4630}.ftable th{color:#f0d48a;font-weight:400}
+.lobbypanel button.alt2,section.record button.alt2,section.record .ghostbtn,.lobbypanel .ghostbtn,main .ghostbtn{background:transparent;border:2px solid #c9a24a;color:#f0e2c0}main .ghostbtn:hover,.lobbypanel button.alt2:hover{background:rgba(201,162,74,.15)}.lobbypanel #o-copycode{border-color:#2a1a0e;color:#2a1a0e}
 .code{font:700 44px "IBM Plex Mono",monospace;letter-spacing:.15em;margin:8px 0}
 .timer{font-variant-numeric:tabular-nums}.timer.low{color:var(--hot);font-weight:700}
 .notice{display:block;width:100%;background:#e8a33d;color:#111;padding:6px 10px;border-radius:4px;font-weight:600}
@@ -1583,7 +1628,7 @@ function waxSetParts(k){ const stick=box(26,5,5,'#a8232b'); const st=new Tex(26,
 function crestTex(sz,bg,fg,k=1.2){ const t=new Tex(sz,sz,null,k,k); const c=sz/2; t.disc(c,c,c-.2,bg); t.ring(c,c,c-1.6,c-1,fg);
   // pennant crest: a swallow-tail banner over two crossed keys (Basispointe)
   t.rect(c-3,c-3.2,6,2.4,fg); t.px((c+3)*k,(c-2)*k,null); t.line(c-2.6,c+3,c+2.6,c-.4,fg); t.line(c+2.6,c+3,c-2.6,c-.4,fg); return t; }
-function staffNoteTex(k,lines){ const t=new Tex(48,36,'#fbf7ea',k,k*.9); t.noise(['#efe9d6',null],.07,1,21); t.rect(0,0,48,6.5,'#2f5a3c'); t.text('STAFF ESTIMATE',24,1,'#fbf7ea',{align:'center'});
+function staffNoteTex(k,lines){ const t=new Tex(48,36,'#fbf7ea',k,k*.9); t.noise(['#efe9d6',null],.07,1,21); t.rect(0,0,48,6.5,'#2f5a3c'); t.text('STAFF FORECAST',24,1,'#fbf7ea',{align:'center'});
   lines.forEach(([l,v,col],i)=>{ t.text(l,2,9+i*6.4,'#3a3946'); t.text(v,46,9+i*6.4,col,{align:'right'}); }); return t; }
 function staffNoteParts(k,lines){ const n=box(48,36,.5,'#fbf7ea'); texTop(n[0],staffNoteTex(k,lines)); return [n]; }
 function heroBoxParts(k,vals,lidT){ // the open budget box, its levers right on the desk
@@ -3255,6 +3300,16 @@ function vPass(who){
   const other = who==='fiscal'?'central bank':'finance minister';
   return `<section class="pass"><h2>Hand the device to the ${who==='fiscal'?'Finance Minister':'Central Bank'}</h2><p>${other[0].toUpperCase()+other.slice(1)}, look away. Decisions are sealed until next quarter's paper.</p><button id="go-${who==='fiscal'?'fd':'cd'}">I'm the ${who==='fiscal'?'Finance Minister':'Central Bank'}: show my desk</button></section>`;
 }
+function rateStepper(min,max,val,hint){
+  return `<div class="ctl stepper"><span>Policy rate</span><div class="stp"><button type="button" class="stepb" data-step="-0.25" aria-label="Lower the rate 0.25">−.25</button><output id="rate-o">${f2(val)}%</output><button type="button" class="stepb" data-step="0.25" aria-label="Raise the rate 0.25">+.25</button></div>
+    <input type="range" id="rate" min="${min}" max="${max}" step="0.25" value="${val}" hidden><small>From ${f2(val)}%. Hold a button to keep stepping. ${hint}</small></div>`;
+}
+function bindSteppers(){ for (const b of document.querySelectorAll('.stepb')){ let iv=null, to=null;
+  const bump=()=>{ const el=document.getElementById('rate'); if (!el) return; const v=Math.round((+el.value + +b.dataset.step)*100)/100; if (v<+el.min-1e-9 || v>+el.max+1e-9) return; el.value=v; el.dispatchEvent(new Event('input',{bubbles:true})); SND.tick&&SND.tick(); };
+  const stop=()=>{ clearTimeout(to); clearInterval(iv); to=iv=null; };
+  b.onpointerdown=e=>{ e.preventDefault(); bump(); to=setTimeout(()=>{ iv=setInterval(bump,140); },420); };
+  b.onpointerup=b.onpointerleave=b.onpointercancel=stop;
+  b.onkeydown=e=>{ if (e.key==='Enter'||e.key===' '){ e.preventDefault(); bump(); } }; } }
 function rangeRow(id,label,min,max,val,stepv,unit,hint){
   return `<label class="ctl" for="${id}"><span>${label}</span><input type="range" id="${id}" min="${min}" max="${max}" step="${stepv}" value="${val}"><output id="${id}-o">${f2(val)}${unit}</output><small>${hint}</small></label>`;
 }
@@ -3617,7 +3672,8 @@ function artState2(){
   const n=G.played ?? Math.min(LEN(),E.h.length-2), sc=totals(E,n).total, sp=n>1?totals(E,n-1).total:sc;
   const pl=(G.pledges||[]).filter(x=>(x.by===who||(who==='fiscal'&&x.by==='fiscal')) && G.qn<=x.to);
   const plLines=pl.length?(()=>{ const w=String(PLEDGES[pl[0].type].t).toUpperCase().split(/\s+/); const L=['PLEDGE:']; let c=''; for(const x of w){ if((c+' '+x).trim().length<=8) c=(c+' '+x).trim(); else { L.push(c); c=x; } if(L.length>=4) break; } if(c&&L.length<4) L.push(c); return L; })():null;
-  let est=null; try { const m = seat==='cb' ? {i:inp('rate')?inp('rate').v:r.i, tax:r.tax, base:r.base, inv:r.inv, tr:r.tr||0, tar:r.tar||0} : (document.getElementById('ti')?{i:r.i,...readFiscal()}:null); const f=m&&forecast(m,G.choice); if(f) est=[['INFL 1YR',f1(f.pi),f.pi>E.P.tgt+1?'#a32a30':'#2f6b45'],['GAP 1YR',sgn(f.y),Math.abs(f.y)>1.5?'#a32a30':'#2f6b45'],['NOW INFL',f1(r.pi),'#5a554b'],['JOBLESS',f1(r.u),'#5a554b']]; } catch(e){}
+  let est=null; try { const m = seat==='cb' ? {i:inp('rate')?inp('rate').v:r.i, tax:r.tax, base:r.base, inv:r.inv, tr:r.tr||0, tar:r.tar||0} : (document.getElementById('ti')?{i:r.i,...readFiscal()}:null); const f=m&&forecast(m,G.choice); if(f){ const uN=E.P.nairu-f.y*.5, gN=(E.P.gTrend??2)+(f.y-r.y), risk = seat==='cb' ? ((G.pol.strikes||0)>=1||(last(E).C??80)<50?'HIGH':(last(E).C??80)<70?'MED':'LOW') : seat==='fm' ? (pm.trust<35||pm.strikes>=1?'HIGH':pm.trust<55?'MED':'LOW') : '—';
+    est=[['INFL NEXT YR',f1(f.pi)+'%',f.pi>E.P.tgt+1?'#a32a30':'#2f6b45'],['JOBLESS',f1(uN)+'%',uN>E.P.nairu+.5?'#a32a30':'#2f6b45'],['GROWTH',f1(gN)+'%',gN<0?'#a32a30':'#2f6b45'],['VOTE RISK',risk,risk==='HIGH'?'#a32a30':risk==='MED'?'#9a6a1a':'#2f6b45']]; } } catch(e){}
   const lev=[['SPENDING','base'],['INVEST','inv'],['TRANSFER','tr'],['INC TAX','ti'],['CORP TAX','tc'],['SALES TAX','ts']].map(([l,id])=>[l,inp(id)?inp(id).f:.5]);
   const rate=inp('rate'); const hh=E.h.slice(-8), hist=hh.map((h,k)=>{ const q=G.qn-hh.length+k; return [q<1?'START':'Q'+q, f2(h.i)]; }).filter((x,k,a)=>x[0]!=='START'||k===a.findIndex(y=>y[0]==='START'));
   const ready=(window.NET&&NET.readyList&&NET.readyList())||[];
@@ -3630,7 +3686,7 @@ function artState2(){
   const labels={decide:L.decide, charts:'BRIEFING FOLDER · CHARTS AND DATA', paper:L.paper||'THE PAPER', phone:o2.ring?'PHONE · RINGING · PICK UP':L.phone, seal:'WAX SEAL · PRESS TO SEAL YOUR MOVE',
     watch:left!=null?`POCKET WATCH · ${tt.trim()} LEFT`:`POCKET WATCH · Q${G.qn}${G.endless?'':' OF '+LEN()}`, ash:`ASHTRAY · POLITICAL PRESSURE ${o.pressure}`, ticker:`TICKER · SCORE ${sc.toFixed(1)} (${sc-sp>=0?'+':''}${(sc-sp).toFixed(1)})`,
     censure:`CENSURE FOLDER · STRIKE ${strikes} OF 2`, memos:`PM MEMOS · TRUST ${Math.round(pm.trust)}`, goal:'SECRET GOAL · '+String(goalLine(who)||'').replace(/<[^>]+>/g,'').replace(/^\s*secret goal:\s*/i,''), pledge:pl.length?'PLEDGE · '+PLEDGES[pl[0].type].t:null,
-    staff:'STAFF ESTIMATE', tube:`TUBE · ${ready.filter(x=>x.in).map(x=>x.name).join(', ')||'NO ONE'} READY`, peek:'LIVE DRAFT', veto:'VETO STAMP', chips:`POLITICAL CAPITAL · ${G.pmCap??0} CHIPS`, momentum:`MOMENTUM · ${G.oppMom??0} OF 10`,
+    staff:'STAFF FORECAST · NEXT YEAR, IF YOU SEAL THIS', tube:`TUBE · ${ready.filter(x=>x.in).map(x=>x.name).join(', ')||'NO ONE'} READY`, peek:'LIVE DRAFT', veto:'VETO STAMP', chips:`POLITICAL CAPITAL · ${G.pmCap??0} CHIPS`, momentum:`MOMENTUM · ${G.oppMom??0} OF 10`,
     fast:'FAST-TRACK · 3 CHIPS', emerg:'EMERGENCY PACKAGE · 8 CHIPS', leak:'LEAK · 2 MOMENTUM', fili:'FILIBUSTER · 6 MOMENTUM', cards:'ACTION CARDS', name:L.name, mug:L.mug, lamp:L.lamp, portrait:L.portrait};
   return {seat, o:o2, labels, pi:st.pi};
 }
@@ -3680,7 +3736,7 @@ if (!window.__bpKeys){ window.__bpKeys=true;
   addEventListener('blur', ()=>document.getElementById('spots')?.classList.remove('showall')); }
 function paintPaperArt(){ drawSparks(); const ht=document.getElementById('histtog'); if (ht) ht.onclick=()=>{ try { localStorage.setItem('bp_hist', localStorage.getItem('bp_hist')==='all'?'8':'all'); } catch(e){} const keep=deskTab; render(); if (keep!=='decide') openItem(keep); }; for (const c of document.querySelectorAll('canvas.crest')) drawCrest(c); const ct=document.getElementById('cartoon'); if (ct) drawCartoon(ct); }
 function bindDesk(){
-  paintPaperArt();
+  paintPaperArt(); bindSteppers(); bindDossier();
   drawDeskArt(); clearInterval(window.__bpArtIv); if (document.getElementById('deskart')) window.__bpArtIv=setInterval(()=>{ if (!document.getElementById('deskart')) return clearInterval(window.__bpArtIv); if (document.querySelector('.deskwrap[data-view=desk]')){ const k=JSON.stringify(artState2().o); if (k!==artCache.key) drawDeskArt(); } }, 2500); if (document.fonts && !window.__bpFonts){ window.__bpFonts=true; Promise.all(['8px "Silkscreen"','16px "VT"'].map(f=>document.fonts.load(f))).then(()=>{ Desk2.resetFonts(); artCache.key=null; drawDeskArt(); }).catch(()=>{}); }
   for (const b of document.querySelectorAll('[data-open]')) b.onclick=()=>openItem(b.dataset.open);
   for (const b of document.querySelectorAll('.backdesk')) b.onclick=closeItem;
@@ -3943,21 +3999,30 @@ function vCB(){
     <h2>Central bank desk · Q${G.qn}</h2>
     <p class="sub">${pub ? (G.emPkg?'You have seen the finance minister\'s emergency package.':'You have seen this year\'s budget.') : 'The finance minister\'s move this quarter is sealed; staff assume no change.'} Rates take 2 to 4 quarters to bite.</p>
   `+deskShell('cb', `${mandBox('cb')}${cardBox()}
-      ${G.peg&&G.peg.on ? pegBox() : rangeRow('rate','Policy rate',capOn()?Math.max(0,r.i-.5):0,capOn()?Math.min(20,r.i+.5):20,r.i,.25,'%',`Neutral is about ${f1(G.est.rs+P.tgt)}% by staff estimate. Above it slows the economy.`)}
+      ${G.peg&&G.peg.on ? pegBox() : rateStepper(capOn()?Math.max(0,r.i-.5):0,capOn()?Math.min(20,r.i+.5):20,r.i,`Neutral is about ${f1(G.est.rs+P.tgt)}% by staff estimate. Above it slows the economy.`)}
       ${G.pol.votePending?`<p class="warn">Lawmakers vote on your job this quarter. ${esc(G.pol.voteReason)}. ${(G.pol.strikes||0)>0&&!G.endless?'You already have one strike: losing this vote can remove you.':'Losing it is strike one: a credibility hit and a rate cap, not removal.'}</p>`:''}${voteRisk()?`<p class="warn">Heads up: ${esc(voteRisk())}</p>`:''}${capOn()?`<p class="warn">On notice: rate moves are capped at 0.5 points a quarter through Q${G.pol.rateCap}.</p>`:''}
       ${G.pol.emergency.cb>0?'<label class="chk" for="lolr"><input type="checkbox" id="lolr"> Emergency lending to banks (once per game). Halves any bust or bank run this quarter. Costs 0.1 credibility.</label>':''}
       ${qeBox()}${cbJointBox()}${pledgeCtl('cb')}`, staffCharts(), `<button id="lock-c">Seal the rate decision</button>`, false);
   // fm used by forecast binding
 }
+function dossier(o){ // the CONFIDENTIAL dossier: open it, read it, shred it
+  return `<section class="dossier fullscene"><div class="dz">
+    <div class="folder" id="dz-folder" tabindex="0" role="button" aria-label="Open the confidential dossier"><div class="ftab">${esc(o.tab)}</div><div class="fcover"><i class="cstamp">CONFIDENTIAL</i><p>FOR THE EYES OF<br><b>${esc(o.name)}</b><br>${esc(o.role)}</p><small>Click to open</small></div>
+      <div class="fpaper"><small>MEMORANDUM · ${esc(o.role)}</small><h2>Your secret goal</h2><p class="goal">${esc(o.goal)}</p>${o.body?`<p>${o.body}</p>`:''}<p class="note">Keep this to yourself. It is revealed at the end of the game.</p>
+        <button id="dz-shred">Shred it and begin</button><button id="go-ag" hidden>${esc(o.btn||'Got it')}</button></div></div>
+    <div class="shredder" aria-hidden="true"><div class="slot"></div><div class="strips"></div></div></div></section>`;
+}
+function bindDossier(){ const f=document.getElementById('dz-folder'); if (!f) return; const open=()=>{ if (!f.classList.contains('open')){ f.classList.add('open'); SND.rustle&&SND.rustle(); } };
+  f.onclick=e=>{ if (!e.target.closest('button')) open(); }; f.onkeydown=e=>{ if (e.key==='Enter'||e.key===' '){ e.preventDefault(); open(); } };
+  const sh=document.getElementById('dz-shred'); if (sh) sh.onclick=()=>{ const st=document.querySelector('.shredder .strips'); if (st) st.innerHTML=Array.from({length:14},(_,k)=>`<i style="left:${4+k*6.8}%;animation-delay:${(k%5)*40}ms"></i>`).join('');
+    f.classList.add('shredding'); SND.whoosh&&SND.whoosh(); setTimeout(()=>{ for (const t of [140,320,500]) setTimeout(()=>SND.tick&&SND.tick(), t); }, 0); setTimeout(()=>document.getElementById('go-ag')?.click(), motionOK()?950:0); }; }
 function vAgenda(who){
   if (G.endless) return `<section class="pass"><h2>${who==='fiscal'?'Finance minister':'Central bank'}: endless mode</h2>
     <p>Play until the economy collapses. Shocks grow every 4 quarters. Each desk gets a public mandate for every 4-quarter stretch; hitting it earns approval (finance minister) or credibility (central bank).</p>
     <p class="secret">${goalLine(who)}</p>
     <button id="go-ag">${NETON()?'Got it':who==='fiscal'&&G.mode==='duo'?'Got it. Pass to the Central Bank':'Got it. Start the game'}</button></section>`;
   const a = AGENDAS[who].find(x=>x.id===G.agenda[who]);
-  return `<section class="pass"><h2>${who==='fiscal'?'Finance minister':'Central bank'}: your secret goal</h2>
-    <p class="secret">${esc(a.t)}</p><p>${G.mode==='duo'?'':'Your AI partner plays the other desk. '}You win only if the country ends Muddled Through or better and your own goal is met. Keep this to yourself; it is revealed at the end.</p>
-    <button id="go-ag">${NETON()?'Got it':who==='fiscal'&&G.mode==='duo'?'Got it. Pass to the Central Bank':'Got it. Start the game'}</button></section>`;
+  return dossier({tab:who==='fiscal'?'TREASURY':'CENTRAL BANK', name:(window.NET&&NET.myName&&NET.myName())||'THE MINISTER', role:who==='fiscal'?'FINANCE MINISTER':'CENTRAL BANK CHAIR', goal:a.t, body:`${G.mode==='duo'?'':'Your AI partner plays the other desk. '}You win only if the country ends Muddled Through or better and your own goal is met.`, btn:NETON()?'Got it':'Start'});
 }
 function epiFrames(){ const A=G.archive||[]; const F=[]; for (let i=0;i<A.length;i+=2) F.push(A.slice(i,i+2)); return F; }
 function epiIdx(){ if (window.NET && NET.live && NET.live() && NET.epiIdx) return NET.epiIdx(); return G.epi||0; }
@@ -4094,7 +4159,7 @@ function updFc(){
   fc.innerHTML = f ? `Staff forecast, a year out: inflation <b>${f1(f.piLo)}–${f1(f.piHi)}%</b> (most likely ${f1(f.pi)}%), output gap <b>${sgn(f.yLo)} to ${sgn(f.yHi)}</b>. The range covers 8 in 10 outcomes${DIFFICULTY[G.diff].forecast==='noisy'?'; on this difficulty the staff can also be biased':''}.${note}` : 'Hard mode: no staff forecasts. Trust your gut.';
 }
 window.bpState = () => G;
-window.BP = {get G(){return G}, set G(v){G=v}, rotBallot, readRot, drawDeskArt:()=>{ artCache.key=null; drawDeskArt(); }, readFiscal, sgn, f1, f2, autoCB, rotOn, SND, render, mugPrefs, openDrawer, achState, nameOverride, plainTalk, achUnlocked, ACH, MUG_COLORS, pickX, FM_X, CB_X, initMulti, multiGoalPool, applyReshuffle, settleBudget, applyPmPlan, aiPmReview, pmState, aiFisBudget, aiIss:()=>aiIss(), lastParts, aiPmPlan, seatOf, isMulti, resolve, setupGame, extendDecision, endPlay, chainProgress, SCEN, SCEN_ORDER, KIND_OPTS, newEconomy, newPolitics, draw, pick, gauss, rng, AGENDAS, CARDS, DIFFICULTY, last, isBudget, aiMove, totals, esc, f1, f2, $};
+window.BP = {get G(){return G}, set G(v){G=v}, dossier, rotBallot, readRot, drawDeskArt:()=>{ artCache.key=null; drawDeskArt(); }, readFiscal, sgn, f1, f2, autoCB, rotOn, SND, render, mugPrefs, openDrawer, achState, nameOverride, plainTalk, achUnlocked, ACH, MUG_COLORS, pickX, FM_X, CB_X, initMulti, multiGoalPool, applyReshuffle, settleBudget, applyPmPlan, aiPmReview, pmState, aiFisBudget, aiIss:()=>aiIss(), lastParts, aiPmPlan, seatOf, isMulti, resolve, setupGame, extendDecision, endPlay, chainProgress, SCEN, SCEN_ORDER, KIND_OPTS, newEconomy, newPolitics, draw, pick, gauss, rng, AGENDAS, CARDS, DIFFICULTY, last, isBudget, aiMove, totals, esc, f1, f2, $};
 const ro = new ResizeObserver(()=>drawCharts()); ro.observe(document.body);
 if (!window.BP_ONLINE) window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 }

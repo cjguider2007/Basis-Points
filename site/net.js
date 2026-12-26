@@ -55,6 +55,9 @@ function firebaseBackend(){
     async myGames(uid){ const s=await F.getDocs(F.collection(db,'users',uid,'games')); return s.docs.map(d=>({id:d.id, ...d.data()})).sort((a,b)=>b.at-a.at); },
     async saveBoard(id, e){ const r=F.doc(db,'leaderboard',id); await F.runTransaction(db, async tx => { const s=await tx.get(r); if (s.exists() && s.data().quarters>=e.quarters) return; tx.set(r, e); }); },
     async getBoard(diff){ const s=await F.getDocs(F.query(F.collection(db,'leaderboard'), F.where('diff','==',diff))); return s.docs.map(d=>d.data()); },
+    async putLb(id, e){ await F.setDoc(F.doc(db,'leaderboard',id), e); },
+    async getLb(id){ try { const s=await F.getDoc(F.doc(db,'leaderboard',id)); return s.exists()?s.data():null; } catch(e){ return null; } },
+    async listDaily(key){ const s=await F.getDocs(F.query(F.collection(db,'leaderboard'), F.where('key','==',key))); return s.docs.map(d=>d.data()); },
     async deleteData(uid){ for (const d of ['easy','normal','hard']) for (const m of ['solo','duo']) { try { await F.deleteDoc(F.doc(db,'leaderboard',`${uid}_${d}_${m}`)); } catch(e){} }
       const s=await F.getDocs(F.collection(db,'users',uid,'games')); for (const d of s.docs) await F.deleteDoc(d.ref); await F.deleteDoc(F.doc(db,'users',uid)); }
   };
@@ -87,6 +90,9 @@ function mockBackend(user){
     async myGames(uid){ const l=await api('list',{prefix:`users/${uid}/games/`}); return l.map(x=>({id:x.k.split('/').pop(), ...x.v})).sort((a,b)=>b.at-a.at); },
     async saveBoard(id,e){ const o=await get('leaderboard/'+id); if (o && o.quarters>=e.quarters) return; await api('put',{k:'leaderboard/'+id, v:e}); },
     async getBoard(diff){ const l=await api('list',{prefix:'leaderboard/'}); return l.map(x=>x.v).filter(v=>v.diff===diff); },
+    async putLb(id,e){ await api('put',{k:'leaderboard/'+id, v:e}); },
+    async getLb(id){ return await get('leaderboard/'+id); },
+    async listDaily(key){ const l=await api('list',{prefix:'leaderboard/'}); return l.map(x=>x.v).filter(v=>v.key===key); },
     async deleteData(uid){ const l=(await api('list',{prefix:`users/${uid}`})).concat(await api('list',{prefix:`leaderboard/${uid}_`})); for (const x of l) await api('del',{k:x.k}); }
   };
 }
@@ -581,14 +587,20 @@ async function saveStats(g){
     const okc=['Golden Age','Steady Hands','Muddled Through'].includes(t.tier) && t.fails===0;
     const goal=BP.AGENDAS.fiscal.concat(BP.AGENDAS.cb).find(x=>x.id===pl.goal);
     let ok=false; try { ok = okc && (pl.goal==='gov' ? ['pm','fm'].includes(pl.role) : pl.goal==='top' ? pl.role==='pm' : goal.check(g.E,g,i)); } catch(e){}
-    const rec={role:pl.role, won:ok, tier:t.tier, total:Math.round(t.total*10)/10, profile:g.profile, diff:g.diff, at:Date.now(), vs:g.multi.players.filter(p=>p.uid!==me.uid).map(p=>p.name).join(', '), goal:goal?goal.t:pl.goal, players:g.multi.n, state:publicState()};
-    await B.saveResult(me.uid, gid, rec, me.name); return;
+    const rec={role:pl.role, won:ok, tier:t.tier, total:Math.round(t.total*10)/10, profile:g.profile, diff:g.diff, at:Date.now(), vs:g.multi.players.filter(p=>p.uid!==me.uid).map(p=>p.name).join(', '), vsUids:g.multi.players.filter(p=>p.uid&&p.uid!==me.uid).map(p=>p.uid), vsNames:Object.fromEntries(g.multi.players.filter(p=>p.uid&&p.uid!==me.uid).map(p=>[p.uid,p.name])), goal:goal?goal.t:pl.goal, players:g.multi.n, state:publicState()};
+    await B.saveResult(me.uid, gid, rec, me.name); await publishProfile(); return;
   }
   const a=BP.AGENDAS[role()].find(x=>x.id===g.agenda[role()]);
   const won = ['Golden Age','Steady Hands','Muddled Through'].includes(t.tier) && t.fails===0 && a.check(g.E,g);
-  const rec = {role:role(), won, tier:t.tier, total:Math.round(t.total*10)/10, profile:g.profile, diff:g.diff, at:Date.now(), vs:solo?'AI':(gdoc.names[other()]||''), solo, goal:a.t, state:publicState()};
+  const rec = {role:role(), won, tier:t.tier, total:Math.round(t.total*10)/10, profile:g.profile, diff:g.diff, at:Date.now(), vs:solo?'AI':(gdoc.names[other()]||''), vsUids:solo?[]:[other()], vsNames:solo?{}:{[other()]:gdoc.names[other()]||''}, solo, goal:a.t, state:publicState()};
   await B.saveResult(me.uid, solo?g.soloId:gid, rec, me.name);
+  if (g.daily) try { await B.putLb(`${me.uid}_daily_${g.daily}`, {uid:me.uid, name:me.name, key:g.daily, score:rec.total, tier:t.tier, at:rec.at}); dailyBoard=null; } catch(e){ console.warn(e); }
+  await publishProfile();
 }
+async function publishProfile(){ try { const st=await B.getStats(me.uid); if (!st) return; const rec=eraRec(), eras=P().SCEN_ORDER.filter(k=>rec[k]&&rec[k].won).length; await B.putLb(`${me.uid}_profile`, {uid:me.uid, name:me.name, profile:true, played:st.played||0, wins:st.wins||0, best:st.best??null, eras, at:Date.now()}); } catch(e){ console.warn('profile',e); } }
+let dailyBoard=null, dailyLoading=false, friendsCache=null;
+async function loadDaily(){ if (dailyLoading || !me) return; dailyLoading=true; try { dailyBoard=(await B.listDaily(todayKey())).sort((a,b)=>b.score-a.score); } catch(e){ dailyBoard=[]; } dailyLoading=false; if (['m-title','m-board'].includes(G().phase)) render(); }
+async function loadFriends(){ if (!me || !history) return; const ids=[...new Set(history.flatMap(h=>h.vsUids||[]))].slice(0,30); const out=[]; for (const u of ids){ const p=await B.getLb(`${u}_profile`); const mine=history.filter(h=>(h.vsUids||[]).includes(u)); const nm=(mine.find(h=>h.vsNames&&h.vsNames[u])||{}).vsNames; out.push({uid:u, name:(p&&p.name)||(nm&&nm[u])||'Player', p, w:mine.filter(h=>h.won).length, l:mine.filter(h=>!h.won&&!h.endless).length, avg:mine.length?mine.reduce((a,h)=>a+(h.total||0),0)/mine.length:0, n:mine.length}); } friendsCache=out; if (G().phase==='m-record') render(); }
 
 /* ---------- leaderboard ---------- */
 const board={}, boardLoading={}; let boardDiff='normal';
@@ -626,7 +638,7 @@ function startDaily(){ const d=dailyInfo(); nav.ctx='single'; nav.kind='standard
   setG({seed:d.seed}); const g=BP.setupGame({mode:md, profile:d.profile, diff:'normal', kind:'scen:'+d.scen, seed:d.seed}); g.soloId=randomId(); g.daily=d.key; g.len=4;
   g.agenda={fiscal:BP.AGENDAS.fiscal[d.seed%BP.AGENDAS.fiscal.length].id, cb:BP.AGENDAS.cb[d.seed%BP.AGENDAS.cb.length].id};
   g.news[0].s += ` Daily crisis sprint for ${d.key}: four quarters to steady the economy. Everyone plays the same crisis today.`; g.phase = md==='soloC'?'agenda-cb':'agenda-fiscal'; render(); }
-function tickerRows(){ const l=board.normal; if (!l){ loadBoard('normal'); return null; } return l.slice(0,4).map((e,i)=>[String(i+1), String(e.name||'?').toUpperCase().slice(0,12), String(e.quarters)+' Q']); }
+function tickerRows(){ const l=board.normal; if (!l){ loadBoard('normal'); return null; } if (!dailyBoard && me) loadDaily(); const d=(dailyBoard||[]).slice(0,3).map((e,i)=>['D'+(i+1), String(e.name||'?').toUpperCase().slice(0,10), String(Math.round(e.score))]); return d.concat(l.slice(0,4-Math.min(2,d.length)).map((e,i)=>[String(i+1), String(e.name||'?').toUpperCase().slice(0,12), String(e.quarters)+' Q'])).slice(0,5); }
 
 /* ---------- views ---------- */
 function go(screen){ lobbyMsg = screen==='m-join'||screen==='m-setup' ? lobbyMsg : ''; setG({phase:screen}); walk(); render(); if (screen==='m-record') loadRecord(); if (screen==='m-board' || screen==='m-title') loadBoard(screen==='m-board'?boardDiff:'normal'); }
@@ -643,7 +655,7 @@ const card = (id, title, text, extra='', cls='') => `<button class="choice-card 
 function vTitle(){
   const st=P().achState?Object.keys(P().achState()).length:0, d=dailyInfo(), rows=tickerRows();
   let lastBad=false; try { lastBad=localStorage.getItem('bp_last_tier')==='bad'; } catch(e){}
-  const art=menuArt('title',{lit:Math.min(.95,.25+st*.03), rain:lastBad, daily:d.name.split(' ').pop().toUpperCase().slice(0,10), board:rows||[['','NO RUNS YET','']], boardTitle:'ENDLESS · TOP RUNS'},
+  const art=menuArt('title',{lit:Math.min(.95,.25+st*.03), rain:lastBad, daily:d.name.split(' ').pop().toUpperCase().slice(0,10), board:rows||[['','NO RUNS YET','']], boardTitle:(dailyBoard&&dailyBoard.length)?'TODAY · DAILY + ENDLESS':'ENDLESS · TOP RUNS'},
     {ministry:{attr:'data-go="m-play"',label:'MINISTRY OF FINANCE · PLAY: SOLO OR CABINET MEETING'}, bank:{attr:'data-go="m-join"',label:'CENTRAL BANK · JOIN A GAME WITH A CODE'}, records:{attr:'data-go="m-record"',label:'RECORDS OFFICE · YOUR CAREER'}, news:{attr:'data-act="daily"',label:`NEWSSTAND · DAILY CHALLENGE ${d.key}`}, ticker:{attr:'data-go="m-board"',label:'LEADERBOARD'}});
   return `<section class="title menuscene fullscene">${art}
     <nav class="plaque">${offlineSaved()?'<button id="m-resume">Continue your game</button>':''}${me ? `<button id="o-signout">Sign out (${esc(me.name)})</button>` : `<button id="m-signin">Sign in to save stats</button>`}<button data-go="m-howto">How to play</button><button id="m-play" hidden>Play</button></nav>
@@ -680,18 +692,17 @@ function drawDoors(cv){ const g=cv.getContext('2d'), R=(x,y,w,h,c)=>{ g.fillStyl
   g.font='16px "VT"'; g.fillStyle='#3a3630'; g.fillText('vs the AI cabinet',330,184); g.fillText('2-4 players online',630,184); }
 
 function vMulti(){
-  return `<section class="menu">${back('m-play')}<h2>Multiplayer</h2><div class="choices">
-    ${card('data-pick="host"','Host an online game','Pick the mode and settings, then send your friend a code.','<em>Google sign-in</em>')}
-    ${card('data-go="m-join"','Join with a code','Your friend already set it up. Type the 6-letter code.','<em>Google sign-in</em>')}
-    ${params.get('hotseat')?card('data-pick="local"','Same screen (test)','Two players, one device.'):''}
-    ${resumeId()?card('id="o-resume"','Back to your online game','Pick up where you left off.'):''}
-  </div></section>`;
+  const jack=(attr,lab,sub,lit)=>`<button class="jack${lit?' lit':''}" ${attr}><i class="lamp"></i><i class="hole"></i><b>${lab}</b><small>${sub}</small></button>`;
+  return `<section class="switchboard fullscene"><div class="sb"><div class="sbh"><b>CABINET SWITCHBOARD</b><span>OPERATOR: ${esc(me?me.name:'NOT SIGNED IN')}</span></div>
+    <div class="jacks">${jack('data-pick="host"','HOST A MEETING','Pick the mode, send a code',true)}${jack('data-go="m-join"','JOIN WITH A CODE','Dial the 6-letter code',false)}${resumeId()?jack('id="o-resume"','RETURN TO YOUR GAME','Pick up where you left off',true):''}${params.get('hotseat')?jack('data-pick="local"','SAME SCREEN (TEST)','',false):''}</div>
+    <div class="cords"><i></i><i></i><i></i></div><p class="sbn">Online games need Google sign-in.</p></div>
+    <button class="backlink" data-go="m-play">← Back to the hallway</button></section>`;
 }
 function vModes(){
   const ctx=nav.ctx, who = ctx==='single'?'Single player':ctx==='host'?'Online game':'Same screen', d=dailyInfo();
-  const art=menuArt('cabinetPick',{names:['STANDARD','CAMPAIGN','ENDLESS','DAILY'], subs:['12 QUARTERS','7 REAL CRISES','UNTIL IT BREAKS',ctx==='single'?d.key:'SOLO ONLY']},
-    {drw0:{attr:'data-gmode="standard"',label:'STANDARD · 12 QUARTERS, ELECTIONS, SECRET GOALS'}, drw1:{attr:'data-gmode="campaign"',label:'CAMPAIGN · SEVEN REAL CRISES'}, drw2:{attr:'data-gmode="endless"',label:'ENDLESS · PLAY UNTIL IT BREAKS'}, ...(ctx==='single'?{drw3:{attr:'data-act="daily"',label:'DAILY CHALLENGE · SAME SHOCKS FOR EVERYONE TODAY'}}:{})});
-  return `<section class="menu menuscene">${back(ctx==='single'?'m-play':'m-multi')}<h2>${who}: open a drawer</h2>${art}<div class="choices menufallback">
+  const art=menuArt('cabinetPick',{names:['STANDARD','CAMPAIGN','ENDLESS','DAILY'], subs:['4, 8 OR 12 QTRS','7 REAL CRISES','UNTIL IT BREAKS',ctx==='single'?'4-QTR SPRINT':'SOLO ONLY']},
+    {drw0:{attr:'data-gmode="standard"',label:'STANDARD · 4, 8 OR 12 QUARTERS, ELECTIONS, SECRET GOALS'}, drw1:{attr:'data-gmode="campaign"',label:'CAMPAIGN · SEVEN REAL CRISES'}, drw2:{attr:'data-gmode="endless"',label:'ENDLESS · PLAY UNTIL IT BREAKS'}, ...(ctx==='single'?{drw3:{attr:'data-act="daily"',label:'DAILY CHALLENGE · SAME SHOCKS FOR EVERYONE TODAY'}}:{})});
+  return `<section class="menuscene fullscene cabinetscene">${art}<button class="backlink" data-go="${ctx==='single'?'m-play':'m-multi'}">← Back</button><p class="hint">${who}: open a drawer</p><div class="choices menufallback" hidden>
     ${card('data-gmode="campaign"','Campaign','Seven real economic crises, from the Great Depression to 2022.')}
     ${card('data-gmode="standard"','Standard','12 quarters, an election every 6, and a secret goal for each desk.')}
     ${card('data-gmode="endless"','Endless','Play until the economy breaks.')}
@@ -730,9 +741,10 @@ function vSetupSheet(){
 function readSheet(){ const v=n=>(document.querySelector(`input[name=${n}]:checked`)||{}).value; try { localStorage.setItem('bp_mug', JSON.stringify({color:v('o-mug')||'white', text:($('#o-mugtxt')||{}).value||''})); } catch(e){} const tut=!!($('#o-tut')||{}).checked; if (tut) { try { localStorage.setItem('bp_tut_seen','1'); } catch(e){} } return {tut, len:+(v('o-len')||0), clock:v('o-clock')!=null?(+v('o-clock'))*60000:TURN_MS, np:+(v('o-np')||2), role:v('o-role')||'fiscal', diff:v('o-df')||'normal', profile:($('#o-pr')||{}).value||'mid', kind:nav.kind}; }
 function vJoin(){
   const pj = params.get('join')||'';
-  return `<section class="menu sheet">${back('m-multi')}<h2>Join a game</h2>
-    <label class="sel" for="o-code">Code from your friend<input id="o-code" maxlength="6" autocomplete="off" autocapitalize="characters" value="${esc(pj)}" placeholder="ABC123"></label>
-    <p class="err">${esc(lobbyMsg)}</p><p><button id="o-join">Join</button></p></section>`;
+  return `<section class="switchboard fullscene"><div class="sb"><div class="sbh"><b>CABINET SWITCHBOARD</b><span>DIAL A ROOM</span></div>
+    <label class="dial" for="o-code"><small>ROOM CODE FROM YOUR FRIEND</small><input id="o-code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(pj)}" placeholder="------"></label>
+    <p class="err sbn">${esc(lobbyMsg)}</p><p style="text-align:center"><button id="o-join" class="connect">CONNECT</button></p></div>
+    <button class="backlink" data-go="m-multi">← Back to the switchboard</button></section>`;
 }
 function vSigninM(){
   return `<section class="menu sheet">${back('m-title')}<h2>Sign in</h2><p class="lede">${esc(signReason||'Sign in to save your stats and play online.')}</p>
@@ -756,20 +768,28 @@ function vRecord(){
   const st = stats ? `<p>Played <b>${stats.played}</b> · won <b>${stats.wins}</b> (${stats.played?Math.round(stats.wins/stats.played*100):0}%) · best score <b>${stats.best==null?'–':BP.f1(stats.best)}</b>${stats.bestEndless?` · best endless run <b>${stats.bestEndless}</b> quarters`:''}</p>` : (me?'<p class="note">No finished games yet.</p>':'<p class="note">Sign in from the title screen to keep stats and replays across devices. Mugs and era stamps on this device are shown above.</p>');
   const hist = (history||[]).slice(0,12).map((h,k)=>`<li>${new Date(h.at).toLocaleDateString()} · ${ROLE_NAME[h.role]} vs ${esc(h.vs||'?')} · ${esc(h.tier)} · ${h.endless?'':h.won?'<b>won</b>':'lost'} <button class="ghostbtn sm" data-replay="${k}">Replay</button></li>`).join('');
   const loc=(()=>{ try { return JSON.parse(localStorage.getItem('bp_history')||'[]'); } catch(e){ return []; } })().slice(0,12).map(h=>`<li>${new Date(h.at).toLocaleDateString()} · ${esc(h.kind)} · ${esc(h.country)} · Q${h.q} · ${esc(h.tier)} · ${h.total}</li>`).join('');
-  return `<section class="menu menuscene">${back('m-title')}<h2>Records office</h2>${art}${achList}${st}${hist?`<h3>Report cards</h3><ul class="hist">${hist}</ul>`:''}${loc?`<h3>Game history on this computer</h3><ul class="hist">${loc}</ul>`:''}
+  return `<section class="menu menuscene">${back('m-title')}<h2>Records office</h2>${art}${achList}${st}${hist?`<h3>Report cards</h3><ul class="hist">${hist}</ul>`:''}${loc?`<h3>Game history on this computer</h3><ul class="hist">${loc}</ul>`:''}${me?friendsHtml():''}
     <p><button class="ghostbtn" data-go="m-board">Leaderboard</button></p>
     ${me?`<details><summary>Delete my stats and account</summary><p class="note">Removes your saved results, replays, leaderboard entries and sign-in. This can't be undone.</p><button class="alt2" id="o-delete">Delete everything</button></details>`:''}</section>`;
 }
-async function loadRecord(){ if (!me) return; try { stats=await B.getStats(me.uid); history=await B.myGames(me.uid); } catch(e){ console.warn(e); } if (G().phase==='m-record') render(); }
+async function loadRecord(){ if (!me) return; try { stats=await B.getStats(me.uid); history=await B.myGames(me.uid); } catch(e){ console.warn(e); } if (G().phase==='m-record') render(); loadFriends().catch(e=>console.warn(e)); }
 const motionPref = () => { try { return localStorage.getItem('bp_motion')!=='off'; } catch(e){ return true; } };
 function applyMotion(){ document.body.classList.toggle('nomotion', !motionPref()); }
 function resumeId(){ try { return localStorage.getItem('bp_game'); } catch(e){ return null; } }
 function vMyAgenda(){
   const g=G(), pl=g.multi.players[myIdx()], goal=P().AGENDAS.fiscal.concat(P().AGENDAS.cb).find(x=>x.id===myAgenda);
   const gt = goal ? goal.t : myAgenda==='gov' ? 'Finish the game in government (prime minister or finance minister)' : myAgenda==='top' ? 'Finish the game as prime minister' : '…';
-  return `<section class="pass"><h2>${esc(pl.name)}: ${esc(ROLE_NAME[pl.role])}</h2><p>${g.multi.players.map(p=>`${esc(p.name)}: ${esc(ROLE_NAME[p.role])}`).join(' · ')}</p>
-    <p class="secret">Secret goal: <b>${esc(gt)}</b></p><p>Everyone wins only if the country ends Muddled Through or better and their own goal is met.</p><button id="go-ag">Got it</button></section>`;
+  return P().dossier({tab:'CABINET OFFICE', name:pl.name, role:String(ROLE_NAME[pl.role]).toUpperCase(), goal:gt, body:'The cabinet: '+g.multi.players.map(p=>`${esc(p.name)} (${esc(ROLE_NAME[p.role])})`).join(', ')+'. Everyone wins only if the country ends Muddled Through or better and their own goal is met.', btn:'Got it'});
 }
+function friendsHtml(){ const F=friendsCache; if (!F) return '<h3>Friends</h3><p class="note">Loading friends…</p>'; if (!F.length) return '<h3>Friends</h3><p class="note">Anyone you play an online game with shows up here.</p>';
+  const lb=[...F].sort((a,b)=>((b.p&&b.p.best)??-1e9)-((a.p&&a.p.best)??-1e9));
+  return `<h3>Friends leaderboard</h3><table class="ftable"><thead><tr><th>Friend</th><th>Best</th><th>Wins</th><th>Games</th><th>Eras</th></tr></thead><tbody>${lb.map(f=>`<tr><td>${esc(f.name)}</td><td>${f.p&&f.p.best!=null?P().f1(f.p.best):'--'}</td><td>${f.p?f.p.wins:'--'}</td><td>${f.p?f.p.played:'--'}</td><td>${f.p?f.p.eras:'--'}</td></tr>`).join('')}</tbody></table>
+    <h3>Head to head</h3><table class="ftable"><thead><tr><th>Friend</th><th>Games together</th><th>You won</th><th>You lost</th><th>Your avg score</th></tr></thead><tbody>${F.map(f=>`<tr><td>${esc(f.name)}</td><td>${f.n}</td><td>${f.w}</td><td>${f.l}</td><td>${P().f1(f.avg)}</td></tr>`).join('')}</tbody></table>`; }
+let seatSel=null;
+function lobbySeats(d){ const np=d.np||2, all = np>2 ? ['pm','fm','cb','opp'].slice(0,np) : ['fiscal','cb']; return all.map(r=>[r, Object.keys(d.roles).find(u=>d.roles[u]===r && d.uids.includes(u))||null]); }
+async function sitAt(r){ const d=gdoc; if (!d || d.status!=='lobby') return; if (Object.entries(d.roles).some(([u,x])=>x===r && d.uids.includes(u))) return; try { await B.updateGame(gid, {roles:{...d.roles, [me.uid]:r}}); } catch(e){ console.warn(e); } }
+async function swapSeat(u){ const d=gdoc; if (!d || d.status!=='lobby' || d.hostUid!==me.uid) return; if (!seatSel){ seatSel=u; return render(); } if (seatSel===u){ seatSel=null; return render(); }
+  const a=seatSel; seatSel=null; try { await B.updateGame(gid, {roles:{...d.roles, [a]:d.roles[u], [u]:d.roles[a]}}); } catch(e){ console.warn(e); } render(); }
 function vWaitJoin(){
   const d=gdoc; if (!d) return vLoading();
   const link = `${location.origin}${location.pathname}?join=${d.code}`;
@@ -780,7 +800,8 @@ function vWaitJoin(){
   const art=menuArt('lobby',{nocap:true, code:d.code, seats, era:String(era).toUpperCase().slice(0,10), diff:String(d.diff||'normal').toUpperCase(), len:(d.len||12)+' QTRS', status:''}, {});
   return `<section class="lobbyscene fullscene">${art}
   <div class="lobbypanel"><small class="lp-k">CABINET ROOM · ${esc(PROFILE_NAME[d.profile])} · ${esc(d.diff)} · ${d.len?d.len+' quarters':''} · ${d.clock===0?'no clock':Math.round((d.clock||TURN_MS)/60000)+'-min clock'}</small>
-  <div class="lp-seats">${d.uids.map(u=>`<span>${esc(d.names[u]||'Player')} · ${esc(ROLE_NAME[d.roles[u]]||'')}</span>`).join('')}${Array.from({length:Math.max(0,(d.np||2)-d.uids.length)},()=>'<span class="empty">empty chair</span>').join('')}</div>
+  <div class="lp-seats">${lobbySeats(d).map(([r,u])=>u ? `<button class="chair taken${seatSel===u?' sel':''}" data-swap="${u}" ${d.hostUid===me.uid?'':'disabled'}><b>${esc(ROLE_NAME[r])}</b>${esc(d.names[u]||'Player')}${u===me.uid?' (you)':''}</button>` : `<button class="chair" data-sit="${r}"><b>${esc(ROLE_NAME[r])}</b>empty chair · sit here</button>`).join('')}</div>
+  <p class="note">${d.hostUid===me.uid?'Click an empty chair to move. As host, click two players to swap their seats.':'Click an empty chair to move there before the host starts.'}</p>
   <article class="lead">${d.uids.length<(d.np||2)?`<h2>Send ${(d.np||2)>2?'your friends':'your friend'} this code</h2><div class="codeplate"><small>ROOM CODE</small><p class="code" tabindex="0" title="${d.code}">${d.code}</p><button id="o-copycode" class="alt2">Copy code</button></div>
     <p>You play the <b>${ROLE_NAME[d.roles[me.uid]]}</b>. ${(d.np||2)>2?`Players: ${d.uids.length} of ${d.np}.`:''} Or send the link: <span class="note">${esc(link)}</span></p>
     <p><button id="o-share">Share invite</button> <button class="alt2" id="o-cancel">Cancel game</button></p><p class="note" id="o-copied"></p>`
@@ -840,7 +861,7 @@ const NET = window.NET = {
   _dbg(){ return {gdoc, localVer, role:role(), phase:G()&&G().phase, qn:G()&&G().qn}; },
   myName(){ return me && me.name ? me.name : ''; },
   achSync(st){ if (!me) return; let mug={}; try { mug=JSON.parse(localStorage.getItem('bp_mug')||'{}'); } catch(e){} B.setAch(me.uid, {ach:st, mug}).catch(()=>{}); },
-  endRun(){ return endRun(); }, epiIdx:()=>gdoc&&gdoc.epi||0, isHost:()=>!!(gdoc&&me&&gdoc.hostUid===me.uid), setEpi:v=>{ if (gdoc&&me&&gdoc.hostUid===me.uid) B.updateGame(gid,{epi:v}).catch(()=>{}); }, draftChanged, liveDraft, readyList, vetoBlocks, clockSecs:()=>Math.round(QMS()/1000), paintLive,
+  endRun(){ return endRun(); }, myName:()=>me&&me.name, epiIdx:()=>gdoc&&gdoc.epi||0, isHost:()=>!!(gdoc&&me&&gdoc.hostUid===me.uid), setEpi:v=>{ if (gdoc&&me&&gdoc.hostUid===me.uid) B.updateGame(gid,{epi:v}).catch(()=>{}); }, draftChanged, liveDraft, readyList, vetoBlocks, clockSecs:()=>Math.round(QMS()/1000), paintLive,
   inbox(){ if (!gdoc || !me || solo || local) return []; return gdoc.uids.filter(u=>u!==me.uid).map(u=>({u, m:gdoc[`msg_${u}`]})).filter(x=>x.m && x.m.at>Date.now()-15*60000).map(x=>({from:gdoc.names[x.u]||'Player', text:`${x.m.k!=null?OFFERS[x.m.k]||'':''} ${x.m.t?'"'+x.m.t+'"':''}`.trim()})); },
   role, fiscalDone, cbDone, pmDone, fmDone, pmrDone, oppDone, pickFM:()=>{}, isMe:i=>{ const g=G(); return !!(g&&g.multi&&g.multi.players[i]&&me&&g.multi.players[i].uid===me.uid); }, frontStart(){ const g=G(), r=role(), st=mStage(g,gdoc); if (st.voteDue && !gdoc[`voted_${g.qn}_${me.uid}`]){ g.phase='mvote'; return render(); } if (!mMyLocked(g)){ g.seat=r; g.phase= r==='cb' ? 'cb' : 'mdesk'; watchDrafts(); render(); } }, seatDone(){}, chainNext, chainKey, boardBox:boardBoxF, extendBox:extendBoxF,
   live(){ return !!gid && !solo; },
@@ -882,6 +903,8 @@ const NET = window.NET = {
     { const g=G(); if (g && !solo && !local && gid && ['fiscal','cb','mdesk'].includes(g.phase)){ watchDrafts(); paintLive(); } }
     on('o-copycode', async()=>{ try { await navigator.clipboard.writeText(gdoc.code); const n=$('#o-copied'); if (n) n.textContent='Code copied.'; } catch(e){ const n=$('#o-copied'); if (n) n.textContent='Copy blocked: the code is '+gdoc.code; } });
     { const dc=document.getElementById('doorsart'); if (dc){ const paint=()=>drawDoors(dc); paint(); document.fonts && document.fonts.ready.then(paint); } }
+    for (const b of document.querySelectorAll('[data-sit]')) b.onclick=()=>sitAt(b.dataset.sit);
+    for (const b of document.querySelectorAll('[data-swap]')) b.onclick=()=>swapSeat(b.dataset.swap);
     on('o-quit', ()=>{ toLobby(); });
     on('o-opencb', ()=>{ const g=G(); g.phase='cb'; watchDrafts(); render(); });
     on('o-castvote', castVote); on('o-tovote', ()=>{ const g=G(); g.phase='mvote'; render(); });
