@@ -3422,7 +3422,7 @@ function drawerHtml(){
   const sw=(id,label,a,b,on)=>`<div class="dsw"><b>${label}</b><button class="dtog ${on?'on':''}" id="${id}" role="switch" aria-checked="${on}"><i></i></button><span>${on?b:a}</span></div>`;
   return `<div class="drawer" id="drawer" role="dialog" aria-label="Settings drawer"><div class="dinner">
     <details class="gloss"><summary>Glossary</summary><dl>${GLOSSARY.map(([t,d])=>`<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl></details>
-    <div class="dcol">${sw('d-plain','Language','Economist talk','Plain talk',plainTalk())}${sw('d-sound','Sound','Off','On',SND.on())}${sw('d-lamp','Desk lamp','Off','On',lamp)}${(window.NET&&NET.fullscreenOK?'':'')}<div class="dsw"><b>Screen</b><button class="alt2" id="d-fs">Full screen</button></div><div class="dsw"><b>Transitions</b><button class="alt2" id="d-fastx">${(()=>{ try { return localStorage.getItem('bp_fastx')==='1'?'Fast':'Walk-through'; } catch(e){ return 'Walk-through'; } })()}</button></div>${G.E&&!['setup','end'].includes(G.phase)?`<div class="dgame">${G.endless?'<button id="d-end">End the run</button>':''}<button class="alt2" id="d-menu">Back to the menu</button></div>`:''}</div>
+    <div class="dcol">${sw('d-plain','Language','Economist talk','Plain talk',plainTalk())}${sw('d-sound','Sound','Off','On',SND.on())}${sw('d-music','Music','Off','On',SND.musicOn())}${sw('d-lamp','Desk lamp','Off','On',lamp)}${(window.NET&&NET.fullscreenOK?'':'')}<div class="dsw"><b>Screen</b><button class="alt2" id="d-fs">Full screen</button></div><div class="dsw"><b>Transitions</b><button class="alt2" id="d-fastx">${(()=>{ try { return localStorage.getItem('bp_fastx')==='1'?'Fast':'Walk-through'; } catch(e){ return 'Walk-through'; } })()}</button></div>${G.E&&!['setup','end'].includes(G.phase)?`<div class="dgame">${G.endless?'<button id="d-end">End the run</button>':''}<button class="alt2" id="d-menu">Back to the menu</button></div>`:''}</div>
     <div class="dcol"><b>Your mug</b><div class="dmugs">${Object.entries(MUG_COLORS).map(([k,c])=>`<button class="dmug ${k===mp.color?'on':''}" data-mug="${k}" aria-label="${k} mug" style="--m:${c}"></button>`).join('')}</div>
       <label>Mug text<select id="d-mugtxt"><option value="">Plain</option>${un.map(a=>`<option ${a.mug===mp.text?'selected':''}>${esc(a.mug)}</option>`).join('')}</select></label>
       <label>Nameplate<input id="d-name" maxlength="16" value="${esc(nameOverride())}" placeholder="Your sign-in name"></label>
@@ -3434,7 +3434,8 @@ function openDrawer(){
   const on=(id,fn)=>{ const el=document.getElementById(id); if (el) el.onclick=fn; }, set=(k,v)=>{ try { localStorage.setItem(k,v); } catch(e){} };
   const refresh=()=>{ closeDrawer(true); artCache.key=null; render(); openDrawer(); };
   on('d-plain', ()=>{ set('bp_plaintalk', plainTalk()?'0':'1'); refresh(); });
-  on('d-sound', ()=>{ SND.toggle(); refresh(); });
+  on('d-sound', ()=>{ SND.toggle(); if (!SND.on()){ SND.stopMusic(); SND.ambient(null); } refresh(); });
+  on('d-music', ()=>{ SND.toggleMusic(); refresh(); });
   on('d-lamp', ()=>{ const cur=document.documentElement.dataset.theme||'light'; set('bp_lamp', cur==='dark'?'light':'dark'); applyLamp(); refresh(); });
   on('d-fastx', ()=>{ const f=(()=>{ try { return localStorage.getItem('bp_fastx')==='1'; } catch(e){ return false; } })(); set('bp_fastx', f?'0':'1'); document.documentElement.classList.toggle('fastx', !f); refresh(); });
   on('d-fs', ()=>{ try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch(e){} });
@@ -3578,6 +3579,7 @@ function openItem(t){
 function closeItem(){ const w=document.querySelector('.deskwrap'); if (!w) return; w.dataset.view='desk'; deskView='desk'; window.scrollTo(0,0); SND.tick(); drawDeskArt(); }
 // sealing: a stamp lands on the form, then it slides into the outbox
 function sealFx(){
+  SND.seal && SND.seal();
   if (plainPref() || !motionOK()) return;
   const form=document.querySelector('.deskwrap .p-decide'); if (!form) return;
   const box=form.getBoundingClientRect(), ov=document.createElement('div');
@@ -3769,15 +3771,39 @@ const SND = (()=>{
     bell: () => play(t=>{ tone(t,1568,1.1,.35); tone(t,2349,.8,.15); tone(t,3136,.5,.06); }),
     drumroll: () => play(t=>{ for (let k=0;k<26;k++) noise(t+k*.045,.04,1800,1.2,.08+.3*k/26); tone(t+1.2,110,.35,.9,'sine',50); noise(t+1.2,.25,900,.7,.6,'lowpass'); }),
     alarm: () => play(t=>{ for (let k=0;k<4;k++) tone(t+k*.22,k%2?660:880,.18,.12,'square'); }),
-    gavel: () => play(t=>{ for (const d of [0,.28]){ tone(t+d,240,.09,.8,'triangle',160); noise(t+d,.03,1500,3,.5); } })
+    gavel: () => play(t=>{ for (const d of [0,.28]){ tone(t+d,240,.09,.8,'triangle',160); noise(t+d,.03,1500,3,.5); } }),
+    seal: () => play(t=>{ tone(t,90,.22,1,'sine',45); noise(t,.12,500,.7,.7,'lowpass'); for (let k=0;k<5;k++) noise(t+.05+k*.03,.02,4000,4,.12); }),
+    whoosh: () => play(t=>{ const fl=noise(t,.6,300,1.2,.5); fl.frequency.exponentialRampToValueAtTime(5000,t+.45); tone(t+.5,700,.05,.15,'square'); }),
+    ring: () => play(t=>{ for (let k=0;k<2;k++) for (let j=0;j<10;j++){ tone(t+k*.6+j*.04,440,.035,.08,'square'); tone(t+k*.6+j*.04,480,.035,.08,'square'); } }),
+    win: () => play(t=>{ [523,659,784,1047].forEach((f,k)=>tone(t+k*.12,f,.5,.25,'triangle')); }),
+    lose: () => play(t=>{ [392,330,262,196].forEach((f,k)=>tone(t+k*.16,f,.6,.25,'triangle')); }),
+    // adaptive jazz: walking bass, brushes and comping, generated live; tension tightens tempo and harmony
+    musicOn: () => { try { return localStorage.getItem('bp_music')!=='off'; } catch(e){ return true; } },
+    toggleMusic(){ try { localStorage.setItem('bp_music', this.musicOn()?'off':'on'); } catch(e){} if (!this.musicOn()) this.stopMusic(); else this.startMusic(); },
+    setTension(x){ M.tension=Math.max(0,Math.min(1,x)); },
+    startMusic(){ if (!on() || !SND.musicOn() || M.timer) return; if (!init()) return; if (ac.state==='suspended') ac.resume();
+      M.bus=ac.createGain(); M.bus.gain.value=.22; const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=2600; M.bus.connect(lp); lp.connect(master);
+      M.next=ac.currentTime+.1; M.beat=0; M.timer=setInterval(()=>{ while (M.next < ac.currentTime+.25){ schedBeat(M.next, M.beat++); M.next += 60/(88+28*M.tension); } }, 60); },
+    stopMusic(){ clearInterval(M.timer); M.timer=null; if (M.bus){ try { M.bus.gain.setTargetAtTime(0, ac.currentTime, .3); } catch(e){} M.bus=null; } },
+    ambient(kind){ if (!on() || !init()) return; if (A.kind===kind) return; if (A.src){ try { A.src.stop(); } catch(e){} A.src=null; } A.kind=kind; if (!kind) return;
+      const s=ac.createBufferSource(); s.buffer=noiseBuf; s.loop=true; const f=ac.createBiquadFilter(); f.type=kind==='rain'?'bandpass':'lowpass'; f.frequency.value=kind==='rain'?2800:180; f.Q.value=kind==='rain'?.6:.7; const g=ac.createGain(); g.gain.value=kind==='rain'?.05:.06; s.connect(f); f.connect(g); g.connect(master); s.start(); A.src=s; }
   };
+  const M={timer:null, tension:.2, bus:null}, A={kind:null, src:null};
+  const CH=[[[55,62,65,69],[48,55,58,64],[53,57,60,64],[53,57,60,64]],[[50,56,60,65],[43,50,53,59],[48,51,55,58],[48,51,55,58]]]; // Gm7 C7 Fmaj7 / Dm7b5 G7 Cm7
+  const hz=n=>440*Math.pow(2,(n-69)/12);
+  function schedBeat(t, b){ if (!M.bus) return; const prog=CH[M.tension>.6?1:0], bar=Math.floor(b/4)%4, beat=b%4, ch=prog[bar];
+    const mk=(f,dur,peak,type)=>{ const o=ac.createOscillator(); o.type=type; o.frequency.value=f; const g=ac.createGain(); g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(peak,t+.01); g.gain.exponentialRampToValueAtTime(.0001,t+dur); o.connect(g); g.connect(M.bus); o.start(t); o.stop(t+dur+.05); };
+    const walk=[ch[0],ch[1],ch[2],(prog[(bar+1)%4][0])+(beat===3?-1:0)]; mk(hz(walk[beat]-12),.42,.5,'triangle');
+    const s=ac.createBufferSource(); s.buffer=noiseBuf; const f=ac.createBiquadFilter(); f.type='highpass'; f.frequency.value=5000; const g=ac.createGain(); g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(beat%2?.09:.05,t+.02); g.gain.exponentialRampToValueAtTime(.0001,t+.18); s.connect(f); f.connect(g); g.connect(M.bus); s.start(t, Math.random()); s.stop(t+.25);
+    if (beat===1 || beat===3 || (M.tension>.5 && beat===2)){ const off=(60/(88+28*M.tension))*.66; for (const n of ch.slice(1)) mk(hz(n+12), .35, .07, 'triangle'); }
+  }
 })();
 function soundFor(phase, prev){
   if (!SND.on() || phase===prev) return;
   if (['front','election','end','extend','interlude'].includes(phase)) SND.rustle();
   if (phase==='front' && CARDS[G.card] && CARDS[G.card].sev==='Crisis') setTimeout(SND.alarm, 450);
   if (phase==='front' && G.pol && (G.pol.votes||[]).some(v=>v.q===G.qn-1)) setTimeout(SND.gavel, 300);
-  if (phase==='election') setTimeout(SND.drumroll, 250);
+  if (phase==='election'){ setTimeout(SND.drumroll, 250); try { const x=G.pol.results[G.pol.results.length-1]; setTimeout(x&&x.govWon?SND.win:SND.lose, 1700); } catch(e){} }
   if (phase==='end') setTimeout(SND.bell, 400);
 }
 const motionOK = () => !document.body.classList.contains('nomotion') && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -4012,6 +4038,7 @@ function render(){
   $('#app').innerHTML = topbar() + v();
   bind(); bindTabs(); bindDesk(); bindSound(); drawCharts(); try { afterRender(); } catch(e){ console.warn(e); } if (!window.NET || NET.scrollTop()) window.scrollTo(0,0);
   if (prevPhase!==G.phase){ animateIn(); soundFor(G.phase, prevPhase); }
+  try { const desk=document.body.dataset.mode==='desk'; if (desk && G.E){ SND.startMusic(); const st=artState2(); SND.setTension((st.o.pressure||0)/100); SND.ambient(st.o.weather==='storm'?'rain':'city'); if (st.o.ring && G.ringQ!==G.qn){ G.ringQ=G.qn; setTimeout(SND.ring, 600); } } else SND.ambient(null); } catch(e){}
 }
 function bind(){
   const on=(id,fn)=>{const el=$('#'+id); if(el) el.onclick=fn;};

@@ -295,7 +295,7 @@ function mApply(){
 }
 async function lockStep(key, data, fields, msg){
   const g=G(); if (busy) return; busy=true;
-  try { await B.createMove(gid, `${g.qn}_${key}`, {by:me.uid, role:key, q:g.qn, data, at:Date.now()}); await B.updateGame(gid, {...fields}); g.phase='wait'; }
+  try { await B.createMove(gid, `${g.qn}_${key}`, {by:me.uid, role:key, q:g.qn, data, at:Date.now()}); await B.updateGame(gid, {...fields}); g.phase='wait'; try { P().SND.whoosh(); } catch(e){} }
   catch(e){ notice=msg; console.warn(e); }
   busy=false; render();
 }
