@@ -3762,6 +3762,15 @@ const SND = (()=>{
   const env = (g, t, a, peak, dec) => { g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(peak,t+a); g.gain.exponentialRampToValueAtTime(0.0001,t+a+dec); };
   const noise = (t, dur, f, q, peak, type='bandpass') => { const s=ac.createBufferSource(); s.buffer=noiseBuf; const fl=ac.createBiquadFilter(); fl.type=type; fl.frequency.value=f; fl.Q.value=q; const g=ac.createGain(); env(g,t,.003,peak,dur); s.connect(fl).connect(g).connect(master); s.start(t); s.stop(t+dur+.05); return fl; };
   const tone = (t, f, dur, peak, type='sine', f2) => { const o=ac.createOscillator(); o.type=type; o.frequency.setValueAtTime(f,t); if (f2) o.frequency.exponentialRampToValueAtTime(f2,t+dur); const g=ac.createGain(); env(g,t,.005,peak,dur); o.connect(g).connect(master); o.start(t); o.stop(t+dur+.05); };
+  const M={timer:null, tension:.2, bus:null}, A={kind:null, src:null};
+  const CH=[[[55,62,65,69],[48,55,58,64],[53,57,60,64],[53,57,60,64]],[[50,56,60,65],[43,50,53,59],[48,51,55,58],[48,51,55,58]]]; // Gm7 C7 Fmaj7 / Dm7b5 G7 Cm7
+  const hz=n=>440*Math.pow(2,(n-69)/12);
+  function schedBeat(t, b){ if (!M.bus) return; const prog=CH[M.tension>.6?1:0], bar=Math.floor(b/4)%4, beat=b%4, ch=prog[bar];
+    const mk=(f,dur,peak,type)=>{ const o=ac.createOscillator(); o.type=type; o.frequency.value=f; const g=ac.createGain(); g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(peak,t+.01); g.gain.exponentialRampToValueAtTime(.0001,t+dur); o.connect(g); g.connect(M.bus); o.start(t); o.stop(t+dur+.05); };
+    const walk=[ch[0],ch[1],ch[2],(prog[(bar+1)%4][0])+(beat===3?-1:0)]; mk(hz(walk[beat]-12),.42,.5,'triangle');
+    const s=ac.createBufferSource(); s.buffer=noiseBuf; const f=ac.createBiquadFilter(); f.type='highpass'; f.frequency.value=5000; const g=ac.createGain(); g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(beat%2?.09:.05,t+.02); g.gain.exponentialRampToValueAtTime(.0001,t+.18); s.connect(f); f.connect(g); g.connect(M.bus); s.start(t, Math.random()); s.stop(t+.25);
+    if (beat===1 || beat===3 || (M.tension>.5 && beat===2)){ const off=(60/(88+28*M.tension))*.66; for (const n of ch.slice(1)) mk(hz(n+12), .35, .07, 'triangle'); }
+  }
   const play = fn => { if (!on()) return; if (!init()) return; if (ac.state==='suspended') ac.resume(); fn(ac.currentTime+.01); };
   return {
     on, toggle(){ try { localStorage.setItem('bp_sound', on()?'off':'on'); } catch(e){} },
@@ -3788,15 +3797,6 @@ const SND = (()=>{
     ambient(kind){ if (!on() || !init()) return; if (A.kind===kind) return; if (A.src){ try { A.src.stop(); } catch(e){} A.src=null; } A.kind=kind; if (!kind) return;
       const s=ac.createBufferSource(); s.buffer=noiseBuf; s.loop=true; const f=ac.createBiquadFilter(); f.type=kind==='rain'?'bandpass':'lowpass'; f.frequency.value=kind==='rain'?2800:180; f.Q.value=kind==='rain'?.6:.7; const g=ac.createGain(); g.gain.value=kind==='rain'?.05:.06; s.connect(f); f.connect(g); g.connect(master); s.start(); A.src=s; }
   };
-  const M={timer:null, tension:.2, bus:null}, A={kind:null, src:null};
-  const CH=[[[55,62,65,69],[48,55,58,64],[53,57,60,64],[53,57,60,64]],[[50,56,60,65],[43,50,53,59],[48,51,55,58],[48,51,55,58]]]; // Gm7 C7 Fmaj7 / Dm7b5 G7 Cm7
-  const hz=n=>440*Math.pow(2,(n-69)/12);
-  function schedBeat(t, b){ if (!M.bus) return; const prog=CH[M.tension>.6?1:0], bar=Math.floor(b/4)%4, beat=b%4, ch=prog[bar];
-    const mk=(f,dur,peak,type)=>{ const o=ac.createOscillator(); o.type=type; o.frequency.value=f; const g=ac.createGain(); g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(peak,t+.01); g.gain.exponentialRampToValueAtTime(.0001,t+dur); o.connect(g); g.connect(M.bus); o.start(t); o.stop(t+dur+.05); };
-    const walk=[ch[0],ch[1],ch[2],(prog[(bar+1)%4][0])+(beat===3?-1:0)]; mk(hz(walk[beat]-12),.42,.5,'triangle');
-    const s=ac.createBufferSource(); s.buffer=noiseBuf; const f=ac.createBiquadFilter(); f.type='highpass'; f.frequency.value=5000; const g=ac.createGain(); g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(beat%2?.09:.05,t+.02); g.gain.exponentialRampToValueAtTime(.0001,t+.18); s.connect(f); f.connect(g); g.connect(M.bus); s.start(t, Math.random()); s.stop(t+.25);
-    if (beat===1 || beat===3 || (M.tension>.5 && beat===2)){ const off=(60/(88+28*M.tension))*.66; for (const n of ch.slice(1)) mk(hz(n+12), .35, .07, 'triangle'); }
-  }
 })();
 function soundFor(phase, prev){
   if (!SND.on() || phase===prev) return;
