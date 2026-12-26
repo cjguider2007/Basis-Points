@@ -267,9 +267,9 @@ function mVoteDue(g){ try { return !!((g.pol && g.pol.votePending && !g.pol.cbOu
 function mLockedKey(r){ return {pm:'pmLockedQ', fm:'fmLockedQ', opp:'oppLockedQ', cb:'cbLockedQ'}[r]; }
 function mMyLocked(g){ const r=role(); return !!(r && gdoc[mLockedKey(r)]===g.qn); }
 let mFetching=false;
-function mFinal(g){ return {rot:(g.rotIn||{}).fm||null, fiscalMove:g.fiscalMove, prop:g.fmProp||null, choice:g.choice, whip:g.whip, fmWhip:g.fmWhip||null, iss:g.iss, pend:{fiscal:(g.pend||{}).fiscal||null}, emPkg:!!g.emPkg, passShare:g.passShare??null, passApplied:!!g.passApplied, budgetNews:g.budgetNews||null, budgetSub:g.budgetSub||'', pmAct:g.pmAct||null, seed:g.seed, pol:g.pol, pm:g.pm, mandF:g.mand?g.mand.fiscal:null, x:P().pickX(g,P().FM_X)}; }
+function mFinal(g){ return {rot:(g.rotIn||{}).fm||null, fmRaw:g.fmRaw||null, fiscalMove:g.fiscalMove, prop:g.fmProp||null, choice:g.choice, whip:g.whip, fmWhip:g.fmWhip||null, iss:g.iss, pend:{fiscal:(g.pend||{}).fiscal||null}, emPkg:!!g.emPkg, passShare:g.passShare??null, passApplied:!!g.passApplied, budgetNews:g.budgetNews||null, budgetSub:g.budgetSub||'', pmAct:g.pmAct||null, seed:g.seed, pol:g.pol, pm:g.pm, mandF:g.mand?g.mand.fiscal:null, x:P().pickX(g,P().FM_X)}; }
 function mPatch(){ return JSON.stringify(mFinal(G())); }
-function mTake(g, f){ Object.assign(g, {fiscalMove:f.fiscalMove, fmProp:f.prop, choice:f.choice, whip:f.whip, fmWhip:f.fmWhip, iss:f.iss, emPkg:f.emPkg, passShare:f.passShare, passApplied:f.passApplied, budgetNews:f.budgetNews, budgetSub:f.budgetSub, pmAct:f.pmAct, seed:f.seed, pol:f.pol, pm:f.pm}, f.x||{}); g.pend={...(g.pend||{}), fiscal:(f.pend||{}).fiscal||null}; if (g.mand && f.mandF) g.mand.fiscal=f.mandF; }
+function mTake(g, f){ Object.assign(g, {fmRaw:f.fmRaw||null, fiscalMove:f.fiscalMove, fmProp:f.prop, choice:f.choice, whip:f.whip, fmWhip:f.fmWhip, iss:f.iss, emPkg:f.emPkg, passShare:f.passShare, passApplied:f.passApplied, budgetNews:f.budgetNews, budgetSub:f.budgetSub, pmAct:f.pmAct, seed:f.seed, pol:f.pol, pm:f.pm}, f.x||{}); g.pend={...(g.pend||{}), fiscal:(f.pend||{}).fiscal||null}; if (g.mand && f.mandF) g.mand.fiscal=f.mandF; }
 const pubBudget = g => (P().isBudget() || g.emPkg) ? JSON.stringify({fiscalMove:g.fiscalMove, budgetNews:g.budgetNews, emPkg:!!g.emPkg, passShare:g.passShare??null, jprop:g.jprop||''}) : '';
 function mApply(){
   const g=G(); if (!g || !g.multi || !['front','wait'].includes(g.phase)) return false;
@@ -343,7 +343,7 @@ async function mResolve(cb){
       if (g.pm && g.pm.votePending){ g.fmWhip = w(bal.pm&&bal.pm.fmv) || g.fmWhip || 'for'; }
       if (P().rotOn && g.multi.n>=3){ g.rotIn = {}; for (const [r,b] of Object.entries(bal)) if (b.rot) g.rotIn[r]=b.rot; }
       g.ballots = Object.fromEntries(Object.entries(bal).map(([r,b])=>[r,{cbv:b.cbv||null, fmv:b.fmv||null}])); } } catch(e){ console.warn(e); }
-  Object.assign(g, {oppAction:o.oppAction||null, oppBloc:o.oppBloc||null, oppWhip:o.oppWhip||g.oppWhip||null, oppQs:o.oppQs||null}, cb.x||{});
+  Object.assign(g, {oppAction:o.oppAction||null, oppBloc:o.oppBloc||null, oppWhip:o.oppWhip||g.oppWhip||null, oppQs:o.oppQs||null, oppExtra:o.oppExtra||null, oppLeak:o.oppLeak||null, oppFili:!!o.oppFili}, cb.x||{});
   g.pend={...g.pend, cb:cb.pend}; g.lolr=cb.lolr; g.qe=cb.qe; g.breakPeg=!!cb.breakPeg;
   if (g.mand && cb.mandC) g.mand.cb=cb.mandC;
   P().resolve({...g.fiscalMove, i:cb.i});
