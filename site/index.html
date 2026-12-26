@@ -257,6 +257,53 @@ details.more summary{cursor:pointer;font-size:22px;margin:8px 0}
 .vs-board button{font:24px 'VT',monospace;background:#9b1d26;color:#f8e8d0;border:2px solid #f0b0a0;min-height:46px;padding:0 20px;cursor:pointer}
 .votereveal div{display:flex;justify-content:space-between;font-size:22px;border-bottom:1px solid #3a332a;padding:4px 0}
 body[data-mode=paper] .votestep{margin:-14px}
+
+/* ===== I5: menus ===== */
+.fullscene{position:fixed;inset:0;overflow:hidden;background:#0c0a08;z-index:1}
+.title.menuscene.fullscene{max-width:none;padding:0;margin:0}
+.dwrap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max(100vw,177.78vh);height:max(56.25vw,100vh)}.dwrap canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+.doors .d1{left:26.04%;top:18.9%;width:16.67%;height:38.5%}.doors .d2{left:57.29%;top:18.9%;width:16.67%;height:38.5%}
+.fullscene .menuart{position:absolute!important;left:50%;top:50%;transform:translate(-50%,-50%);width:max(100vw,177.78vh)!important;height:max(56.25vw,100vh)!important;margin:0!important;border-radius:0!important;box-shadow:none!important}
+.fullscene .menuart canvas{width:100%;height:100%;image-rendering:pixelated}
+.plaque{position:fixed;left:14px;bottom:14px;z-index:5;display:flex;gap:6px;flex-wrap:wrap;background:#c9a24a;border:3px solid #7a5a24;padding:6px;box-shadow:4px 4px 0 rgba(0,0,0,.5)}
+.plaque button{font:20px 'VT',monospace;background:#e8cf8a;color:#3a2c14;border:2px solid #7a5a24;min-height:38px;padding:0 12px;cursor:pointer}
+.plaque button:hover,.plaque button:focus-visible{background:#fff2c8}
+.fullscene .hint{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);color:#f0d48a;font:22px 'VT',monospace;text-shadow:2px 2px 0 #000;margin:0;z-index:4;pointer-events:none}
+.doors .door{position:absolute;z-index:3;background:transparent;border:0;cursor:pointer;outline-offset:-4px}
+.doors .door span{position:absolute;left:0;right:0;bottom:-34px;text-align:center;font:20px 'VT',monospace;color:#f0d48a;text-shadow:2px 2px 0 #000;opacity:0;transition:opacity .15s}
+.doors .door:hover span,.doors .door:focus-visible span{opacity:1}.doors .door:hover,.doors .door:focus-visible{outline:4px solid #ffe08a;background:rgba(255,224,138,.12)}
+.backlink{position:fixed;left:14px;bottom:14px;z-index:5;font:20px 'VT',monospace;background:#1c1713;color:#efe4cc;border:2px solid #c9b48a;min-height:40px;padding:0 12px;cursor:pointer}
+.codeplate{display:inline-block;background:#d6b45c;border:4px solid #7a5a24;box-shadow:inset 0 0 0 4px #c9a24a,6px 6px 0 rgba(0,0,0,.45);padding:10px 18px;text-align:center;margin:6px 0 10px}
+.codeplate small{font:400 12px 'Silkscreen',monospace;color:#3a2c14}
+.codeplate .code{font:400 44px/1.1 'Silkscreen',monospace;letter-spacing:.12em;color:#1d1a16;margin:6px 0;transition:transform .15s;display:inline-block}
+.codeplate .code:hover,.codeplate .code:focus{transform:scale(1.5);background:#f6efdc;outline:3px solid #7a5a24}
+.codeplate button{font:20px 'VT',monospace;display:block;margin:4px auto 0}
+/* setup: a typed government form */
+.menu.sheet{max-width:640px;margin:20px auto;background:#ece5d0;color:#26231f;padding:0 24px 24px;box-shadow:8px 8px 0 rgba(0,0,0,.5);font-family:'VT',monospace;font-size:21px;color-scheme:light;background-image:radial-gradient(rgba(120,100,60,.08) 1px,transparent 1px);background-size:5px 5px}
+.menu.sheet h2{margin:0 -24px 14px;background:#26231f;color:#ece5d0;font:400 28px 'VT',monospace;padding:10px 24px}
+.menu.sheet h2::before{content:'FORM 11-B · ';color:#c9b48a}
+.menu.sheet .back{color:#26231f}
+.menu.sheet p b{font-weight:400;color:#5a554b;text-transform:uppercase;font-size:18px}
+.menu.sheet .seg{display:flex;gap:6px 14px;flex-wrap:wrap;border-bottom:2px solid #c9c0a8;padding-bottom:8px}
+.menu.sheet .seg label{font:21px 'VT',monospace;background:transparent;border:2px solid #26231f;color:#26231f;padding:2px 10px;border-radius:0;cursor:pointer}
+.menu.sheet .seg label:has(input:checked){background:#26231f;color:#ece5d0}
+.menu.sheet .seg label:has(input:checked)::before{content:'✓ '}
+.menu.sheet #m-start{font:400 24px 'Silkscreen',monospace;background:transparent;color:#a8232b;border:5px solid #a8232b;padding:10px 22px;transform:rotate(-4deg);margin-top:18px;cursor:pointer;text-transform:uppercase}
+.menu.sheet #m-start:hover{background:#a8232b;color:#ece5d0}
+.lobbypanel{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:5;width:min(720px,calc(100vw - 24px));background:rgba(28,23,19,.92);border:3px solid #c9b48a;color:#efe4cc;padding:12px 18px;font-family:'VT',monospace;font-size:21px;box-shadow:6px 6px 0 rgba(0,0,0,.5)}
+.lobbypanel .lp-k{font:400 12px 'Silkscreen',monospace;color:#f0d48a}
+.lobbypanel h2{font:400 28px 'VT',monospace!important;margin:6px 0;color:#efe4cc}.lobbypanel p,.lobbypanel article{font-family:'VT',monospace!important;font-size:21px}.codeplate small{display:block}
+.lp-seats{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.lp-seats span{background:#efe7d2;color:#26231f;padding:2px 10px}.lp-seats span.empty{background:transparent;border:2px dashed #9a9284;color:#9a9284}
+.lobbypanel button{font:21px 'VT',monospace;min-height:40px}
+.lobbypanel .note{color:#b3a68c}
+/* phone gate */
+.phonegate{position:fixed;inset:0;z-index:99;background:#1c1713;color:#e9dcc0;display:grid;place-items:center;text-align:center;padding:24px;font-family:'VT',monospace;font-size:24px}
+.phonegate h2{font:400 18px 'Silkscreen',monospace;color:#f0d48a}
+.phonegate button{font:22px 'VT',monospace;margin:6px;min-height:44px;padding:0 16px}
+/* walk-through: a short camera move between rooms */
+@keyframes walkin{from{transform:scale(1.12);filter:brightness(.4)}to{transform:none;filter:none}}
+body.walk #app>section{animation:walkin .45s ease-out}
+html.fastx body.walk #app>section{animation:none}
 .code{font:700 44px "IBM Plex Mono",monospace;letter-spacing:.15em;margin:8px 0}
 .timer{font-variant-numeric:tabular-nums}.timer.low{color:var(--hot);font-weight:700}
 .notice{display:block;width:100%;background:#e8a33d;color:#111;padding:6px 10px;border-radius:4px;font-weight:600}
@@ -3340,7 +3387,7 @@ function drawerHtml(){
   const sw=(id,label,a,b,on)=>`<div class="dsw"><b>${label}</b><button class="dtog ${on?'on':''}" id="${id}" role="switch" aria-checked="${on}"><i></i></button><span>${on?b:a}</span></div>`;
   return `<div class="drawer" id="drawer" role="dialog" aria-label="Settings drawer"><div class="dinner">
     <details class="gloss"><summary>Glossary</summary><dl>${GLOSSARY.map(([t,d])=>`<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl></details>
-    <div class="dcol">${sw('d-plain','Language','Economist talk','Plain talk',plainTalk())}${sw('d-sound','Sound','Off','On',SND.on())}${sw('d-lamp','Desk lamp','Off','On',lamp)}${(window.NET&&NET.fullscreenOK?'':'')}<div class="dsw"><b>Screen</b><button class="alt2" id="d-fs">Full screen</button></div>${G.E&&!['setup','end'].includes(G.phase)?`<div class="dgame">${G.endless?'<button id="d-end">End the run</button>':''}<button class="alt2" id="d-menu">Back to the menu</button></div>`:''}</div>
+    <div class="dcol">${sw('d-plain','Language','Economist talk','Plain talk',plainTalk())}${sw('d-sound','Sound','Off','On',SND.on())}${sw('d-lamp','Desk lamp','Off','On',lamp)}${(window.NET&&NET.fullscreenOK?'':'')}<div class="dsw"><b>Screen</b><button class="alt2" id="d-fs">Full screen</button></div><div class="dsw"><b>Transitions</b><button class="alt2" id="d-fastx">${(()=>{ try { return localStorage.getItem('bp_fastx')==='1'?'Fast':'Walk-through'; } catch(e){ return 'Walk-through'; } })()}</button></div>${G.E&&!['setup','end'].includes(G.phase)?`<div class="dgame">${G.endless?'<button id="d-end">End the run</button>':''}<button class="alt2" id="d-menu">Back to the menu</button></div>`:''}</div>
     <div class="dcol"><b>Your mug</b><div class="dmugs">${Object.entries(MUG_COLORS).map(([k,c])=>`<button class="dmug ${k===mp.color?'on':''}" data-mug="${k}" aria-label="${k} mug" style="--m:${c}"></button>`).join('')}</div>
       <label>Mug text<select id="d-mugtxt"><option value="">Plain</option>${un.map(a=>`<option ${a.mug===mp.text?'selected':''}>${esc(a.mug)}</option>`).join('')}</select></label>
       <label>Nameplate<input id="d-name" maxlength="16" value="${esc(nameOverride())}" placeholder="Your sign-in name"></label>
@@ -3354,6 +3401,7 @@ function openDrawer(){
   on('d-plain', ()=>{ set('bp_plaintalk', plainTalk()?'0':'1'); refresh(); });
   on('d-sound', ()=>{ SND.toggle(); refresh(); });
   on('d-lamp', ()=>{ const cur=document.documentElement.dataset.theme||'light'; set('bp_lamp', cur==='dark'?'light':'dark'); applyLamp(); refresh(); });
+  on('d-fastx', ()=>{ const f=(()=>{ try { return localStorage.getItem('bp_fastx')==='1'; } catch(e){ return false; } })(); set('bp_fastx', f?'0':'1'); document.documentElement.classList.toggle('fastx', !f); refresh(); });
   on('d-fs', ()=>{ try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch(e){} });
   const arm=(id,go)=>on(id, ()=>{ const b=document.getElementById(id); if (!b.dataset.arm){ b.dataset.arm='1'; b.dataset.t=b.textContent; b.textContent='Click again to confirm'; setTimeout(()=>{ if(b.isConnected){ delete b.dataset.arm; b.textContent=b.dataset.t; } },4000); return; } closeDrawer(); go(); });
   arm('d-end', ()=>{ if (NETON()) return NET.endRun(); endPlay(); });

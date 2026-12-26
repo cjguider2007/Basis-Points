@@ -619,16 +619,23 @@ function ensureFonts(){ if (fontsReady || !document.fonts) return; document.font
 function eraRec(){ try { return JSON.parse(localStorage.getItem('bp_eras')||'{}'); } catch(e){ return {}; } }
 const unsealAll = () => { try { return localStorage.getItem('bp_unseal')==='1'; } catch(e){ return false; } };
 function todayKey(){ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
-function dailyInfo(){ const k=todayKey(); let h=0; for (const ch of k) h=(h*31+ch.charCodeAt(0))>>>0; const prof=['emerging','mid','large'][h%3]; return {key:k, seed:(h%2147483646)+1, profile:prof, name:PROFILE_NAME[prof].split(' (')[0]}; }
+function dailyInfo(){ const k=todayKey(); let h=0; for (const ch of k) h=(h*31+ch.charCodeAt(0))>>>0; const prof=['emerging','mid','large'][h%3], O=P().SCEN_ORDER, sc=O[h%O.length]; return {key:k, seed:(h%2147483646)+1, profile:prof, scen:sc, name:P().SCEN[sc].title}; }
 function startDaily(){ const d=dailyInfo(); nav.ctx='single'; nav.kind='standard';
   solo=true; local=false; endReady=false; saved=false; notice=''; const BP=P(), r=nav.role||'fiscal', md=r==='fiscal'?'soloF':'soloC';
-  setG({seed:d.seed}); const g=BP.setupGame({mode:md, profile:d.profile, diff:'normal', kind:'standard', seed:d.seed}); g.soloId=randomId(); g.daily=d.key;
+  setG({seed:d.seed}); const g=BP.setupGame({mode:md, profile:d.profile, diff:'normal', kind:'scen:'+d.scen, seed:d.seed}); g.soloId=randomId(); g.daily=d.key; g.len=4;
   g.agenda={fiscal:BP.AGENDAS.fiscal[d.seed%BP.AGENDAS.fiscal.length].id, cb:BP.AGENDAS.cb[d.seed%BP.AGENDAS.cb.length].id};
-  g.news[0].s += ` Daily challenge for ${d.key}: everyone plays the same economy and the same shocks today.`; g.phase = md==='soloC'?'agenda-cb':'agenda-fiscal'; render(); }
+  g.news[0].s += ` Daily crisis sprint for ${d.key}: four quarters to steady the economy. Everyone plays the same crisis today.`; g.phase = md==='soloC'?'agenda-cb':'agenda-fiscal'; render(); }
 function tickerRows(){ const l=board.normal; if (!l){ loadBoard('normal'); return null; } return l.slice(0,4).map((e,i)=>[String(i+1), String(e.name||'?').toUpperCase().slice(0,12), String(e.quarters)+' Q']); }
 
 /* ---------- views ---------- */
-function go(screen){ lobbyMsg = screen==='m-join'||screen==='m-setup' ? lobbyMsg : ''; setG({phase:screen}); render(); if (screen==='m-record') loadRecord(); if (screen==='m-board' || screen==='m-title') loadBoard(screen==='m-board'?boardDiff:'normal'); }
+function go(screen){ lobbyMsg = screen==='m-join'||screen==='m-setup' ? lobbyMsg : ''; setG({phase:screen}); walk(); render(); if (screen==='m-record') loadRecord(); if (screen==='m-board' || screen==='m-title') loadBoard(screen==='m-board'?boardDiff:'normal'); }
+function walk(){ try { if (localStorage.getItem('bp_fastx')==='1') document.documentElement.classList.add('fastx'); } catch(e){} document.body.classList.remove('walk'); void document.body.offsetWidth; document.body.classList.add('walk'); clearTimeout(walk.t); walk.t=setTimeout(()=>document.body.classList.remove('walk'),520); }
+addEventListener('pointerdown', ()=>document.body.classList.remove('walk'), true);
+function phoneGate(){ try { if (sessionStorage.getItem('bp_anyway')) return; } catch(e){} if (!(innerWidth<700 && matchMedia('(pointer:coarse)').matches)) return;
+  const d=document.createElement('div'); d.className='phonegate'; d.innerHTML=`<div><h2>BASIS POINTS</h2><p>Best played on a computer.<br>Open this link on a laptop or desktop.</p><p><button id="pg-copy">Copy link</button> <button id="pg-any" class="alt2">Play anyway</button></p><p id="pg-n"></p></div>`; document.body.appendChild(d);
+  d.querySelector('#pg-copy').onclick=async()=>{ try { await navigator.clipboard.writeText(location.origin+location.pathname); d.querySelector('#pg-n').textContent='Link copied.'; } catch(e){ d.querySelector('#pg-n').textContent=location.origin+location.pathname; } };
+  d.querySelector('#pg-any').onclick=()=>{ try { sessionStorage.setItem('bp_anyway','1'); } catch(e){} d.remove(); }; }
+setTimeout(phoneGate, 0);
 function needSignIn(reason, then){ if (me) return then(); pendingAfterSignIn=then; signReason=reason; go('m-signin'); }
 const back = to => `<button class="back" data-go="${to}">← Back</button>`;
 const card = (id, title, text, extra='', cls='') => `<button class="choice-card ${cls}" ${id}><b>${esc(title)}</b><span>${text}</span>${extra}</button>`;
@@ -636,12 +643,10 @@ function vTitle(){
   const st=P().achState?Object.keys(P().achState()).length:0, d=dailyInfo(), rows=tickerRows();
   let lastBad=false; try { lastBad=localStorage.getItem('bp_last_tier')==='bad'; } catch(e){}
   const art=menuArt('title',{lit:Math.min(.95,.25+st*.03), rain:lastBad, daily:d.name.split(' ').pop().toUpperCase().slice(0,10), board:rows||[['','NO RUNS YET','']], boardTitle:'ENDLESS · TOP RUNS'},
-    {ministry:{attr:'data-go="m-play" data-role="fiscal"',label:'MINISTRY OF FINANCE · PLAY THE BUDGET'}, bank:{attr:'data-go="m-play" data-role="cb"',label:'CENTRAL BANK · SET THE RATES'}, records:{attr:'data-go="m-record"',label:'RECORDS OFFICE · YOUR CAREER'}, news:{attr:'data-act="daily"',label:`NEWSSTAND · DAILY CHALLENGE ${d.key}`}, ticker:{attr:'data-go="m-board"',label:'LEADERBOARD'}});
-  return `<section class="title menuscene">${art}
-    <p class="titlebtns"><button class="play" id="m-play">Play</button>${offlineSaved()?' <button class="ghostbtn" id="m-resume">Continue your game</button>':''} <button class="ghostbtn" data-act="daily">Daily challenge</button></p>
-    <div class="small">${me ? `<button class="ghostbtn" id="o-signout">Sign out (${esc(me.name)})</button>` : `<button class="ghostbtn" id="m-signin">Sign in to save stats</button>`}
-      <button class="ghostbtn" data-go="m-record">Records office</button><button class="ghostbtn" data-go="m-howto">How to play</button><button class="ghostbtn" data-act="drawer">Settings</button></div>
-    <p class="note menufallback">Tap a button above; the square's buildings are clickable on larger screens.</p></section>`;
+    {ministry:{attr:'data-go="m-play"',label:'MINISTRY OF FINANCE · PLAY: SOLO OR CABINET MEETING'}, bank:{attr:'data-go="m-join"',label:'CENTRAL BANK · JOIN A GAME WITH A CODE'}, records:{attr:'data-go="m-record"',label:'RECORDS OFFICE · YOUR CAREER'}, news:{attr:'data-act="daily"',label:`NEWSSTAND · DAILY CHALLENGE ${d.key}`}, ticker:{attr:'data-go="m-board"',label:'LEADERBOARD'}});
+  return `<section class="title menuscene fullscene">${art}
+    <nav class="plaque">${offlineSaved()?'<button id="m-resume">Continue your game</button>':''}${me ? `<button id="o-signout">Sign out (${esc(me.name)})</button>` : `<button id="m-signin">Sign in to save stats</button>`}<button data-go="m-howto">How to play</button><button id="m-play" hidden>Play</button></nav>
+    <p class="hint">Click a building</p></section>`;
 }
 function vBoard(){
   const row=(e,i)=>`<li><span class="flap">${String(i+1).padStart(2,' ')}</span><span class="flap name">${esc(String(e.name||'?').toUpperCase().slice(0,14))}</span><span class="flap">${e.quarters} Q</span><span class="flap">AVG ${P().f1(e.avg)}</span></li>`;
@@ -657,11 +662,22 @@ function vHowto(){
     <p>Switch between Decide, Charts, Data and Report with the tabs or by swiping. Your forecast and the lock-in button stay at the bottom.</p></section>`;
 }
 function vPlay(){
-  return `<section class="menu">${back('m-title')}<h2>How do you want to play?</h2><div class="choices">
-    ${card('data-pick="single"','Single player','Take one desk. The AI runs the other.')}
-    ${card('data-go="m-multi"','Multiplayer','Online with a friend anywhere, or two players passing one device.')}
-  </div></section>`;
+  return `<section class="doors fullscene"><div class="dwrap"><canvas id="doorsart" width="960" height="540" aria-hidden="true"></canvas>
+    <button class="door d1" data-pick="single" aria-label="Solo: you against the AI cabinet"><span>SOLO · VS THE AI</span></button>
+    <button class="door d2" data-go="m-multi" aria-label="Cabinet meeting: 2 to 4 players online"><span>CABINET MEETING · ONLINE</span></button></div>
+    <button class="backlink" data-go="m-title">← Back to the square</button></section>`;
 }
+function drawDoors(cv){ const g=cv.getContext('2d'), R=(x,y,w,h,c)=>{ g.fillStyle=c; g.fillRect(Math.round(x/2)*2,Math.round(y/2)*2,Math.max(2,Math.round(w/2)*2),Math.max(2,Math.round(h/2)*2)); }, W=960, H=540, VX=480, VY=250;
+  for(let y=0;y<H;y+=2){ g.fillStyle=y<VY?'#2a2024':'#1a1410'; g.fillRect(0,y,W,2); }
+  for(let y=310;y<H;y+=2){ const t=(y-VY)/(H-VY); for(let x=0;x<W;x+=2){ const u=(x-VX)/t; const pl=Math.floor(u/48); g.fillStyle=(Math.abs(u%48)<2)?'#1a100a':(pl&1)?'#3a2416':'#33200f'; g.fillRect(x,y,2,2); } }
+  for(const dx of [330,630]) for(let y=310;y<H;y+=2){ const t=(y-310)/(H-310), half=40+t*90, cx=dx+(dx-VX)*t*1.4; R(cx-half,y,half*2,2,'#6a1a1e'); R(cx-half+4,y,half*2-8,2,'#7a2026'); }
+  R(170,60,620,250,'#4a3438'); for(let x=170;x<790;x+=14) R(x,60,2,250,'#523a3e'); R(170,282,620,28,'#2a1c14'); R(170,280,620,4,'#8a6a4c');
+  for(let y=0;y<H;y+=2){ let xl = y<60 ? 170-(60-y)*.9 : y>310 ? 170-(y-310)*.75 : 170; xl=Math.max(0,xl); g.fillStyle='#3a2a2e'; g.fillRect(0,y,Math.round(xl/2)*2,2); g.fillStyle='#34262a'; g.fillRect(W-Math.round(xl/2)*2,y,Math.round(xl/2)*2,2); }
+  const door=x=>{ R(x-6,96,172,214,'#1e140e'); R(x,102,160,208,'#5a3520'); R(x+14,116,132,84,'#cfc9b4'); R(x+14,116,132,4,'#8a8476'); R(x+14,214,132,80,'#4a2c1a'); R(x+128,226,12,12,'#d6b45c'); };
+  door(250); door(550); for (const x of [210,480,750]){ R(x-8,70,16,22,'#c9a24a'); g.fillStyle='rgba(255,220,150,.12)'; g.beginPath(); g.ellipse(x,84,60,40,0,0,7); g.fill(); }
+  g.font='16px "Silkscreen"'; g.textAlign='center'; g.fillStyle='#26231f'; g.fillText('SOLO',330,150); g.font='12px "Silkscreen"'; g.fillText('CABINET',630,144); g.fillText('MEETING',630,160);
+  g.font='16px "VT"'; g.fillStyle='#3a3630'; g.fillText('vs the AI cabinet',330,184); g.fillText('2-4 players online',630,184); }
+
 function vMulti(){
   return `<section class="menu">${back('m-play')}<h2>Multiplayer</h2><div class="choices">
     ${card('data-pick="host"','Host an online game','Pick the mode and settings, then send your friend a code.','<em>Google sign-in</em>')}
@@ -759,9 +775,11 @@ function vWaitJoin(){
   const order = np<=2 ? [null,'cb',null,'fiscal'] : np===3 ? ['pm','cb',null,'fm'] : ['pm','cb','opp','fm'];
   const seats=order.map(r=>r?{name:byRole[r]||byRole[r==='fm'?'fiscal':r]||null, title:T[r], mug:['red','navy','green','mustard'][order.indexOf(r)]}:null);
   const era = d.kind&&d.kind.startsWith('scen:') ? (P().SCEN[d.kind.slice(5)]||{}).title||'STANDARD' : (d.kind||'standard').toUpperCase();
-  const art=menuArt('lobby',{code:d.code, seats, era:String(era).toUpperCase().slice(0,10), diff:String(d.diff||'normal').toUpperCase(), len:(d.len||12)+' QTRS', status:d.uids.length<np?'Waiting for players':'Everyone is here'}, {});
-  return `<section class="paper"><div class="mast"><span>Cabinet room</span><h1>Basis Points</h1><span>${esc(PROFILE_NAME[d.profile])} · ${d.diff}</span></div>${art}
-  <div class="front one"><article class="lead">${d.uids.length<(d.np||2)?`<h2>Send ${(d.np||2)>2?'your friends':'your friend'} this code</h2><p class="code">${d.code}</p>
+  const art=menuArt('lobby',{nocap:true, code:d.code, seats, era:String(era).toUpperCase().slice(0,10), diff:String(d.diff||'normal').toUpperCase(), len:(d.len||12)+' QTRS', status:''}, {});
+  return `<section class="lobbyscene fullscene">${art}
+  <div class="lobbypanel"><small class="lp-k">CABINET ROOM · ${esc(PROFILE_NAME[d.profile])} · ${esc(d.diff)} · ${d.len?d.len+' quarters':''} · ${d.clock===0?'no clock':Math.round((d.clock||TURN_MS)/60000)+'-min clock'}</small>
+  <div class="lp-seats">${d.uids.map(u=>`<span>${esc(d.names[u]||'Player')} · ${esc(ROLE_NAME[d.roles[u]]||'')}</span>`).join('')}${Array.from({length:Math.max(0,(d.np||2)-d.uids.length)},()=>'<span class="empty">empty chair</span>').join('')}</div>
+  <article class="lead">${d.uids.length<(d.np||2)?`<h2>Send ${(d.np||2)>2?'your friends':'your friend'} this code</h2><div class="codeplate"><small>ROOM CODE</small><p class="code" tabindex="0" title="${d.code}">${d.code}</p><button id="o-copycode" class="alt2">Copy code</button></div>
     <p>You play the <b>${ROLE_NAME[d.roles[me.uid]]}</b>. ${(d.np||2)>2?`Players: ${d.uids.length} of ${d.np}.`:''} Or send the link: <span class="note">${esc(link)}</span></p>
     <p><button id="o-share">Share invite</button> <button class="alt2" id="o-cancel">Cancel game</button></p><p class="note" id="o-copied"></p>`
     : '<h2>Everyone is here. Setting up the economy…</h2>'}</article></div></section>`;
@@ -860,6 +878,8 @@ const NET = window.NET = {
     on('o-ext-yes', ()=>voteExtend(true)); on('o-ext-no', ()=>voteExtend(false));
     for (const b of document.querySelectorAll('[data-board]')) b.onclick=()=>{ boardDiff=b.dataset.board; render(); };
     { const g=G(); if (g && !solo && !local && gid && ['fiscal','cb','mdesk'].includes(g.phase)){ watchDrafts(); paintLive(); } }
+    on('o-copycode', async()=>{ try { await navigator.clipboard.writeText(gdoc.code); const n=$('#o-copied'); if (n) n.textContent='Code copied.'; } catch(e){ const n=$('#o-copied'); if (n) n.textContent='Copy blocked: the code is '+gdoc.code; } });
+    { const dc=document.getElementById('doorsart'); if (dc){ const paint=()=>drawDoors(dc); paint(); document.fonts && document.fonts.ready.then(paint); } }
     on('o-quit', ()=>{ toLobby(); });
     on('o-opencb', ()=>{ const g=G(); g.phase='cb'; watchDrafts(); render(); });
     on('o-castvote', castVote); on('o-tovote', ()=>{ const g=G(); g.phase='mvote'; render(); });
