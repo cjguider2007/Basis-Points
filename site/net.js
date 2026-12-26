@@ -235,13 +235,14 @@ async function onGame(d){
     applyLock();
     return render();
   }
+  if (d.status==='ended' && G() && G().phase==='end'){ if (d.epi!==lastEpi){ lastEpi=d.epi; render(); } return; }
   if (G() && G().phase==='extend'){ if (gdoc.uids.every(u=>gdoc[`ext_${u}`]!=null)) decideExtend(false); return render(); }
   if (applyLock()) render();
   else if (isMG() && G() && G().phase==='mvote'){ const g=G(), pl=g.multi.players.filter(p=>p.uid); if (pl.every(p=>gdoc[`voted_${g.qn}_${p.uid}`])) fetchReveal(); render(); }
   else if (isMG() && G() && G().multi && ['front','wait'].includes(G().phase)){ const sg=mStage(G(),gdoc).stage; if (sg!==lastStage){ lastStage=sg; render(); } else updTimer(); }
   else updTimer();
 }
-let lastStage=null;
+let lastStage=null, lastEpi=undefined;
 async function rejoinPhase(g){
   let seen=false; try { seen = localStorage.getItem('bp_seen_'+gid)==='1'; } catch(e){}
   if (isMG()){ if (g.qn===1 && !seen) return 'm-myagenda'; if (mMyLocked(g)) return 'wait'; return g.phase; }
@@ -754,7 +755,8 @@ function vRecord(){
   const achList=`<details><summary>All achievements (${un.length} of ${A.length})</summary><ul class="achl">${A.map(a=>`<li class="${ach[a.id]?'got':''}"><b>${esc(a.mug)}</b> · ${esc(a.name)}${ach[a.id]?` · ${esc(ach[a.id])}`:''}</li>`).join('')}</ul></details>`;
   const st = stats ? `<p>Played <b>${stats.played}</b> · won <b>${stats.wins}</b> (${stats.played?Math.round(stats.wins/stats.played*100):0}%) · best score <b>${stats.best==null?'–':BP.f1(stats.best)}</b>${stats.bestEndless?` · best endless run <b>${stats.bestEndless}</b> quarters`:''}</p>` : (me?'<p class="note">No finished games yet.</p>':'<p class="note">Sign in from the title screen to keep stats and replays across devices. Mugs and era stamps on this device are shown above.</p>');
   const hist = (history||[]).slice(0,12).map((h,k)=>`<li>${new Date(h.at).toLocaleDateString()} · ${ROLE_NAME[h.role]} vs ${esc(h.vs||'?')} · ${esc(h.tier)} · ${h.endless?'':h.won?'<b>won</b>':'lost'} <button class="ghostbtn sm" data-replay="${k}">Replay</button></li>`).join('');
-  return `<section class="menu menuscene">${back('m-title')}<h2>Records office</h2>${art}${achList}${st}${hist?`<h3>Report cards</h3><ul class="hist">${hist}</ul>`:''}
+  const loc=(()=>{ try { return JSON.parse(localStorage.getItem('bp_history')||'[]'); } catch(e){ return []; } })().slice(0,12).map(h=>`<li>${new Date(h.at).toLocaleDateString()} · ${esc(h.kind)} · ${esc(h.country)} · Q${h.q} · ${esc(h.tier)} · ${h.total}</li>`).join('');
+  return `<section class="menu menuscene">${back('m-title')}<h2>Records office</h2>${art}${achList}${st}${hist?`<h3>Report cards</h3><ul class="hist">${hist}</ul>`:''}${loc?`<h3>Game history on this computer</h3><ul class="hist">${loc}</ul>`:''}
     <p><button class="ghostbtn" data-go="m-board">Leaderboard</button></p>
     ${me?`<details><summary>Delete my stats and account</summary><p class="note">Removes your saved results, replays, leaderboard entries and sign-in. This can't be undone.</p><button class="alt2" id="o-delete">Delete everything</button></details>`:''}</section>`;
 }
@@ -838,7 +840,7 @@ const NET = window.NET = {
   _dbg(){ return {gdoc, localVer, role:role(), phase:G()&&G().phase, qn:G()&&G().qn}; },
   myName(){ return me && me.name ? me.name : ''; },
   achSync(st){ if (!me) return; let mug={}; try { mug=JSON.parse(localStorage.getItem('bp_mug')||'{}'); } catch(e){} B.setAch(me.uid, {ach:st, mug}).catch(()=>{}); },
-  endRun(){ return endRun(); }, draftChanged, liveDraft, readyList, vetoBlocks, clockSecs:()=>Math.round(QMS()/1000), paintLive,
+  endRun(){ return endRun(); }, epiIdx:()=>gdoc&&gdoc.epi||0, isHost:()=>!!(gdoc&&me&&gdoc.hostUid===me.uid), setEpi:v=>{ if (gdoc&&me&&gdoc.hostUid===me.uid) B.updateGame(gid,{epi:v}).catch(()=>{}); }, draftChanged, liveDraft, readyList, vetoBlocks, clockSecs:()=>Math.round(QMS()/1000), paintLive,
   inbox(){ if (!gdoc || !me || solo || local) return []; return gdoc.uids.filter(u=>u!==me.uid).map(u=>({u, m:gdoc[`msg_${u}`]})).filter(x=>x.m && x.m.at>Date.now()-15*60000).map(x=>({from:gdoc.names[x.u]||'Player', text:`${x.m.k!=null?OFFERS[x.m.k]||'':''} ${x.m.t?'"'+x.m.t+'"':''}`.trim()})); },
   role, fiscalDone, cbDone, pmDone, fmDone, pmrDone, oppDone, pickFM:()=>{}, isMe:i=>{ const g=G(); return !!(g&&g.multi&&g.multi.players[i]&&me&&g.multi.players[i].uid===me.uid); }, frontStart(){ const g=G(), r=role(), st=mStage(g,gdoc); if (st.voteDue && !gdoc[`voted_${g.qn}_${me.uid}`]){ g.phase='mvote'; return render(); } if (!mMyLocked(g)){ g.seat=r; g.phase= r==='cb' ? 'cb' : 'mdesk'; watchDrafts(); render(); } }, seatDone(){}, chainNext, chainKey, boardBox:boardBoxF, extendBox:extendBoxF,
   live(){ return !!gid && !solo; },

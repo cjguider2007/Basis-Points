@@ -296,6 +296,38 @@ body[data-mode=paper] .votestep{margin:-14px}
 .lp-seats{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.lp-seats span{background:#efe7d2;color:#26231f;padding:2px 10px}.lp-seats span.empty{background:transparent;border:2px dashed #9a9284;color:#9a9284}
 .lobbypanel button{font:21px 'VT',monospace;min-height:40px}
 .lobbypanel .note{color:#b3a68c}
+.epilogue{display:grid;place-items:center;background:#0d0f0c}
+.reader{width:min(1000px,96vw);background:#3a3d36;border:8px solid #262822;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.6);font-family:'VT',monospace}
+.screen{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#0e140f;padding:14px;min-height:56vh;background-image:repeating-linear-gradient(0deg,rgba(150,190,150,.07) 0 2px,transparent 2px 4px)}
+.fpage{background:#c8d4c0;color:#16201a;padding:14px 16px;position:relative;min-height:100%}.fpage.empty{background:#1a221c}
+.fpage small{font:400 11px 'Silkscreen',monospace;color:#2e3e34;border-bottom:2px solid #1e2a22;display:block;padding-bottom:4px}
+.fpage h3{font:400 clamp(24px,2.6vw,34px)/1.05 'VT',monospace;margin:10px 0 4px;text-transform:uppercase}.fpage h3.sub{font-size:22px;text-transform:none}
+.fpage .fmv{font-size:19px;color:#2e3e34}
+.fstamp{display:inline-block;font:400 14px 'Silkscreen',monospace;font-style:normal;color:#7a1010;border:3px solid #7a1010;padding:2px 8px;margin:8px 8px 0 0;transform:rotate(-6deg)}
+.film{display:flex;gap:6px;margin:10px 0}.film i{flex:1;height:10px;background:#4a4e46}.film i.on{background:#c8d4c0}.film i.fin{flex:0 0 44px;font:400 10px 'Silkscreen',monospace;font-style:normal;color:#9aa89a;height:auto;text-align:center;background:none}
+.crank{display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:#c8d4c0;font-size:22px}.crank span{margin-right:auto}
+.crank button{font:22px 'VT',monospace;min-height:44px;padding:0 14px}
+/* election night board */
+.tvboard{display:grid;place-items:center;background:repeating-linear-gradient(0deg,#10141f 0 4px,#121726 4px 8px)}
+.tv{width:min(1000px,96vw);background:#0a0c12;border:10px solid #1a1d26;padding:0 0 16px;font-family:'VT',monospace;color:#e8ecf6}
+.tv .tvh{background:#a8232b;display:flex;justify-content:space-between;align-items:center;padding:10px 18px}.tv .tvh b{font:400 22px 'Silkscreen',monospace}.tv .tvh span{font-size:20px}
+.tv .tvb{padding:14px 18px}.seatbar2{display:flex;height:56px;background:#2a3050;position:relative;margin:10px 0 4px}.seatbar2 i{display:flex;align-items:center;font-style:normal;font-size:26px;padding:0 10px;white-space:nowrap}.seatbar2 .g{background:#9b1d26}.seatbar2 .o{background:#2a5aa0;justify-content:flex-end;margin-left:auto}
+.seatbar2::after{content:'';position:absolute;left:51%;top:-8px;bottom:-8px;width:4px;background:#f0d48a}
+.districts{display:grid;grid-template-columns:repeat(20,1fr);gap:4px;margin:14px 0}.districts i{aspect-ratio:1.3;background:#2a3050}.districts i.g{background:#9b1d26}.districts i.o{background:#2a5aa0}
+.tv .proj{background:#0e1224;color:#f0d48a;font-size:24px;text-align:center;padding:10px}
+.tv .go{text-align:center}.tv .go button{font:24px 'VT',monospace;min-height:46px;padding:0 20px}
+/* every remaining paper screen gets the broadsheet look */
+body[data-mode=paper] section.paper{max-width:1180px;margin:14px auto;padding:18px 26px;background:#efe7d2;color:#1d1a16;box-shadow:10px 10px 0 rgba(0,0,0,.5);background-image:radial-gradient(rgba(120,100,60,.09) 1px,transparent 1px);background-size:5px 5px;font-family:'VT',monospace;font-size:21px;color-scheme:light;--ink:#1d1a16;--mut:#5a554b;--paper:#efe7d2;--line:#b8ae94}
+body[data-mode=paper] section.paper .mast h1{font:400 clamp(22px,3vw,34px) 'Silkscreen',monospace;color:#1d1a16}
+body[data-mode=paper] section.paper h2,body[data-mode=paper] section.paper h3,body[data-mode=paper] section.paper h4{font-family:'VT',monospace;font-weight:400;color:#1d1a16}
+body[data-mode=paper] section.paper h2.tier{font-size:52px;color:#a8232b}
+body[data-mode=paper] section.paper p,body[data-mode=paper] section.paper li,body[data-mode=paper] section.paper small,body[data-mode=paper] section.paper span{color:#2a2620}
+body[data-mode=paper] section.paper .note{color:#5a554b}
+body[data-mode=paper] section.paper :is(p,li,span,b,td,th,div,small,label,summary,dd,dt){font-family:'VT',monospace}
+body[data-mode=paper] section.paper button{font-family:'VT',monospace;font-size:22px}
+body[data-mode=paper] section.paper .chart{background:#1c1713;border-radius:0}
+body[data-mode=paper] section.menu:not(.sheet){max-width:1000px;margin:14px auto;padding:18px 24px;background:#1f1a14;border:4px solid #5a4630;color:#efe4cc;font-family:'VT',monospace;font-size:21px}
+body[data-mode=paper] section.menu:not(.sheet) h2{font:400 26px 'Silkscreen',monospace;color:#f0d48a}
 /* phone gate */
 .phonegate{position:fixed;inset:0;z-index:99;background:#1c1713;color:#e9dcc0;display:grid;place-items:center;text-align:center;padding:24px;font-family:'VT',monospace;font-size:24px}
 .phonegate h2{font:400 18px 'Silkscreen',monospace;color:#f0d48a}
@@ -2982,6 +3014,7 @@ function resolve(m){
   (G.log=G.log||[]).push({q:qn, qe:G.qe||'hold', iss:G.iss||'bal', auction:!!fx.auction, card:G.card, choice:G.choice, prev:{tax:p.tax,base:p.base,inv:p.inv,i:p.i}, m:{tax:m.tax,base:m.base,inv:m.inv,i:m.i},
     emPkg:!!G.emPkg, lolr:!!G.lolr, acting, aiGov:!wasIn, opp:oppHuman?G.oppAction:null, oppBloc:G.oppBloc, whip:G.whip, made:made.map(x=>({...x})), broken:broken.map(x=>({...x})),
     out:{pi:r.pi,y:r.y,u:r.u,C:r.C,d:r.d}, approval:approvalOverall(pol), seats:pol.seats, news:news.map(n=>n.h)});
+  try { (G.archive=G.archive||[]).push({q:qn, h:news.filter(n=>!NICHE.test(n.h)).slice(0,3).map(n=>n.h), mv:(()=>{ const r=last(E), pp=E.h[E.h.length-2]||r; return [r.i-pp.i, (r.base+(r.tr||0)+r.inv)-(pp.base+(pp.tr||0)+pp.inv), r.tax-pp.tax]; })(), crisis:CARDS[G.card]&&CARDS[G.card].sev==='Crisis'?CARDS[G.card].name:null, vote:!!(pol.votes||[]).find(v=>v.q===qn), removed:!!(pol.votes||[]).find(v=>v.q===qn&&v.removed), elect:!!G.pendElect, rot:(G.rotLog||[]).length}); if (G.archive.length>40) G.archive.shift(); } catch(e){}
   G.news = news; G.qe='hold'; G.budgetNews=null; G.emPkg=false; G.lolr=false; G.whip=null; G.whipDraft=null; G.oppAction=null; G.oppExtra=null; G.oppLeak=null; G.oppFili=false; G.pmFast=null; G.pmEmerg=null; G.fmRaw=null; G.oppWhip=null; G.pmPlan=null; G.budgetShown=false; G.seat=null; G.passApplied=false; G.passShare=null; G.fmProp=null; G.pmAct=null; G.fmWhip=null; G.budgetSub=''; for (const k of FM_X.concat(CB_X)) G[k]=null; if (testimonyQ()) jointState().qs=null;
   if (elect) G.lastElection=elect;
   if (r.status!=='OK' || G.fmOut){ endPlay(); return; }
@@ -2997,7 +3030,9 @@ function addLater(qq, fx, to){ const t=G.later[qq]||(G.later[qq]={}); for (const
 function endPlay(){
   const E=G.E, played=E.h.length-2;
   if (last(E).status==='OK' && !G.endless) for (let g=0; g<8; g++){ const r=step(E, autopilotMove(E), {}); if (r.status!=='OK') break; }
-  G.played=played; G.phase='end'; if (G.chain) saveChain(); render();
+  G.played=played; G.phase='end'; if (G.chain) saveChain();
+  try { const t=totals(E,played), L=JSON.parse(localStorage.getItem('bp_history')||'[]'); L.unshift({at:Date.now(), kind:G.kind||'standard', mode:G.mode, q:played, tier:t.tier, total:Math.round(t.total*10)/10, country:country().short||''}); localStorage.setItem('bp_history', JSON.stringify(L.slice(0,25))); } catch(e){}
+  render();
 }
 
 /* ---------- charts ---------- */
@@ -3806,12 +3841,15 @@ function vOpp(){
 }
 function vElection(){
   const el=G.lastElection, res=el.res, x=G.pol.results[G.pol.results.length-1];
-  const govSeats=res.seats, msg = isMulti() ? (x.note || 'The government holds on. The cabinet stays.') : res.govWins ? `The ${esc(x.govParty)} stays in power. The prime minister and the finance minister carry on.` : `The ${esc(x.oppParty)} takes power. A new prime minister arrives with new priorities; the finance minister stays.`;
-  return `<section class="paper"><div class="mast"><span>Election night</span><h1>${paperTitle()}</h1><span>After Q${G.qn-1}</span></div>
-    <div class="front"><article class="lead"><small>Results</small><h2>${esc(G.news[0].h)}</h2><p>${msg}</p>
-      <div class="seatbar"><i style="width:${govSeats}%"></i><i style="width:${100-govSeats}%"></i></div><div class="seatkey"><span>${esc(x.govParty||'Government')}: ${govSeats} seats</span><span>${esc(x.oppParty||'Opposition')}: ${100-govSeats} seats</span></div></article>
-    <article class="event"><small>How the blocs voted</small>${pollBoxBefore()}</article></div>
-    <p class="go"><button id="go-el">On to Q${G.qn}</button></p></section>`;
+  const govSeats=res.seats, msg = isMulti() ? (x.note || 'The government holds on. The cabinet stays.') : res.govWins ? `The ${esc(x.govParty)} stays in power.` : `The ${esc(x.oppParty)} takes power. A new prime minister arrives with new priorities.`;
+  const order=Array.from({length:100},(_,k)=>k).sort((a,b)=>((a*37)%101)-((b*37)%101)), gs=new Set(order.slice(0,govSeats));
+  return `<section class="tvboard fullscene"><div class="tv"><div class="tvh"><b>ELECTION NIGHT · LIVE</b><span>${esc(country().short||country().name)} BROADCASTING</span></div>
+    <div class="tvb"><p style="text-align:center;font-size:28px;margin:4px 0">ALL 100 SEATS DECLARED</p>
+      <div class="seatbar2"><i class="g" style="width:${govSeats}%">${esc(x.govParty||'Government')} ${govSeats}</i><i class="o" style="width:${100-govSeats}%">${100-govSeats} ${esc(x.oppParty||'Opposition')}</i></div>
+      <p style="text-align:center;color:#f0d48a;margin:0">51 TO GOVERN</p>
+      <div class="districts">${Array.from({length:100},(_,k)=>`<i class="${gs.has(k)?'g':'o'}"></i>`).join('')}</div>
+      <p class="proj">${esc(G.news[0].h)}</p><p style="text-align:center;font-size:22px">${msg}</p></div>
+    <p class="go"><button id="go-el">The special edition: on to Q${G.qn}</button></p></div></section>`;
 }
 function pollBoxBefore(){
   const x=G.pol.results[G.pol.results.length-1];
@@ -3895,7 +3933,21 @@ function vAgenda(who){
     <p class="secret">${esc(a.t)}</p><p>${G.mode==='duo'?'':'Your AI partner plays the other desk. '}You win only if the country ends Muddled Through or better and your own goal is met. Keep this to yourself; it is revealed at the end.</p>
     <button id="go-ag">${NETON()?'Got it':who==='fiscal'&&G.mode==='duo'?'Got it. Pass to the Central Bank':'Got it. Start the game'}</button></section>`;
 }
+function epiFrames(){ const A=G.archive||[]; const F=[]; for (let i=0;i<A.length;i+=2) F.push(A.slice(i,i+2)); return F; }
+function epiIdx(){ if (window.NET && NET.live && NET.live() && NET.epiIdx) return NET.epiIdx(); return G.epi||0; }
+function filmPage(a){ if (!a) return '<div class="fpage empty"></div>'; const f=x=>(x>=0?'+':'')+x.toFixed(2);
+  const stamps=[a.crisis?'CRISIS':null, a.removed?'REMOVED':a.vote?'VOTE':null, a.elect?'ELECTION':null].filter(Boolean);
+  return `<div class="fpage"><small>${esc(String(country().paper||'The Bulletin'))} · Q${a.q}</small>${(a.h||[]).slice(0,2).map((h,k)=>`<h3 class="${k?'sub':''}">${esc(h)}</h3>`).join('')}
+    <p class="fmv">Rate ${f(a.mv[0])} · spending ${f(a.mv[1])} · taxes ${f(a.mv[2])}</p>${stamps.map(t=>`<i class="fstamp">${t}</i>`).join('')}</div>`; }
+function vEpilogue(){
+  const F=epiFrames(), i=epiIdx(), fr=F[i]||[], host = !(window.NET && NET.live && NET.live()) || (NET.isHost && NET.isHost());
+  return `<section class="epilogue fullscene"><div class="reader"><div class="screen">${filmPage(fr[0])}${filmPage(fr[1])}</div>
+    <div class="film">${F.map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('')}<i class="fin ${i>=F.length?'on':''}">FIN</i></div>
+    <div class="crank"><span>FRAME ${Math.min(i+1,F.length)} OF ${F.length}</span>${host?`<button id="epi-prev" ${i<1?'disabled':''}>◀</button><button id="epi-next">${i>=F.length-1?'Final edition ▶':'Turn the crank ▶'}</button><button class="alt2" id="epi-skip">Skip to the end</button>`:'<em>The host turns the crank</em>'}</div></div></section>`;
+}
+function epiGo(n){ const F=epiFrames(), v=Math.max(0,Math.min(F.length,n)); if (window.NET && NET.live && NET.live() && NET.setEpi) return NET.setEpi(v); G.epi=v; render(); }
 function vEnd(){
+  if (!G.endless && epiFrames().length>1 && epiIdx()<epiFrames().length && !G.fromStats) return vEpilogue();
   if (G.endless) return vEndEndless();
   if (isMulti()) return vEndMulti();
   const E=G.E, t=totals(E, G.played), P=E.P;
@@ -3984,6 +4036,7 @@ function bind(){
   on('go-mag', ()=>{ G.agendaShow=false; G.agendaIdx++; if (G.agendaIdx>=G.multi.n) G.phase='front'; render(); });
   on('go-int', ()=>{ G.phase = isMulti() ? 'magenda' : G.mode==='soloC'?'agenda-cb':'agenda-fiscal'; render(); });
   on('share-card', shareCard);
+  on('epi-next', ()=>epiGo(epiIdx()+1)); on('epi-prev', ()=>epiGo(epiIdx()-1)); on('epi-skip', ()=>epiGo(epiFrames().length));
   on('ext-yes', ()=>extendDecision(true)); on('ext-no', ()=>extendDecision(false));
   on('end-run', ()=>{ const b=$('#end-run'); if (!b.dataset.arm){ b.dataset.arm='1'; b.textContent='Click again to end the run'; setTimeout(()=>{ if (b.isConnected){ delete b.dataset.arm; b.textContent='End the run here'; } },4000); return; } if (NETON()) return NET.endRun(); endPlay(); });
   on('chain-next', ()=>{ if (window.NET) return NET.chainNext(); newGame({profile:G.profile, diff:G.diff, mode:G.mode, kind:'chain'}); });
