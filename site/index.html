@@ -185,6 +185,62 @@ body[data-mode=desk] .drawerh{z-index:31}
 .deskwrap .paperwrap input[type=range]::-moz-range-thumb{width:16px;height:26px;background:linear-gradient(#f4dd94 0 25%,#d6b45c 25%);border:2px solid #7a5a24;border-radius:2px;cursor:grab}
 .deskwrap .paperwrap .spots,.spots .spot{touch-action:manipulation}
 .spots .arttip{max-width:60vw;white-space:normal}
+
+/* ===== I4: the broadsheet ===== */
+body[data-mode=paper]{background:#1c120a}
+.bsheet{--ink:#1d1a16;--mut:#5a554b;max-width:1180px;min-height:calc(100vh - 28px);margin:14px auto;padding:16px 26px 14px;background:#efe7d2;color:#1d1a16;box-shadow:10px 10px 0 rgba(0,0,0,.5);background-image:radial-gradient(rgba(120,100,60,.09) 1px,transparent 1px);background-size:5px 5px;font-family:'VT',monospace;display:flex;flex-direction:column;color-scheme:light}
+.bs-mast{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:4px solid #1d1a16;padding-bottom:8px;box-shadow:0 4px 0 #efe7d2,0 6px 0 #1d1a16}
+.bs-mast canvas{width:64px;height:64px;image-rendering:pixelated}
+.bs-mast h1{font:400 clamp(20px,3vw,34px)/1.1 'Silkscreen',monospace;margin:0;text-align:center;color:#1d1a16}
+.bs-mast p{margin:4px 0 0;text-align:center;color:#5a554b;font-size:20px}
+.bs-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:24px;margin-top:16px;flex:1}
+@media(max-width:820px){.bs-grid{grid-template-columns:1fr}}
+.bs-head{font:400 clamp(34px,4.6vw,58px)/1 'VT',monospace;margin:0;color:#1d1a16;text-transform:uppercase}
+.bs-head.long{font-size:clamp(28px,3.4vw,42px)}
+.bs-dek{font-size:24px;margin:8px 0 0;color:#3a3630}
+.bs-moves{background:#1d1a16;color:#efe7d2;padding:10px 14px;margin:14px 0}
+.bs-moves small{font:400 14px 'Silkscreen',monospace;color:#f0d48a}
+.bs-moves p{margin:2px 0 0;font-size:22px}
+.bs-stories article{border-top:2px solid #b8ae94;padding:6px 0}
+.bs-stories h3{font:400 30px/1.05 'VT',monospace;margin:0;color:#1d1a16}
+.bs-stories p{margin:4px 0 0;font-size:21px;color:#3a3630}
+.bs-score{border:4px solid #1d1a16;padding:10px 12px;background:#f6efdc}
+.bs-score h4{font:400 16px 'Silkscreen',monospace;margin:0 0 8px;text-align:center;color:#1d1a16}
+.bs-score div{display:grid;grid-template-columns:1fr auto 18px 92px;align-items:center;gap:6px;font-size:23px;padding:2px 0}
+.bs-score b{font-weight:400}.bs-score em{font:400 12px 'Silkscreen',monospace;text-align:right;font-style:normal}
+.bs-score .g{color:#2f6b45}.bs-score .r{color:#a8232b}.bs-score .b{color:#253760}
+.ar{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;justify-self:center}.ar.up{border-bottom:10px solid currentColor}.ar.dn{border-top:10px solid currentColor}
+.ar.g{color:#2f6b45}.ar.r{color:#a8232b}.ar.b{color:#253760}
+.bs-cartoon{margin:14px 0 0;border:4px solid #1d1a16;background:#f6efdc;padding:6px}.bs-cartoon canvas{width:100%;height:auto;image-rendering:pixelated;display:block}
+.bs-cartoon figcaption{text-align:center;font-size:18px;color:#1d1a16;margin-top:4px}
+.bs-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:2px solid #1d1a16;margin-top:14px;padding-top:10px}
+.bs-foot p{margin:0;font-size:22px}.bs-foot small{font:400 13px 'Silkscreen',monospace;color:#a8232b;margin-right:6px}
+.bs-foot button{font:24px 'VT',monospace;background:#9b1d26;color:#f8e8d0;border:2px solid #1d1a16;min-height:46px;padding:0 20px;cursor:pointer}
+.bs-foot .go{display:inline-flex;gap:10px;align-items:center;flex-wrap:wrap}
+body[data-mode=paper] header.bar{position:fixed;top:10px;right:12px;z-index:30;display:flex;gap:8px;background:rgba(18,14,10,.82);border:2px solid #5a4630;padding:4px 8px;font:20px 'VT',monospace;color:#efe4cc;width:auto}
+body[data-mode=paper] header.bar>*{display:none}body[data-mode=paper] header.bar>span:has(button){display:inline-flex}
+body[data-mode=paper] header.bar button{font:20px 'VT',monospace;background:#1c1713;color:#efe4cc;border:1px solid #c9b48a;min-height:36px;padding:0 10px}
+
+.brief-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.brief-top h3{margin:0}
+.brief-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:14px 20px;margin:10px 0}
+.bcell span{font-size:22px}
+.bnum{display:flex;align-items:center;gap:10px}.bnum b{font:400 36px 'VT',monospace}.bnum em{font:400 12px 'Silkscreen',monospace;font-style:normal;margin-left:auto}
+.bnum .g{color:#2f6b45}.bnum .r{color:#a8232b}.bnum .b{color:#253760}
+.bcell canvas.spark{width:100%;height:auto;image-rendering:pixelated;display:block;margin:4px 0}
+.mnote{color:#23336a;margin:0;font-size:20px}
+details.more summary{cursor:pointer;font-size:22px;margin:8px 0}
+
+.phonecall{position:fixed;inset:0;z-index:40;background:rgba(10,8,6,.62);display:grid;place-items:center;padding:16px}
+.pc-card{width:min(680px,100%);background:#f4efe2;color:#26231f;box-shadow:8px 8px 0 rgba(0,0,0,.5);font-family:'VT',monospace;padding:0 0 16px}
+.pc-top{background:#26231f;color:#f4efe2;font-size:24px;padding:10px 16px;display:flex;justify-content:space-between;align-items:center}.pc-top i{width:14px;height:14px;background:#e23a3a;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.2}}
+.pc-q{font-size:28px;margin:16px 18px}
+.pc-opt{display:block;width:calc(100% - 36px);margin:10px 18px;text-align:left;background:#fbf7ea;border:4px solid #2f6b45;padding:10px 14px;cursor:pointer;font-family:'VT',monospace;color:#1d1a16}
+.pc-opt+.pc-opt{border-color:#a8232b}.pc-opt b{display:block;font:400 28px 'VT',monospace}.pc-opt small{font-size:20px;color:#5a554b}
+.pc-opt:hover,.pc-opt:focus-visible{background:#fff;outline:3px solid #e2c171}
+.pc-hang{margin:4px 18px 0;font:20px 'VT',monospace}
+.dgame{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.dgame button{font:20px 'VT',monospace;min-height:40px}#d-end{background:#9b1d26;color:#f8e8d0;border:2px solid #f0b0a0}
 .code{font:700 44px "IBM Plex Mono",monospace;letter-spacing:.15em;margin:8px 0}
 .timer{font-variant-numeric:tabular-nums}.timer.low{color:var(--hot);font-weight:700}
 .notice{display:block;width:100%;background:#e8a33d;color:#111;padding:6px 10px;border-radius:4px;font-weight:600}
@@ -2973,21 +3029,98 @@ function whipBox(){
     <label><input type="radio" name="whip" value="for"> Keep the chief</label>
     <label><input type="radio" name="whip" value="against"> Remove the chief <small>An acting chief who loves low rates takes over</small></label></fieldset>`;
 }
+const NICHE=/term premium|bond buying|\bQE\b|loan-to-value|\bLTV\b|backstop|forward guidance|odds|yield curve|swap line|reserve requirement|macroprudential|basis point/i;
+function briefNotes(){
+  const E=G.E, n=E.h.length; if (n<3) return {};
+  const r=E.h[n-1], p=E.h[n-2], tx=r.tax-p.tax, sp=(r.base+(r.tr||0)+r.inv)-(p.base+(p.tr||0)+p.inv), di=r.i-p.i, N={};
+  N.pi = di>0?`Rate hike of ${f2(di)} should cool this`:di<0?`Rate cut may push this up`:tx<0||sp>0?'Looser budget adds a little heat':'No big push either way';
+  N.u = r.gr>2?'Strong growth is pulling this down':r.gr<0?'Slump is costing jobs':'Hiring roughly steady';
+  N.gr = (tx<0||sp>0)?`Budget boost of about ${f1(Math.abs(sp)+Math.abs(Math.min(0,tx))*.6)} pts`:di>0?'Higher rates will slow this':'Coasting';
+  N.d = `Deficit ${f1(Math.max(0,-(r.pb??0))+(r.d*(r.rl??3)/100))}% of GDP this year`;
+  N.i = Math.abs(di)<.01?'Held':`${di>0?'Up':'Down'} ${f2(Math.abs(di))} last quarter`;
+  N.ly = r.ly>p.ly?'Markets want more to lend':'Markets calmer';
+  return N;
+}
+function briefingPane(){
+  const E=G.E, P=E.P, all=(()=>{ try { return localStorage.getItem('bp_hist')==='all'; } catch(e){ return false; } })();
+  const h=E.h.slice(all?1:-8), N=briefNotes(), r=last(E);
+  const L=[['pi','Prices (inflation)',[P.tgt-.5,P.tgt+.5],'%',Math.abs(r.pi-P.tgt)<.6?'ON TARGET':r.pi>P.tgt?'TOO HOT':'TOO COLD',Math.abs(r.pi-P.tgt)<.6],
+    ['u','Jobless',[P.nairu-.5,P.nairu+.5],'%',r.u<=P.nairu+.5?'HEALTHY':'TOO HIGH',r.u<=P.nairu+.5],['gr','Growth',[1.5,3],'%',r.gr<0?'SHRINKING':r.gr>3.5?'HOT':'OK',r.gr>=0&&r.gr<=3.5],
+    ['d','Debt, % of GDP',[0,60],'%',r.d>90?'HEAVY':r.d>60?'HIGH':'OK',r.d<=60],['i','Policy rate',[P.rs+P.tgt-.5,P.rs+P.tgt+.5],'%',r.i>P.rs+P.tgt+.5?'TIGHT':r.i<P.rs+P.tgt-.5?'LOOSE':'NEUTRAL',null],['ly','Bond yield (10-yr)',[0,P.rs+P.tgt+1.5],'%',r.ly>P.rs+P.tgt+1.5?'HIGH':'OK',r.ly<=P.rs+P.tgt+1.5]];
+  return `<div class="brief"><div class="brief-top"><h3>Briefing · Q${G.qn}</h3><button class="alt2 sm" id="histtog">${all?'Whole game · show last 8':'Last 8 quarters · show whole game'}</button></div>
+    <div class="brief-grid">${L.map(([k,l,band,u,vd,good])=>{ const v=h.map(x=>+(x[k]??0)), cur=v[v.length-1], prev=v[v.length-2]??cur, up=cur>=prev;
+      return `<div class="bcell"><span>${l}</span><div class="bnum"><b class="${good===false?'r':good?'g':'b'}">${f1(cur)}${u}</b><i class="ar ${up?'up':'dn'} ${good===false?'r':good?'g':'b'}"></i><em class="${good===false?'r':good?'g':'b'}">${vd}</em></div><canvas class="spark" width="220" height="80" data-v="${v.map(x=>x.toFixed(2)).join(',')}" data-band="${band.join(',')}" data-c="${good===false?'#a8232b':good?'#2f6b45':'#253760'}" aria-label="${esc(l)} chart"></canvas><p class="mnote">${esc(N[k]||'')}</p></div>`; }).join('')}</div>
+    <p class="note">Shaded band = healthy range. Blue ink = your staff's notes on what changed and why.</p></div>`;
+}
+function drawSparks(){ for (const c of document.querySelectorAll('canvas.spark')){ const g=c.getContext('2d'), W=c.width, H=c.height, v=c.dataset.v.split(',').map(Number), b=c.dataset.band.split(',').map(Number), col=c.dataset.c;
+  g.clearRect(0,0,W,H); const mn=Math.min(...v,b[0])-.3, mx=Math.max(...v,b[1])+.3, sy=y=>Math.round((H-6-(y-mn)/(mx-mn)*(H-12))/2)*2;
+  g.fillStyle='rgba(80,150,90,.22)'; g.fillRect(0,sy(b[1]),W,sy(b[0])-sy(b[1]));
+  g.fillStyle=col; for(let i=0;i<v.length-1;i++){ const x0=i*(W-8)/Math.max(1,v.length-1), x1=(i+1)*(W-8)/Math.max(1,v.length-1), y0=sy(v[i]), y1=sy(v[i+1]), n=Math.ceil(Math.max(Math.abs(x1-x0),Math.abs(y1-y0))/2); for(let k=0;k<=n;k++) g.fillRect(Math.round((x0+(x1-x0)*k/n)/2)*2,Math.round((y0+(y1-y0)*k/n)/2)*2,4,4); }
+  g.fillRect(W-8,sy(v[v.length-1])-2,8,8); } }
+function moveLines(){
+  const E=G.E, n=E.h.length; if (n<3 || G.qn<2) return [];
+  const r=E.h[n-1], p=E.h[n-2], who=(seat,def)=>{ const i=isMulti()?seatOf(seat):-1; return i>=0?pName(i):def; };
+  const fmN=who('fm', humanF()?'You':''), cbN=who('cb', humanC()?'You':''); const FM=fmN==='You'?'You':fmN?'Finance Minister '+fmN:'The finance minister', CB=cbN==='You'?'You':cbN?'Bank Chair '+cbN:'The bank chair';
+  const sp=(r.base+(r.tr||0)+r.inv)-(p.base+(p.tr||0)+p.inv), tx=r.tax-p.tax, di=r.i-p.i, L=[];
+  const parts=[]; if (Math.abs(tx)>=.05) parts.push(`${tx<0?'cut':'raised'} taxes ${f1(Math.abs(tx))} pts`); if (Math.abs(sp)>=.05) parts.push(`${sp>0?'spent':'cut spending by'} ${f1(Math.abs(sp))} pts${sp>0?' more':''}`);
+  L.push(`${FM} ${parts.length?parts.join(' and '):'left the budget alone'}.`);
+  L.push(`${CB} ${Math.abs(di)<.01?'held rates at '+f2(r.i)+'%':(di>0?'raised':'cut')+' rates to '+f2(r.i)+'%'}.`);
+  if (G.oppAction) L.push(`The opposition chose to ${({block:'block the budget',campaign:'campaign against the government',attack:'attack the bank',shadow:'publish a shadow budget'})[G.oppAction]||G.oppAction}.`);
+  return L;
+}
+function everydayStories(){
+  const E=G.E, n=E.h.length; if (n<3) return [];
+  const r=E.h[n-1], p=E.h[n-2], S=[];
+  const dpi=r.pi-p.pi; S.push([Math.abs(dpi)*2+(r.pi>4?1:0), dpi>.1?'Grocery bills up again':dpi<-.1?'Price rises cool off':'Prices hold steady', `Prices are rising ${f1(r.pi)}% a year${Math.abs(dpi)>.05?`, ${dpi>0?'up':'down'} from ${f1(p.pi)}%`:''}.${r.pi>E.P.tgt+1?' Shoppers feel the pinch.':''}`]);
+  const di=r.i-p.i; if (Math.abs(di)>.01) S.push([Math.abs(di)*4, di>0?'Mortgages get pricier':'Borrowing gets cheaper', di>0?'Higher rates mean bigger monthly payments for homeowners.':'Lower rates ease monthly payments on loans and homes.']);
+  const du=r.u-p.u; S.push([Math.abs(du)*3, du<-.05?'More people find work':du>.05?'Layoffs climb':'Job market steady', `The jobless rate is ${f1(r.u)}%${Math.abs(du)>.05?`, ${du>0?'up':'down'} from ${f1(p.u)}%`:''}.`]);
+  S.push([r.gr<0?3:r.gr>3?2:.5, r.gr<0?'Economy shrinks':r.gr>3?'Boom times on Main Street':'Economy keeps growing', `Output ${r.gr<0?'fell':'grew'} at a ${f1(Math.abs(r.gr))}% yearly pace.`]);
+  const dd=r.d-p.d; if (dd>.4) S.push([dd, 'Government debt keeps climbing', `Debt now equals ${Math.round(r.d)}% of everything the country makes in a year.`]);
+  return S.sort((a,b)=>b[0]-a[0]).slice(0,3).map(x=>[x[1],x[2]]);
+}
+function scoreRows(){
+  const E=G.E, n=E.h.length, r=E.h[n-1], p=E.h[Math.max(0,n-2)], P=E.P;
+  const v=(k,d=1)=>(r[k]??0).toFixed(d), up=k=>(r[k]??0)>=(p[k]??0);
+  const pv=Math.abs(r.pi-P.tgt)<.6?['ON TARGET','g']:r.pi>P.tgt?['TOO HOT','r']:['TOO COLD','b'];
+  const uv=r.u<=P.nairu+.5?['HEALTHY','g']:['TOO HIGH','r'];
+  return [['Prices',v('pi')+'%',up('pi'),...pv],['Jobless',v('u')+'%',up('u'),...uv],['Growth',v('gr')+'%',up('gr'),...(r.gr<0?['SHRINKING','r']:r.gr>3.5?['HOT','r']:['OK','g'])],
+    ['Debt',Math.round(r.d)+'%',up('d'),...(r.d>90?['HEAVY','r']:up('d')?['RISING','r']:['FALLING','g'])],['Rate',v('i',2)+'%',up('i'),...(r.i>P.rs+P.tgt+.5?['TIGHT','b']:r.i<P.rs+P.tgt-.5?['LOOSE','b']:['NEUTRAL','g'])],['Bond yield',v('ly')+'%',up('ly'),...(up('ly')?['UP','r']:['DOWN','g'])]];
+}
+function cartoonKind(){ const r=last(G.E), P=G.E.P; return r.pi>P.tgt+2?'heat':r.gr<0?'slump':r.d>85?'debt':r.u>P.nairu+1.5?'jobs':'calm'; }
 function vFront(){
-  const c=CARDS[G.card];
-  const lead = G.news[0], rest=G.news.slice(1);
-  return `<section class="paper">
-    <div class="mast"><span>Quarter ${G.qn}</span><h1>${paperTitle()}</h1><span>${esc(country().capital)} edition · price 2 ${esc(country().cur.replace('the ',''))}s</span></div>
-    <div class="front">
-      ${G.qn>1?`<div class="stripwrap"><small>Last quarter's numbers</small>${resultStrip()}</div>`:''}
-      ${whatHappened()}<article class="lead"><h2>${esc(lead.h)}</h2>${lead.s?`<p>${esc(lead.s)}</p>`:''}${rest.map(n=>`<h4>${esc(n.h)}</h4>${n.s?`<p>${esc(n.s)}</p>`:''}`).join('')}</article>
-      <article class="event"><small>This quarter</small><h2>${esc(c.head[spun()?1:0])}</h2>${cardBox()}${warnLine()}${pledgeList()}${pollBox(false)}</article>
+  const c=CARDS[G.card], yr=Math.floor((G.qn-1)/4)+1;
+  const ok=(G.news||[]).filter(nw=>!NICHE.test(nw.h+' '+(nw.s||''))); const st=everydayStories();
+  const lead = ok[0] || (st[0]?{h:st[0][0],s:st[0][1]}:{h:'A New Government Takes Office',s:''});
+  const mv=moveLines(), rows=G.qn>1?scoreRows():[];
+  return `<section class="bsheet">
+    <div class="bs-mast"><canvas class="crest" width="32" height="32" aria-hidden="true"></canvas><div><h1>${paperTitle()}</h1><p>Q${G.qn}${G.endless?'':' of '+LEN()} · Year ${yr} · ${esc(country().capital)} edition</p></div><canvas class="crest" width="32" height="32" aria-hidden="true"></canvas></div>
+    <div class="bs-grid">
+      <div class="bs-main">
+        <h2 class="bs-head${lead.h.length>48?' long':''}">${esc(lead.h)}</h2>${lead.s?`<p class="bs-dek">${esc(lead.s)}</p>`:''}
+        ${mv.length?`<div class="bs-moves"><small>Last quarter</small>${mv.map(l=>`<p>${esc(l)}</p>`).join('')}</div>`:''}
+        <div class="bs-stories">${st.filter(x=>x[0]!==lead.h).slice(0,3).map(([h,b])=>`<article><h3>${esc(h)}</h3><p>${esc(b)}</p></article>`).join('')}</div>
+      </div>
+      <aside class="bs-side">
+        ${rows.length?`<div class="bs-score"><h4>Scorecard</h4>${rows.map(([l,v,u,vd,c])=>`<div><span>${l}</span><b>${v}</b><i class="ar ${u?'up':'dn'} ${c}"></i><em class="${c}">${vd}</em></div>`).join('')}</div>`:`<div class="bs-score"><h4>Day one</h4><p>No numbers yet. The first scorecard prints after Q1.</p></div>`}
+        <figure class="bs-cartoon"><canvas id="cartoon" width="252" height="120" data-kind="${cartoonKind()}" role="img" aria-label="Political cartoon"></canvas><figcaption></figcaption></figure>
+      </aside>
     </div>
-    <div class="fig"><h4>The economy so far</h4><div data-chart="main" class="chart"></div></div>
-    ${G.endless?'<p class="go"><button class="alt2" id="end-run">End the run here</button></p>':''}
-    <p class="go">${NETON() ? NET.frontGo() : `<button id="go-f">${humanF()?'Finance minister\'s turn':'Central bank\'s turn'}</button>`}</p>
+    <div class="bs-foot"><p><small>This quarter</small> <b>${esc(c.head[spun()?1:0])}</b></p>
+      ${G.endless?'<button class="alt2" id="end-run">End the run here</button>':''}
+      <span class="go">${NETON() ? NET.frontGo() : `<button id="go-f">${humanF()?'To the Finance Ministry':'To the Central Bank'}</button>`}</span></div>
   </section>`;
 }
+function drawCrest(cv){ const g=cv.getContext('2d'), s=2, P=(x,y,w,h,c)=>{ g.fillStyle=c; g.fillRect(x*s,y*s,w*s,h*s); }; g.clearRect(0,0,32,32); const col='#9b1d26', fg='#f0d48a';
+  for(let j=0;j<16;j++){ const half=j<10?8:Math.round(8-(j-10)*1.4); P(8-half,j,half*2,1,col); } P(3,2,10,3,fg); P(4,7,1,6,fg); P(11,7,1,6,fg); for(let k=0;k<6;k++){ P(5+k,7+k,1,1,fg); P(10-k,7+k,1,1,fg); } }
+const CARTOON_CAP={heat:'"Just a few more cubes..."',slump:'"It was fine a minute ago."',debt:'"We\'ll pay it next year. Promise."',jobs:'"Help wanted? Not here."',calm:'"Nothing to see. Please clap."'};
+function drawCartoon(cv){ const g=cv.getContext('2d'), R=(x,y,w,h,c)=>{ g.fillStyle=c; g.fillRect(x*2,y*2,w*2,h*2); }, k=cv.dataset.kind; g.fillStyle='#f6efdc'; g.fillRect(0,0,252,120);
+  const man=(x,y,col)=>{ R(x,y,12,12,'#e8d0b0'); R(x-1,y-2,14,4,'#1d1a16'); R(x+3,y+5,2,2,'#1d1a16'); R(x+7,y+5,2,2,'#1d1a16'); R(x-2,y+12,16,20,col); R(x,y+32,4,10,'#1d1a16'); R(x+8,y+32,4,10,'#1d1a16'); };
+  if(k==='heat'){ R(20,10,8,40,'#1d1a16'); R(22,12,4,36,'#f6efdc'); R(22,22,4,26,'#a8232b'); R(18,46,12,10,'#a8232b'); man(80,14,'#253760'); R(56,20,22,5,'#253760'); R(40,16,16,12,'#8aa8c8'); for(let i=0;i<4;i++) R(34-i*2,30+i*4,2,2,'#8aa8c8'); }
+  else if(k==='slump'){ R(30,40,30,16,'#a8232b'); R(40,30,10,10,'#a8232b'); R(44,24,2,8,'#1d1a16'); man(80,12,'#253760'); R(64,30,16,3,'#1d1a16'); }
+  else if(k==='debt'){ for(let i=0;i<7;i++) R(14+(i%2)*4,48-i*6,34,6,i%2?'#2f6b45':'#3f7b55'); man(70,12,'#253760'); R(56,10,12,6,'#e8d0b0'); }
+  else if(k==='jobs'){ R(20,8,40,26,'#1d1a16'); R(22,10,36,22,'#f6efdc'); R(26,16,28,2,'#1d1a16'); R(26,22,20,2,'#1d1a16'); man(80,12,'#5a4a6a'); man(100,12,'#253760'); }
+  else { R(20,6,14,14,'#e2b84a'); for(let i=0;i<8;i++){ const a=i*Math.PI/4; R(27+Math.cos(a)*12,13+Math.sin(a)*12,2,2,'#e2b84a'); } man(80,12,'#253760'); R(70,20,8,3,'#253760'); R(96,20,8,3,'#253760'); }
+  const fc=cv.parentElement.querySelector('figcaption'); if (fc) fc.textContent=CARTOON_CAP[k]||''; }
 function vPass(who){
   const other = who==='fiscal'?'central bank':'finance minister';
   return `<section class="pass"><h2>Hand the device to the ${who==='fiscal'?'Finance Minister':'Central Bank'}</h2><p>${other[0].toUpperCase()+other.slice(1)}, look away. Decisions are sealed until next quarter's paper.</p><button id="go-${who==='fiscal'?'fd':'cd'}">I'm the ${who==='fiscal'?'Finance Minister':'Central Bank'}: show my desk</button></section>`;
@@ -3159,7 +3292,7 @@ function drawerHtml(){
   const sw=(id,label,a,b,on)=>`<div class="dsw"><b>${label}</b><button class="dtog ${on?'on':''}" id="${id}" role="switch" aria-checked="${on}"><i></i></button><span>${on?b:a}</span></div>`;
   return `<div class="drawer" id="drawer" role="dialog" aria-label="Settings drawer"><div class="dinner">
     <details class="gloss"><summary>Glossary</summary><dl>${GLOSSARY.map(([t,d])=>`<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl></details>
-    <div class="dcol">${sw('d-plain','Language','Economist talk','Plain talk',plainTalk())}${sw('d-sound','Sound','Off','On',SND.on())}${sw('d-lamp','Desk lamp','Off','On',lamp)}${sw('d-pview','Desk','Pixel desk','Plain view',plainPref())}</div>
+    <div class="dcol">${sw('d-plain','Language','Economist talk','Plain talk',plainTalk())}${sw('d-sound','Sound','Off','On',SND.on())}${sw('d-lamp','Desk lamp','Off','On',lamp)}${(window.NET&&NET.fullscreenOK?'':'')}<div class="dsw"><b>Screen</b><button class="alt2" id="d-fs">Full screen</button></div>${G.E&&!['setup','end'].includes(G.phase)?`<div class="dgame">${G.endless?'<button id="d-end">End the run</button>':''}<button class="alt2" id="d-menu">Back to the menu</button></div>`:''}</div>
     <div class="dcol"><b>Your mug</b><div class="dmugs">${Object.entries(MUG_COLORS).map(([k,c])=>`<button class="dmug ${k===mp.color?'on':''}" data-mug="${k}" aria-label="${k} mug" style="--m:${c}"></button>`).join('')}</div>
       <label>Mug text<select id="d-mugtxt"><option value="">Plain</option>${un.map(a=>`<option ${a.mug===mp.text?'selected':''}>${esc(a.mug)}</option>`).join('')}</select></label>
       <label>Nameplate<input id="d-name" maxlength="16" value="${esc(nameOverride())}" placeholder="Your sign-in name"></label>
@@ -3173,7 +3306,10 @@ function openDrawer(){
   on('d-plain', ()=>{ set('bp_plaintalk', plainTalk()?'0':'1'); refresh(); });
   on('d-sound', ()=>{ SND.toggle(); refresh(); });
   on('d-lamp', ()=>{ const cur=document.documentElement.dataset.theme||'light'; set('bp_lamp', cur==='dark'?'light':'dark'); applyLamp(); refresh(); });
-  on('d-pview', ()=>{ set('bp_plain', plainPref()?'0':'1'); refresh(); });
+  on('d-fs', ()=>{ try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch(e){} });
+  const arm=(id,go)=>on(id, ()=>{ const b=document.getElementById(id); if (!b.dataset.arm){ b.dataset.arm='1'; b.dataset.t=b.textContent; b.textContent='Click again to confirm'; setTimeout(()=>{ if(b.isConnected){ delete b.dataset.arm; b.textContent=b.dataset.t; } },4000); return; } closeDrawer(); go(); });
+  arm('d-end', ()=>{ if (NETON()) return NET.endRun(); endPlay(); });
+  arm('d-menu', ()=>{ if (window.NET && NET.toLobby) return NET.toLobby(); G=fresh(); render(); });
   for (const b of document.querySelectorAll('[data-mug]')) b.onclick=()=>{ const mp=mugPrefs(); set('bp_mug', JSON.stringify({...mp, color:b.dataset.mug})); if (window.NET && NET.achSync) NET.achSync(achState()); refresh(); };
   const mt=document.getElementById('d-mugtxt'); if (mt) mt.onchange=()=>{ const mp=mugPrefs(); set('bp_mug', JSON.stringify({...mp, text:mt.value})); if (window.NET && NET.achSync) NET.achSync(achState()); artCache.key=null; render(); };
   const nm=document.getElementById('d-name'); if (nm) nm.onchange=()=>{ set('bp_name', nm.value.trim()); artCache.key=null; render(); };
@@ -3298,7 +3434,7 @@ function deskSurface(who, decideTitle){
 }
 const lastE = () => last(G.E);
 function paperPane(){
-  const news=(G.news||[]).slice(0,6);
+  const news=(G.news||[]).filter(nw=>!NICHE.test(nw.h+' '+(nw.s||''))).slice(0,6);
   return `<div class="minipaper"><div class="mpmast">${esc(country().paper)} · Q${G.qn}</div>${news.map((n,k)=>`<article class="${k?'':'lead'}"><h3>${esc(n.h)}</h3>${n.s?`<p>${esc(n.s)}</p>`:''}</article>`).join('')}</div>`;
 }
 function openItem(t){
@@ -3356,9 +3492,9 @@ function artState2(){
   const strikes = seat==='cb' ? (G.pol.strikes||0) : seat==='fm' ? (pm.strikes||0) : 0;
   const o2={seat, weather:o.weather, lamp:o.lamp, mood:o.mood, mug:o.mug, mugText:o.mugText, name:o.name, goal:o.goal, pledge:plLines, pressure:o.pressure, strikes,
     memos:seat==='fm'?Math.max(0,Math.min(5,Math.round((100-pm.trust)/18))):1, left:left??null, total:tot, clockLabel:left==null?('Q'+G.qn):null,
-    score:sc, delta:sc-sp, levers:lev, from:f2(r.i)+'%', to:(rate?f2(rate.v):f2(r.i))+'%', hist, est, ready, draft, chips:G.pmCap??0, momentum:G.oppMom??0, paper:o.paper, head:o.head, qn:G.qn, lid:isBudget()?['BUDGET QUARTER','BIG CHANGES OK']:['Q'+G.qn+' TWEAKS','+/-0.5 A LINE']};
+    score:sc, delta:sc-sp, levers:lev, from:f2(r.i)+'%', to:(rate?f2(rate.v):f2(r.i))+'%', hist, est, ready, draft, chips:G.pmCap??0, momentum:G.oppMom??0, ring:!!(document.querySelector('input[name=ch]') && !document.querySelector('input[name=ch]:checked') && G.choiceQ!==G.qn), paper:o.paper, head:o.head, qn:G.qn, lid:isBudget()?['BUDGET QUARTER','BIG CHANGES OK']:['Q'+G.qn+' TWEAKS','+/-0.5 A LINE']};
   const L=st.labels;
-  const labels={decide:L.decide, charts:'BRIEFING FOLDER · CHARTS AND DATA', paper:L.paper||'THE PAPER', phone:L.phone, seal:'WAX SEAL · PRESS TO SEAL YOUR MOVE',
+  const labels={decide:L.decide, charts:'BRIEFING FOLDER · CHARTS AND DATA', paper:L.paper||'THE PAPER', phone:o2.ring?'PHONE · RINGING · PICK UP':L.phone, seal:'WAX SEAL · PRESS TO SEAL YOUR MOVE',
     watch:left!=null?`POCKET WATCH · ${tt.trim()} LEFT`:`POCKET WATCH · Q${G.qn}${G.endless?'':' OF '+LEN()}`, ash:`ASHTRAY · POLITICAL PRESSURE ${o.pressure}`, ticker:`TICKER · SCORE ${sc.toFixed(1)} (${sc-sp>=0?'+':''}${(sc-sp).toFixed(1)})`,
     censure:`CENSURE FOLDER · STRIKE ${strikes} OF 2`, memos:`PM MEMOS · TRUST ${Math.round(pm.trust)}`, goal:'SECRET GOAL · '+String(goalLine(who)||'').replace(/<[^>]+>/g,'').replace(/^\s*secret goal:\s*/i,''), pledge:pl.length?'PLEDGE · '+PLEDGES[pl[0].type].t:null,
     staff:'STAFF ESTIMATE', tube:`TUBE · ${ready.filter(x=>x.in).map(x=>x.name).join(', ')||'NO ONE'} READY`, peek:'LIVE DRAFT', veto:'VETO STAMP', chips:`POLITICAL CAPITAL · ${G.pmCap??0} CHIPS`, momentum:`MOMENTUM · ${G.oppMom??0} OF 10`,
@@ -3382,15 +3518,26 @@ function drawDeskArt(){
   const show=b=>{ if(!tip) return; tip.textContent=b.dataset.label; tip.hidden=false; tip.style.left=(parseFloat(b.style.left)+parseFloat(b.style.width)/2)+'%'; tip.style.top=b.style.top; };
   for (const b of box.querySelectorAll('.spot')){
     b.onmouseenter=()=>show(b); b.onfocus=()=>show(b); b.onmouseleave=()=>{ if(tip) tip.hidden=true; };
-    b.onclick=()=>{ const t=b.dataset.open; if (!t) return; if (t==='@seal') return sealFromDesk(); openItem(t); };
+    b.onclick=()=>{ let t=b.dataset.open; if (!t) return; if (t==='@seal') return sealFromDesk(); if (b.dataset.label.startsWith('PHONE') && st.o.ring) return phoneCall(); openItem(t); };
   }
   const pr=spots.find(sp=>sp.id==='portrait');
   if (pr && st.pi>15 && typeof Egg!=='undefined'){ const c=document.createElement('canvas'); c.width=300; c.height=380; c.className='eggfx'; c.setAttribute('aria-label','The founding governor cranks a money printer');
     c.style.cssText=`left:${pr.x/4.8}%;top:${pr.y/2.7}%;width:${pr.w/4.8}%;height:${pr.h/2.7}%`; box.appendChild(c); Egg.start(c,{full:true}); }
 }
+function phoneCall(){
+  const c=CARDS[G.card]; if (!c || !c.choice) return; document.querySelector('.phonecall')?.remove();
+  const caller={Crisis:'THE CABINET OFFICE',Major:'THE MINISTER OF COMMERCE',Minor:'YOUR CHIEF OF STAFF'}[c.sev]||'THE CABINET OFFICE';
+  const d=document.createElement('div'); d.className='phonecall'; d.innerHTML=`<div class="pc-card" role="dialog" aria-label="Phone call"><div class="pc-top">INCOMING CALL · ${caller}<i></i></div>
+    <p class="pc-q">"${esc(c.name)}. ${esc(c.choice.q)}"</p>
+    ${['a','b'].map(k=>`<button class="pc-opt" data-k="${k}"><b>"${esc(c.choice[k].label)}"</b><small>${esc(c.choice[k].note)}</small></button>`).join('')}
+    <button class="pc-hang alt2">Hang up for now</button></div>`;
+  document.body.appendChild(d); SND.tick&&SND.tick();
+  for (const b of d.querySelectorAll('.pc-opt')) b.onclick=()=>{ const r=document.querySelector(`input[name=ch][value=${b.dataset.k}]`); if (r){ r.checked=true; r.dispatchEvent(new Event('change',{bubbles:true})); } G.choice=b.dataset.k; G.choiceQ=G.qn; d.remove(); drawDeskArt(); updFc(); };
+  d.querySelector('.pc-hang').onclick=()=>d.remove(); d.onclick=e=>{ if(e.target===d) d.remove(); };
+}
 function sealFromDesk(){
   const b=['lock-f','lock-c','lock-o','lock-pm','lock-pmr'].map(id=>document.getElementById(id)).find(Boolean); if (!b) return;
-  b.click(); const e=document.getElementById('err'); if (e && e.textContent) openItem('decide');
+  b.click(); const e=document.getElementById('err'); if (e && e.textContent){ if (/respond/i.test(e.textContent) && CARDS[G.card]?.choice) return phoneCall(); openItem('decide'); }
 }
 if (!window.__bpKeys){ window.__bpKeys=true;
   addEventListener('keydown', e=>{ const w=document.querySelector('.deskwrap'); if (!w) return;
@@ -3398,7 +3545,9 @@ if (!window.__bpKeys){ window.__bpKeys=true;
     if (e.key==='Tab' && w.dataset.view==='desk' && !e.target.closest('input,select,textarea')){ e.preventDefault(); document.getElementById('spots')?.classList.add('showall'); } });
   addEventListener('keyup', e=>{ if (e.key==='Tab') document.getElementById('spots')?.classList.remove('showall'); });
   addEventListener('blur', ()=>document.getElementById('spots')?.classList.remove('showall')); }
+function paintPaperArt(){ drawSparks(); const ht=document.getElementById('histtog'); if (ht) ht.onclick=()=>{ try { localStorage.setItem('bp_hist', localStorage.getItem('bp_hist')==='all'?'8':'all'); } catch(e){} const keep=deskTab; render(); if (keep!=='decide') openItem(keep); }; for (const c of document.querySelectorAll('canvas.crest')) drawCrest(c); const ct=document.getElementById('cartoon'); if (ct) drawCartoon(ct); }
 function bindDesk(){
+  paintPaperArt();
   drawDeskArt(); clearInterval(window.__bpArtIv); if (document.getElementById('deskart')) window.__bpArtIv=setInterval(()=>{ if (!document.getElementById('deskart')) return clearInterval(window.__bpArtIv); if (document.querySelector('.deskwrap[data-view=desk]')){ const k=JSON.stringify(artState2().o); if (k!==artCache.key) drawDeskArt(); } }, 2500); if (document.fonts && !window.__bpFonts){ window.__bpFonts=true; Promise.all(['8px "Silkscreen"','16px "VT"'].map(f=>document.fonts.load(f))).then(()=>{ Desk2.resetFonts(); artCache.key=null; drawDeskArt(); }).catch(()=>{}); }
   for (const b of document.querySelectorAll('[data-open]')) b.onclick=()=>openItem(b.dataset.open);
   for (const b of document.querySelectorAll('.backdesk')) b.onclick=closeItem;
@@ -3423,7 +3572,7 @@ function deskShell(who, decide, charts, action, fiscalPolls){
       <div class="pane p-data">${dataTiles()}</div>
       <div class="pane p-report">${reportTab()}</div>
       <div class="pane p-decide">${staffAdvice(seatKey())}${decide}</div>
-      <div class="pane p-charts"><h4>The economy so far</h4><div data-chart="main" class="chart"></div>${charts}<h4>Exchange rate: ${esc(country().cur.replace(/^the /,''))} (100 = normal)</h4><div data-chart="fx" class="chart"></div></div>
+      <div class="pane p-charts">${briefingPane()}<details class="more"><summary>More charts</summary><h4>The economy so far</h4><div data-chart="main" class="chart"></div>${charts}<h4>Exchange rate: ${esc(country().cur.replace(/^the /,''))} (100 = normal)</h4><div data-chart="fx" class="chart"></div></details></div>
       <div class="pane p-more">${pledgeList()}${pollBox(fiscalPolls)}${news?`<div class="papernote"><small>In the paper</small>${news}</div>`:''}</div>
       ${plain?'':`<div class="pane p-inbox">${inboxItems(who).join('')||'<p class="note">Nothing in your inbox this quarter.</p>'}</div><div class="pane p-paper">${paperPane()}</div>`}
     </div>`;
@@ -3729,7 +3878,7 @@ function bind(){
   const keep=()=>{ const ch=document.querySelector('input[name=ch]:checked'); G.choice=ch?ch.value:G.choice; const w=document.querySelector('input[name=whip]:checked'); G.whipDraft=w?w.value:G.whipDraft; };
   on('em-f', ()=>{ keep(); G.emPkg=true; render(); });
   on('em-x', ()=>{ keep(); G.emPkg=false; render(); });
-  if (G.phase==='fiscal'){ if (G.choice){ const e=document.querySelector(`input[name=ch][value=${G.choice}]`); if(e) e.checked=true; } if (G.whipDraft){ const e=document.querySelector(`input[name=whip][value=${G.whipDraft}]`); if(e) e.checked=true; } }
+  if (G.phase==='fiscal'){ if (G.choice && G.choiceQ===G.qn){ const e=document.querySelector(`input[name=ch][value=${G.choice}]`); if(e) e.checked=true; } if (G.whipDraft){ const e=document.querySelector(`input[name=whip][value=${G.whipDraft}]`); if(e) e.checked=true; } }
   on('go-el', ()=>{ G.phase='front'; render(); });
   for (const b of document.querySelectorAll('[data-pickfm]')) b.onclick=()=>{ if (NETON()) return NET.pickFM(+b.dataset.pickfm); applyReshuffle(+b.dataset.pickfm); G.phase='front'; render(); };
   on('go-seat', ()=>{ G.phase='mdesk'; render(); });
@@ -3739,7 +3888,7 @@ function bind(){
   on('go-int', ()=>{ G.phase = isMulti() ? 'magenda' : G.mode==='soloC'?'agenda-cb':'agenda-fiscal'; render(); });
   on('share-card', shareCard);
   on('ext-yes', ()=>extendDecision(true)); on('ext-no', ()=>extendDecision(false));
-  on('end-run', ()=>{ if (!confirm('End this endless run now?')) return; if (NETON()) return NET.endRun(); endPlay(); });
+  on('end-run', ()=>{ const b=$('#end-run'); if (!b.dataset.arm){ b.dataset.arm='1'; b.textContent='Click again to end the run'; setTimeout(()=>{ if (b.isConnected){ delete b.dataset.arm; b.textContent='End the run here'; } },4000); return; } if (NETON()) return NET.endRun(); endPlay(); });
   on('chain-next', ()=>{ if (window.NET) return NET.chainNext(); newGame({profile:G.profile, diff:G.diff, mode:G.mode, kind:'chain'}); });
   on('replay', ()=>{ G.rq=0; G.phase='replay'; render(); });
   on('rp-back', ()=>{ if (window.NET && G.fromStats) return NET.toLobby(); G.phase='end'; render(); });
@@ -3751,7 +3900,7 @@ function bind(){
     const upd=()=>{ $('#'+el.id+'-o').textContent=f2(+el.value)+'%'; updFc(); };
     el.oninput=upd;
   }
-  for (const el of document.querySelectorAll('input[name=ch],input[name=qe]')) el.onchange=updFc;
+  for (const el of document.querySelectorAll('input[name=ch],input[name=qe]')) el.onchange=()=>{ if (el.name==='ch'){ G.choice=el.value; G.choiceQ=G.qn; } updFc(); };
   updFc();
   window.NET?.bind();
 }

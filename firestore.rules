@@ -4,6 +4,12 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function game(g) { return get(/databases/$(database)/documents/games/$(g)).data; }
+    function ballot(g, q, u) { return exists(/databases/$(database)/documents/games/$(g)/ballots/$(q + '_' + u)); }
+    function allVoted(g, q) {
+      let u = game(g).uids;
+      return ballot(g, q, u[0]) && (u.size() < 2 || ballot(g, q, u[1]))
+        && (u.size() < 3 || ballot(g, q, u[2])) && (u.size() < 4 || ballot(g, q, u[3]));
+    }
     function moveExists(g, id) { return exists(/databases/$(database)/documents/games/$(g)/moves/$(id)); }
 
     match /games/{g} {
@@ -43,6 +49,30 @@ service cloud.firestore {
           || (m.split('_')[1] == 'fm' && game(g).roles[request.auth.uid] == 'pm')
           || (moveExists(g, m.split('_')[0] + '_fiscal') && moveExists(g, m.split('_')[0] + '_cb'))
           || (moveExists(g, m.split('_')[0] + '_fm') && moveExists(g, m.split('_')[0] + '_cb')));
+        allow update, delete: if false;
+      }
+
+      // I2 live drafts: each seat keeps one draft doc it may rewrite while deciding.
+      // Everyone in the game can read drafts, except the finance minister can't read the central bank's.
+      match /drafts/{r} {
+        allow write: if signedIn() && request.auth.uid in game(g).uids
+          && game(g).roles[request.auth.uid] == r
+          && request.resource.data.by == request.auth.uid;
+        allow read: if signedIn() && request.auth.uid in game(g).uids
+          && !(game(g).roles[request.auth.uid] in ['fm', 'fiscal'] && r == 'cb');
+      }
+
+      // I2 sealed Parliament ballots, named "<quarter>_<uid>". Create-only.
+      // Readable by their writer, and by everyone once every player has voted (or the clock ran out).
+      match /ballots/{b} {
+        allow create: if signedIn() && request.auth.uid in game(g).uids
+          && request.resource.data.by == request.auth.uid
+          && b.split('_')[1] == request.auth.uid;
+        allow read: if signedIn() && request.auth.uid in game(g).uids && (
+          resource.data.by == request.auth.uid
+          || game(g).status == 'ended'
+          || request.time.toMillis() > game(g).deadline
+          || allVoted(g, b.split('_')[0]));
         allow update, delete: if false;
       }
 

@@ -735,6 +735,7 @@ const NET = window.NET = {
   _dbg(){ return {gdoc, localVer, role:role(), phase:G()&&G().phase, qn:G()&&G().qn}; },
   myName(){ return me && me.name ? me.name : ''; },
   achSync(st){ if (!me) return; let mug={}; try { mug=JSON.parse(localStorage.getItem('bp_mug')||'{}'); } catch(e){} B.setAch(me.uid, {ach:st, mug}).catch(()=>{}); },
+  endRun(){ return endRun(); },
   inbox(){ if (!gdoc || !me || solo || local) return []; return gdoc.uids.filter(u=>u!==me.uid).map(u=>({u, m:gdoc[`msg_${u}`]})).filter(x=>x.m && x.m.at>Date.now()-15*60000).map(x=>({from:gdoc.names[x.u]||'Player', text:`${x.m.k!=null?OFFERS[x.m.k]||'':''} ${x.m.t?'"'+x.m.t+'"':''}`.trim()})); },
   role, fiscalDone, cbDone, pmDone, fmDone, pmrDone, oppDone, pickFM:()=>{}, isMe:i=>{ const g=G(); return !!(g&&g.multi&&g.multi.players[i]&&me&&g.multi.players[i].uid===me.uid); }, frontStart(){ const g=G(), r=role(), st=mStage(g,gdoc); if ((r==='pm' && st.stage==='pm') || (r==='opp' && gdoc.oppLockedQ!==g.qn)){ g.seat=r; g.phase='mdesk'; render(); } }, seatDone(){}, chainNext, chainKey, boardBox:boardBoxF, extendBox:extendBoxF,
   live(){ return !!gid && !solo; },
@@ -746,7 +747,7 @@ const NET = window.NET = {
   },
   agendaDone(){ try { localStorage.setItem('bp_seen_'+gid,'1'); } catch(e){} const g=G(); g.phase=JSON.parse(gdoc.state).phase; if (isMG()){ if (mMyLocked(g)) g.phase='wait'; mApply(); return render(); } if (role()==='fiscal' && gdoc.fiscalLockedQ===g.qn) g.phase='wait'; applyLock(); render(); },
   reactBar,
-  topbarExtra(){ if (solo||local) return `<span>${solo?'Solo vs AI':'Same screen'}</span><span><button class="alt2 sm" id="o-quit">Menu</button></span>`; return (gdoc && gdoc.status==='playing' ? `<span>You: ${ROLE_NAME[role()]||''}${isMG()?'':` vs ${esc(gdoc.names[other()]||'')}`}</span><span id="o-timer" class="timer"></span><span><button class="alt2 sm" id="o-react">React / message</button></span>` : '') + (notice?`<span class="notice">${esc(notice)}</span>`:''); },
+  topbarExtra(){ if (solo||local) return `<span>${solo?'Solo vs AI':'Same screen'}</span><span><button class="alt2 sm" id="o-quit">Menu</button></span>`; return (gdoc && gdoc.status==='playing' ? `<span>You: ${ROLE_NAME[role()]||''}${isMG()?'':` vs ${esc(gdoc.names[other()]||'')}`}</span><span id="o-timer" class="timer"></span><span><button class="alt2 sm" id="o-react">React / message</button></span><span><button class="alt2 sm" id="o-quit">Menu</button></span>` : '') + (notice?`<span class="notice">${esc(notice)}</span>`:''); },
   toLobby, scrollTop(){ return true; },
   bind(){
     const on=(id,fn)=>{ const el=$('#'+id); if (el) el.onclick=fn; };
