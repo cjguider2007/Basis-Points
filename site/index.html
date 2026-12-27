@@ -2185,8 +2185,11 @@ const MULTI_GOALS = [
   {id:'top', t:'Finish the game as prime minister', check:(E,G,pi)=>G.multi.players[pi].role==='pm'}
 ];
 const isMulti = () => G.mode==='multi';
-const seatOf = r => G.multi ? G.multi.players.findIndex(p=>p.role===r) : -1;
-const pName = i => G.multi.players[i].name;
+const seatOf = r => G.multi ? G.multi.players.findIndex(p=>p.role===r && !p.ai) : -1;   // a human in that seat
+const anySeat = r => G.multi ? G.multi.players.findIndex(p=>p.role===r) : -1;          // anyone, AI included (rotation)
+const aiIn = r => { const i=anySeat(r); return i>=0 && G.multi.players[i].ai ? G.multi.players[i] : null; };
+function persOf(kind){ const pl=aiIn(kind==='cb'?'cb':'fm'); return (pl && pl.pers && pl.pers[kind]) || (G.aiP||{})[kind]; }
+const pName = i => { const p=G.multi && G.multi.players[i]; return p ? p.name + (p.ai ? ' (AI)' : '') : 'the AI'; };
 function multiGoalPool(role){ return role==='cb' ? AGENDAS.cb : role==='fm' ? AGENDAS.fiscal : AGENDAS.fiscal.filter(a=>!['trust','keepjob'].includes(a.id)).concat(MULTI_GOALS); }
 function goalById(id){ return AGENDAS.fiscal.concat(AGENDAS.cb, MULTI_GOALS).find(x=>x.id===id); }
 function initMulti(n, names){
@@ -2198,11 +2201,11 @@ function initMulti(n, names){
 }
 /* ---------- H: role rotation (3–4 player games) ---------- */
 const rotOn = () => isMulti() && !!G.multi && G.multi.n>=3 && !G.endless;
-function rotPending(){ if (!rotOn()) return {cb:false, fm:false}; return {cb: !!G.pol.votePending && !G.pol.cbOut && seatOf('cb')>=0, fm: !!pmState().votePending && seatOf('fm')>=0}; }
+function rotPending(){ if (!rotOn()) return {cb:false, fm:false}; return {cb: !!G.pol.votePending && !G.pol.cbOut && anySeat('cb')>=0, fm: !!pmState().votePending && anySeat('fm')>=0}; }
 function rotSeat(){ return G.phase==='cb' ? 'cb' : G.phase==='mdesk' && G.seat!=='pmr' ? G.seat : null; }
 function rotBallot(role){
   const pend=rotPending(); if (!role || (!pend.cb && !pend.fm)) return '';
-  const I={pm:seatOf('pm'), fm:seatOf('fm'), cb:seatOf('cb'), opp:seatOf('opp')}, nm=i=>esc(pName(i));
+  const I={pm:anySeat('pm'), fm:anySeat('fm'), cb:anySeat('cb'), opp:anySeat('opp')}, nm=i=>esc(pName(i));
   const radio=(name,opts)=>opts.map(([v,l])=>`<label><input type="radio" name="${name}" value="${v}"> ${l}</label>`).join('');
   let h='';
   if (pend.cb){
@@ -2239,9 +2242,14 @@ function setRole(i, role, why){
   p.role=role; const pool=multiGoalPool(role); if (pool.length) p.goal=pool[(G.qn*7+i*3)%pool.length].id;
   (p.path=p.path||[{role:old, from:1}]).push({role, from:G.qn+1, why});
 }
+function aiRotVotes(){ // AI players vote for themselves when they can, else leave it to parliament
+  G.rotIn=G.rotIn||{}; const I={pm:anySeat('pm'), fm:anySeat('fm'), cb:anySeat('cb'), opp:anySeat('opp')};
+  G.multi.players.forEach((p,i)=>{ if (!p.ai || G.rotIn[p.role]) return; const self=[I.cb,I.opp,I.fm].includes(i)?i:null;
+    G.rotIn[p.role]={acb: p.role==='pm' ? (I.fm>=0 && G.pm && G.pm.trust<45 ? 'fm' : 'opp') : null, afm: p.role==='pm' ? 'opp' : null, bcb: (i===I.cb||i===I.opp)?i:null, bfm: self}; }); }
 function applyRotation(news, qn){
   if (!rotOn()) { G.rotIn=null; G.rotFM=false; return; }
-  const pol=G.pol, pm=pmState(), I={pm:seatOf('pm'), fm:seatOf('fm'), cb:seatOf('cb'), opp:seatOf('opp')}, P=i=>pName(i), A=(G.rotIn||{}).pm||{};
+  if (G.multi.players.some(p=>p.ai)) aiRotVotes();
+  const pol=G.pol, pm=pmState(), I={pm:anySeat('pm'), fm:anySeat('fm'), cb:anySeat('cb'), opp:anySeat('opp')}, P=i=>pName(i), A=(G.rotIn||{}).pm||{};
   const votes=t=>Object.entries(t.tally).map(([k,v])=>`${P(+k)} ${v}`).join(', ')+(t.tie?' (parliament broke the tie)':'');
   if (pol.cbOut && pol.cbOut.since===qn && I.cb>=0){
     if (I.opp<0){ setRole(I.cb,'opp','removed as chair'); pol.cbOut.noReturn=true; news.push({h:`${P(I.cb)} Takes the Opposition Seat`, s:'An acting chief runs the central bank for the rest of the game.'}); }
@@ -2266,9 +2274,10 @@ function applyRotation(news, qn){
     }
     pm.trust=Math.max(pm.trust,55); pm.strikes=0; pm.prio=null; pm.eprio=null; pm.honeyFM=qn+4;
   }
-  G.pol.humanOpp = seatOf('opp')>=0; G.rotIn=null; G.rotFM=false;
+  G.pol.humanOpp = anySeat('opp')>=0; G.rotIn=null; G.rotFM=false;
 }
 function autoCB(){ // no human at the central bank: the acting chief sets the rate
+  if (aiIn('cb') && !G.pol.cbOut) return aiCBRate();
   G.testC=null; G.ltvNew=null; G.ster=false; G.jsign=false; G.tgtNew=null; G.lolr=false; G.breakPeg=false; G.qe='hold';
   return dovishRate(G.E);
 }
@@ -2390,7 +2399,7 @@ function lockOppMulti(){
 }
 // after an election the government changes hands; the finance minister stays. Returns text for the paper.
 function multiReshuffle(govWon){
-  const M=G.multi, pm=seatOf('pm'), opp=seatOf('opp');
+  const M=G.multi, pm=anySeat('pm'), opp=anySeat('opp');
   if (govWon) return null;
   let note;
   if (pm>=0 && opp>=0){ M.players[opp].role='pm'; M.players[pm].role='opp'; note=`${pName(opp)} becomes prime minister; ${pName(pm)} leads the opposition. The finance minister stays.`; }
@@ -2562,9 +2571,9 @@ const humanF = () => G.mode!=='soloC';
 const humanC = () => G.mode!=='soloF';
 const NETON = () => !!(window.NET && NET.live());
 function toCB(){ if (NETON()) return NET.fiscalDone(); if (humanC()) G.phase = G.mode==='duo'?'pass-cb':'cb'; else return aiCB(); render(); }
-function aiCB(){
+function aiCBRate(){
   const E=G.E, P=E.P, d=G.read[G.qn-1]||last(E);
-  const pp=AI_CB[(G.aiP||{}).cb||'book'], prev=last(E).i;
+  const pp=AI_CB[persOf('cb')||'book'], prev=last(E).i;
   let want = P.rs+d.pi+pp.a*(d.pi-P.tgt)+pp.b*d.y;
   const lr=last(E), hy=(lr.yp||{}).ih||0;
   if (hy>.3 && lr.imb>1) want += .25;           // lean against a housing boom
@@ -2578,8 +2587,9 @@ function aiCB(){
   const hb=last(E).b||0; G.qe = G.pol.cbOut ? 'hold' : (d.y<-1.5 && i<=.5 && hb<30) ? 'buy' : (d.pi>P.tgt+1 && hb>0) ? 'sell' : 'hold';
   if (G.jprop){ const S=STMTS[G.jprop]; G.jsign = !G.pol.cbOut && !S.cb({i},{i:prev}) && (G.jprop!=='pair' || d.pi<=P.tgt+.5) && (G.jprop!=='fx' || true); }
   { const j=jointState(); G.ltvNew = lr.imb>1.5 ? Math.min(2, j.ltv+1) : (lr.imb<.5 && j.ltv>0 && hy<0) ? j.ltv-1 : j.ltv; G.ster = !!G.iv && pp.a>=.6; G.testC=null; G.tgtNew=null; }
-  resolve({...G.fiscalMove, i});
+  return i;
 }
+function aiCB(){ resolve({...G.fiscalMove, i:aiCBRate()}); }
 const AI_CB = {
   hawk:{n:'an inflation hawk', a:1.0, b:.3, step:2},
   dove:{n:'a growth-first dove', a:.3, b:.9, step:2, slowHike:true},
@@ -2590,7 +2600,7 @@ const AI_FIS = {
   populist:{n:'a crowd-pleasing populist'}, pincher:{n:'a penny-pincher'}, pragmatist:{n:'a pragmatist'}, builder:{n:'an infrastructure builder'}
 };
 function aiFisBudget(E){ // the solo AI Treasury, by personality
-  const r=last(E), k=(G.aiP||{}).fis||'pragmatist', base=aiBudget(E), preElect = G.qn%6>=4;
+  const r=last(E), k=persOf('fis')||'pragmatist', base=aiBudget(E), preElect = G.qn%6>=4;
   if (k==='populist') return preElect ? {tax:r.tax-.5, base:r.base+.5, inv:r.inv} : {...base, tax:r.tax+Math.min(.25,r.fg/3)};
   if (k==='pincher') return {tax:r.tax+Math.min(1,Math.max(0,r.fg)+.25), base:r.base-.25, inv:r.inv};
   if (k==='builder') return {...base, inv:Math.min(3, r.inv+.25), tax:base.tax+.1};
@@ -3024,7 +3034,8 @@ function resolve(m){
     G.oppMom = Math.min(10, Math.max(0, Math.floor(((G.oppMom||0)-spentM)*.8) + st)); G.lastSeats=G.pol.seats??50;
   }
   news.push(...pnews, ...pegNews);
-  if (qn===2 && G.aiP){ const cb=G.aiP.cb, fs=G.aiP.fis; news.push(cb ? {h:`Profile: The Central Bank Chief Is ${AI_CB[cb].n.replace(/^an? /,'').replace(/\b\w/g,x=>x.toUpperCase())}`, s:`Two quarters in, the pattern is clear: your AI counterpart is ${AI_CB[cb].n}.`} : {h:`Profile: The Finance Minister Is ${AI_FIS[fs].n.replace(/^an? /,'').replace(/\b\w/g,x=>x.toUpperCase())}`, s:`Two quarters in, the pattern is clear: your AI counterpart is ${AI_FIS[fs].n}.`}); }
+  if (qn===2 && G.multi && G.multi.players.some(p=>p.ai)) for (const p of G.multi.players.filter(p=>p.ai)){ const k=p.role==='cb'?AI_CB[p.pers.cb].n:AI_FIS[p.pers.fis].n; news.push({h:`Profile: ${p.name} Is ${k.replace(/^an? /,'').replace(/\b\w/g,x=>x.toUpperCase())}`, s:`Two quarters in, the pattern is clear: the AI in the ${p.role==='cb'?'central bank':p.role==='fm'?'finance ministry':p.role==='pm'?'prime minister\'s office':'opposition'} plays like ${k}.`}); }
+  if (qn===2 && G.aiP && !G.multi){ const cb=G.aiP.cb, fs=G.aiP.fis; news.push(cb ? {h:`Profile: The Central Bank Chief Is ${AI_CB[cb].n.replace(/^an? /,'').replace(/\b\w/g,x=>x.toUpperCase())}`, s:`Two quarters in, the pattern is clear: your AI counterpart is ${AI_CB[cb].n}.`} : {h:`Profile: The Finance Minister Is ${AI_FIS[fs].n.replace(/^an? /,'').replace(/\b\w/g,x=>x.toUpperCase())}`, s:`Two quarters in, the pattern is clear: your AI counterpart is ${AI_FIS[fs].n}.`}); }
   if (r.status!=='OK') news.push({h:`${r.status.toUpperCase()}: Country in Trouble`, s:'A hard fail. The game will end in Collapse.'});
   let elect=null;
   const P0 = parties();
@@ -4159,7 +4170,7 @@ function updFc(){
   fc.innerHTML = f ? `Staff forecast, a year out: inflation <b>${f1(f.piLo)}–${f1(f.piHi)}%</b> (most likely ${f1(f.pi)}%), output gap <b>${sgn(f.yLo)} to ${sgn(f.yHi)}</b>. The range covers 8 in 10 outcomes${DIFFICULTY[G.diff].forecast==='noisy'?'; on this difficulty the staff can also be biased':''}.${note}` : 'Hard mode: no staff forecasts. Trust your gut.';
 }
 window.bpState = () => G;
-window.BP = {get G(){return G}, set G(v){G=v}, dossier, rotBallot, readRot, drawDeskArt:()=>{ artCache.key=null; drawDeskArt(); }, readFiscal, sgn, f1, f2, autoCB, rotOn, SND, render, mugPrefs, openDrawer, achState, nameOverride, plainTalk, achUnlocked, ACH, MUG_COLORS, pickX, FM_X, CB_X, initMulti, multiGoalPool, applyReshuffle, settleBudget, applyPmPlan, aiPmReview, pmState, aiFisBudget, aiIss:()=>aiIss(), lastParts, aiPmPlan, seatOf, isMulti, resolve, setupGame, extendDecision, endPlay, chainProgress, SCEN, SCEN_ORDER, KIND_OPTS, newEconomy, newPolitics, draw, pick, gauss, rng, AGENDAS, CARDS, DIFFICULTY, last, isBudget, aiMove, totals, esc, f1, f2, $};
+window.BP = {get G(){return G}, set G(v){G=v}, anySeat, aiIn, dossier, rotBallot, readRot, drawDeskArt:()=>{ artCache.key=null; drawDeskArt(); }, readFiscal, sgn, f1, f2, autoCB, rotOn, SND, render, mugPrefs, openDrawer, achState, nameOverride, plainTalk, achUnlocked, ACH, MUG_COLORS, pickX, FM_X, CB_X, initMulti, multiGoalPool, applyReshuffle, settleBudget, applyPmPlan, aiPmReview, pmState, aiFisBudget, aiIss:()=>aiIss(), lastParts, aiPmPlan, seatOf, isMulti, resolve, setupGame, extendDecision, endPlay, chainProgress, SCEN, SCEN_ORDER, KIND_OPTS, newEconomy, newPolitics, draw, pick, gauss, rng, AGENDAS, CARDS, DIFFICULTY, last, isBudget, aiMove, totals, esc, f1, f2, $};
 const ro = new ResizeObserver(()=>drawCharts()); ro.observe(document.body);
 if (!window.BP_ONLINE) window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 }

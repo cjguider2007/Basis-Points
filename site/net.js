@@ -199,9 +199,11 @@ async function startAsHost(){
   g.online=true; if (d.len && (d.kind||'standard')==='standard') g.len=d.len;
   if (np>2){
     const byRole=r=>d.uids.find(u=>d.roles[u]===r);
-    BP.initMulti(np, ['pm','fm','cb','opp'].slice(0,np).map(r=>d.names[byRole(r)]));
-    g.multi.players.forEach(pl=>{ pl.uid=byRole(pl.role); });
-    g.news[0].s = g.multi.players.map(pl=>`${pl.name}: ${ROLE_NAME[pl.role]}`).join('; ')+'. '+g.news[0].s+(d.clock===0?' No clock: the quarter waits for everyone.':` Each quarter has a ${Math.round((d.clock||TURN_MS)/60000)}-minute clock.`);
+    const AIN=['Hale','Okafor','Lindqvist','Moreau','Tanaka','Ruiz','Brandt','Achebe'].sort(()=>Math.random()-.5), CBK=['hawk','dove','book','gradual'], FSK=['populist','pincher','pragmatist','builder'];
+    BP.initMulti(np, ['pm','fm','cb','opp'].slice(0,np).map(r=>d.names[byRole(r)]||AIN.pop()));
+    g.multi.players.forEach(pl=>{ pl.uid=byRole(pl.role)||null; if (!pl.uid){ pl.ai=true; pl.pers={cb:cryptoPick(CBK), fis:cryptoPick(FSK)}; pl.goal=cryptoPick(BP.multiGoalPool(pl.role)).id; } });
+    g.pol.humanOpp = g.multi.players.some(p=>p.role==='opp' && !p.ai);
+    g.news[0].s = g.multi.players.map(pl=>`${pl.name}${pl.ai?' (AI)':''}: ${ROLE_NAME[pl.role]}`).join('; ')+'. '+g.news[0].s+(d.clock===0?' No clock: the quarter waits for everyone.':` Each quarter has a ${Math.round((d.clock||TURN_MS)/60000)}-minute clock.`);
   } else {
     const fN=d.names[d.uids.find(u=>d.roles[u]==='fiscal')], cN=d.names[d.uids.find(u=>d.roles[u]==='cb')];
     g.news[0].s = `${fN} is finance minister; ${cN} runs the central bank. ` + g.news[0].s + (d.clock===0?' No clock: the quarter waits for both desks.':` Each quarter has a ${Math.round((d.clock||TURN_MS)/60000)}-minute clock.`);
@@ -263,9 +265,10 @@ function applyLock(){ // central bank: the finance minister has moved, so open t
 }
 
 /* ---------- 3-4 players online ---------- */
+const hum = (g,r) => g.multi.players.some(p=>p.role===r && !p.ai);   // a person (not an AI) holds this seat
 // stages each quarter: prime minister -> finance minister -> (budget review by the PM) -> opposition -> central bank
 function mStage(g, d){
-  const q=g.qn, has=r=>g.multi.players.some(p=>p.role===r), humanPM=has('pm'), humanFM=has('fm'), humanOpp=has('opp'), humanCB=has('cb');
+  const q=g.qn, has=r=>hum(g,r), humanPM=has('pm'), humanFM=has('fm'), humanOpp=has('opp'), humanCB=has('cb');
   const pmDone = !humanPM || d.pmLockedQ===q, fmDone = d.fmLockedQ===q, pmrDone = true, oppDone = !humanOpp || d.oppLockedQ===q, cbDone = d.cbLockedQ===q;
   const voteDue = mVoteDue(g), voted = !voteDue || g.multi.players.every(p=>!p.uid || d[`voted_${q}_${p.uid}`]);
   return {q, humanPM, humanFM, humanOpp, humanCB, pmDone, fmDone, pmrDone, oppDone, cbDone, voteDue, voted, stage: !voted ? 'vote' : (pmDone && fmDone && oppDone) ? 'cb' : 'desks'};
@@ -286,12 +289,12 @@ function mApply(){
     if (!st.humanPM && !g.pmPlan){ g.pmPlan=P().aiPmPlan(); P().applyPmPlan(g.pmPlan); }
     g.seat='fm'; g.phase='mdesk'; return true;
   }
-  if (r==='cb' && !st.fmDone && !st.humanFM && !st.humanPM && !mFetching){ // nobody to write the budget: the civil service does it
+  if (r===['cb','opp'].find(x=>hum(g,x)) && !st.fmDone && !st.humanFM && !st.humanPM && !mFetching){ // nobody to write the budget: the civil service does it
     mFetching=true; const gg=adopt(gdoc.state); const keep=G(); setG(gg); P().applyPmPlan(P().aiPmPlan()); aiFmMove(gg, false); const data=mPatch(), pub=pubBudget(gg); setG(keep);
     B.createMove(gid, `${q}_fm`, {by:me.uid, role:'fm', q, data, at:Date.now(), auto:true}).then(()=>B.updateGame(gid, {fmLockedQ:q, budget:pub})).catch(()=>{}).finally(()=>{ mFetching=false; });
     return false;
   }
-  if (st.stage==='cb' && !g.multi.players.some(p=>p.role==='cb') && r===['pm','fm','opp'].find(x=>g.multi.players.some(p=>p.role===x)) && !mFetching && !busy){ // acting chief: no human central banker
+  if (st.stage==='cb' && !hum(g,'cb') && r===['pm','fm','opp'].find(x=>hum(g,x)) && !mFetching && !busy){ // acting chief: no human central banker
     mFetching=true; busy=true; const gg=adopt(gdoc.state); const keep=G(); setG(gg); const i=P().autoCB(); setG(keep);
     const cb={i, lolr:false, qe:'hold', pend:null, breakPeg:false, mandC:null, x:{}, rot:null};
     B.createMove(gid, `${q}_cb`, {by:me.uid, role:'cb', q, data:JSON.stringify(cb), at:Date.now(), auto:true}).then(()=>resolveQuarter(cb)).catch(e=>console.warn(e)).finally(()=>{ mFetching=false; busy=false; });
@@ -337,13 +340,13 @@ async function mResolve(cb){
   const fmv = (d.reviewQ===q ? await B.getMove(gid, `${q}_pmr`) : null) || await B.getMove(gid, `${q}_fm`);
   if (!fmv){ setTimeout(()=>mResolve(cb), 1500); return; }
   const g=adopt(d.state); setG(g);
-  const hasOpp = g.multi.players.some(p=>p.role==='opp');
+  const hasOpp = hum(g,'opp');
   const om = hasOpp ? await B.getMove(gid, `${q}_opp`) : null;
   const f=JSON.parse(fmv.data), o=om?JSON.parse(om.data):{};
-  let rotIn=null; if (P().rotOn && (()=>{ const gg=G(); return gg.multi && gg.multi.n>=3; })()){ try { const pmv=g.multi.players.some(p=>p.role==='pm') ? await B.getMove(gid, `${q}_pm`) : null, fm2=d.reviewQ===q ? await B.getMove(gid, `${q}_fm`) : fmv;
+  let rotIn=null; if (P().rotOn && (()=>{ const gg=G(); return gg.multi && gg.multi.n>=3; })()){ try { const pmv=hum(g,'pm') ? await B.getMove(gid, `${q}_pm`) : null, fm2=d.reviewQ===q ? await B.getMove(gid, `${q}_fm`) : fmv;
     rotIn={pm:pmv?(JSON.parse(pmv.data).rotIn||null):null, fm:fm2?(JSON.parse(fm2.data).rot||null):null, opp:o.rot||null, cb:cb.rot||null}; } catch(e){ console.warn(e); } }
   mTake(g, f); g.fmProp=null; g.rotIn=rotIn;
-  try { const pmv=g.multi.players.some(p=>p.role==='pm') ? await B.getMove(gid, `${q}_pm`) : null; if (pmv){ const plan=JSON.parse(pmv.data); g.pmPlan=plan; P().applyPmPlan(plan); } } catch(e){ console.warn(e); }
+  try { const pmv=hum(g,'pm') ? await B.getMove(gid, `${q}_pm`) : null; if (pmv){ const plan=JSON.parse(pmv.data); g.pmPlan=plan; P().applyPmPlan(plan); } else if (!hum(g,'pm') && g.multi.players.some(p=>p.role==='pm' && p.ai)){ const plan=P().aiPmPlan(); g.pmPlan=plan; P().applyPmPlan(plan); } } catch(e){ console.warn(e); }
   try { if (mVoteDue(g)){ const bal={}; for (const pl of g.multi.players){ if (!pl.uid) continue; const b=await B.getBallot(gid, q, pl.uid); if (b) bal[pl.role]=b; }
       const w=v=>v==='remove'?'against':v==='keep'?'for':null, gov=bal.pm||bal.fm;
       if (g.pol.votePending){ g.whip = w(gov&&gov.cbv) || g.whip || 'for'; g.oppWhip = w(bal.opp&&bal.opp.cbv) || g.oppWhip || null; }
@@ -360,7 +363,7 @@ async function mDefaults(){
   const g0=adopt(gdoc.state), BP=P(); g0.phase='front';
   const keep=G(); setG(g0);
   const st=mStage(g0,gdoc), mi=g0.multi.players.findIndex(p=>p.uid===me.uid), r=mi>=0?g0.multi.players[mi].role:null, q=g0.qn, last=BP.last(g0.E);
-  const first = pref => pref.find(x=>g0.multi.players.some(p=>p.role===x));   // which player fills in for a late one
+  const first = pref => pref.find(x=>hum(g0,x));   // which player fills in for a late one
   let resolved=false;
   try {
     if (st.stage==='pm' && r===first(['fm','cb','opp'])){
@@ -587,7 +590,7 @@ async function saveStats(g){
     const okc=['Golden Age','Steady Hands','Muddled Through'].includes(t.tier) && t.fails===0;
     const goal=BP.AGENDAS.fiscal.concat(BP.AGENDAS.cb).find(x=>x.id===pl.goal);
     let ok=false; try { ok = okc && (pl.goal==='gov' ? ['pm','fm'].includes(pl.role) : pl.goal==='top' ? pl.role==='pm' : goal.check(g.E,g,i)); } catch(e){}
-    const rec={role:pl.role, won:ok, tier:t.tier, total:Math.round(t.total*10)/10, profile:g.profile, diff:g.diff, at:Date.now(), vs:g.multi.players.filter(p=>p.uid!==me.uid).map(p=>p.name).join(', '), vsUids:g.multi.players.filter(p=>p.uid&&p.uid!==me.uid).map(p=>p.uid), vsNames:Object.fromEntries(g.multi.players.filter(p=>p.uid&&p.uid!==me.uid).map(p=>[p.uid,p.name])), goal:goal?goal.t:pl.goal, players:g.multi.n, state:publicState()};
+    const rec={role:pl.role, won:ok, tier:t.tier, total:Math.round(t.total*10)/10, profile:g.profile, diff:g.diff, at:Date.now(), vs:g.multi.players.filter(p=>p.uid!==me.uid).map(p=>p.name+(p.ai?' (AI)':'')).join(', '), vsUids:g.multi.players.filter(p=>p.uid&&p.uid!==me.uid).map(p=>p.uid), vsNames:Object.fromEntries(g.multi.players.filter(p=>p.uid&&p.uid!==me.uid).map(p=>[p.uid,p.name])), goal:goal?goal.t:pl.goal, players:g.multi.n, state:publicState()};
     await B.saveResult(me.uid, gid, rec, me.name); await publishProfile(); return;
   }
   const a=BP.AGENDAS[role()].find(x=>x.id===g.agenda[role()]);
@@ -804,6 +807,7 @@ function vWaitJoin(){
   <p class="note">${d.hostUid===me.uid?'Click an empty chair to move. As host, click two players to swap their seats.':'Click an empty chair to move there before the host starts.'}</p>
   <article class="lead">${d.uids.length<(d.np||2)?`<h2>Send ${(d.np||2)>2?'your friends':'your friend'} this code</h2><div class="codeplate"><small>ROOM CODE</small><p class="code" tabindex="0" title="${d.code}">${d.code}</p><button id="o-copycode" class="alt2">Copy code</button></div>
     <p>You play the <b>${ROLE_NAME[d.roles[me.uid]]}</b>. ${(d.np||2)>2?`Players: ${d.uids.length} of ${d.np}.`:''} Or send the link: <span class="note">${esc(link)}</span></p>
+    ${d.hostUid===me.uid && np>2 && d.uids.length<np ? `<p><button id="o-aifill" class="aifill">Start now · AI takes ${np-d.uids.length} empty chair${np-d.uids.length>1?'s':''}</button></p>` : ''}
     <p><button id="o-share">Share invite</button> <button class="alt2" id="o-cancel">Cancel game</button></p><p class="note" id="o-copied"></p>`
     : '<h2>Everyone is here. Setting up the economy…</h2>'}</article></div></section>`;
 }
@@ -849,7 +853,7 @@ async function decideExtend(force){
   deciding=false;
 }
 async function publishNow(d){
-  const ng=G(), f={state:publicState(), ver:d.ver+1, q:ng.qn, phase:ng.phase, ...(ng.multi&&isMG()?{roles:Object.fromEntries(ng.multi.players.map(p=>[p.uid,p.role]))}:{}), status: ng.phase==='end'?'ended':'playing', fiscalLockedQ:0, cbLockedQ:0, budget:'', deadline:Date.now()+QMS()};
+  const ng=G(), f={state:publicState(), ver:d.ver+1, q:ng.qn, phase:ng.phase, ...(ng.multi&&isMG()?{roles:Object.fromEntries(ng.multi.players.filter(p=>p.uid).map(p=>[p.uid,p.role]))}:{}), status: ng.phase==='end'?'ended':'playing', fiscalLockedQ:0, cbLockedQ:0, budget:'', deadline:Date.now()+QMS()};
   for (const u of d.uids) f[`ext_${u}`]=null;
   try { await B.publish(gid, d.ver, f); localVer=d.ver+1; if (ng.phase==='end'){ await loadEnd(); render(); } }
   catch(e){ console.warn('publish', e); localVer=-1; if (gdoc) onGame(gdoc); }
@@ -914,6 +918,7 @@ const NET = window.NET = {
       else if (g.phase!=='replay'){ try { localStorage.setItem(offKey(), JSON.stringify({solo, g})); } catch(e){} }
     }
     on('o-cancel', cancelGame);
+    on('o-aifill', ()=>{ if (gdoc && gdoc.status==='lobby' && gdoc.hostUid===me.uid) startAsHost(); });
     if (G() && G().phase==='m-myagenda') on('go-ag', ()=>window.NET.agendaDone());
     on('o-share', async()=>{ const link=`${location.origin}${location.pathname}?join=${gdoc.code}`, text=`Play Basis Points with me. Code ${gdoc.code}: ${link}`;
       try { if (navigator.share) await navigator.share({title:'Basis Points', text}); else { await navigator.clipboard.writeText(text); $('#o-copied').textContent='Invite copied.'; } } catch(e){} });
