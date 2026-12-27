@@ -3020,7 +3020,7 @@ function resolve(m){
   if (pwr.emerg){ const e={rebate:{tr:1}, spend:{base:1.5}, bailout:{base:.8, tr:.4}}[pwr.emerg]||{}; for (const k in e) m={...m, [k]:(m[k]??p[k]??0)+e[k]}; }
   if (isMulti()){ const fm=seatOf('fm'); if (fm>=0) G.multi.players[fm].loose+=(m.base+m.inv+(m.tr??p.tr??0)-p.base-p.inv-(p.tr||0))+(p.tax-m.tax); }
   if (isBudget() && !G.passApplied) m = {...m, ...passBudget(m)};
-  const fx = cardFx(c, G.choice);
+  const fx = cardFx(c, G.choice); if (G.pmLeak) fx.credHit=(fx.credHit||0)+.05;
   const pegNews=[];
   if (G.scen){ const ya=q(E, Math.max(0, qn-4)); fx.credTgt = ya.pi-1; }
   if (G.peg && G.peg.on){
@@ -3109,7 +3109,7 @@ function resolve(m){
     let st=0; if ((G.pol.seats??50)<(G.lastSeats??50)) st++; st+=broken.length*2; if (pol.votes && pol.votes.some(x=>x.q===qn && (x.struck||x.removed))) st+=2; if (r.pi>E.P.tgt+2) st++; if (r.u>E.P.nairu+1.5) st++; if (r.gr<0) st++;
     G.oppMom = Math.min(10, Math.max(0, Math.floor(((G.oppMom||0)-spentM)*.8) + st)); G.lastSeats=G.pol.seats??50;
   }
-  news.push(...pnews, ...pegNews); if (G.overNews){ news.push(G.overNews); G.overNews=null; } G.overOK=false;
+  news.push(...pnews, ...pegNews); if (G.overNews){ news.push(G.overNews); G.overNews=null; } if (G.pmLeak){ news.unshift({h:`LEAKED NOTE: Prime Minister Leaned on the Central Bank`, s:`“${G.pmLeak}” Markets question the bank's independence; its credibility falls.`}); G.pmLeak=null; } G.overOK=false;
   if (qn===2 && G.multi && G.multi.players.some(p=>p.ai)) for (const p of G.multi.players.filter(p=>p.ai)){ const k=p.role==='cb'?AI_CB[p.pers.cb].n:AI_FIS[p.pers.fis].n; news.push({h:`Profile: ${p.name} Is ${k.replace(/^an? /,'').replace(/\b\w/g,x=>x.toUpperCase())}`, s:`Two quarters in, the pattern is clear: the AI in the ${p.role==='cb'?'central bank':p.role==='fm'?'finance ministry':p.role==='pm'?'prime minister\'s office':'opposition'} plays like ${k}.`}); }
   if (qn===2 && G.aiP && !G.multi){ const cb=G.aiP.cb, fs=G.aiP.fis; news.push(cb ? {h:`Profile: The Central Bank Chief Is ${AI_CB[cb].n.replace(/^an? /,'').replace(/\b\w/g,x=>x.toUpperCase())}`, s:`Two quarters in, the pattern is clear: your AI counterpart is ${AI_CB[cb].n}.`} : {h:`Profile: The Finance Minister Is ${AI_FIS[fs].n.replace(/^an? /,'').replace(/\b\w/g,x=>x.toUpperCase())}`, s:`Two quarters in, the pattern is clear: your AI counterpart is ${AI_FIS[fs].n}.`}); }
   if (r.status!=='OK') news.push({h:`${r.status.toUpperCase()}: Country in Trouble`, s:'A hard fail. The game will end in Collapse.'});
@@ -3668,6 +3668,7 @@ function seatKey(){ return G.phase==='mdesk' ? (G.seat==='pmr'?'pm':G.seat) : G.
 const FORM_NAME = {fm:['Red budget box','The budget'], cb:['Rate decision','Green ledger'], pm:['Instructions','To the finance minister'], opp:['Strategy memo','Opposition'], pmr:['Budget for review','From the finance minister']};
 function inboxItems(who){
   const out=[], j=jointState(), seat = G.phase==='mdesk' ? G.seat : (who==='cb'?'cb':'fm');
+  if (window.NET && NET.noteBox){ const nb=NET.noteBox(G.phase==='cb'?'cb':seat); if (nb) out.push(nb); }
   if (seat==='fm' || seat==='pm' || seat==='pmr') out.push(pmBox());
   const vr = typeof voteRisk==='function' ? voteRisk() : ''; if (vr) out.push(`<div class="memo"><small>Lawmakers</small>${vr}</div>`);
   if (G.pol.votePending) out.push(`<div class="memo"><small>Lawmakers</small><p>A confidence vote on the central bank chief is held this quarter.${G.pol.voteReason?' '+esc(G.pol.voteReason)+'.':''}</p></div>`);

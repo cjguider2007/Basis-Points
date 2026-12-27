@@ -38,6 +38,8 @@ function firebaseBackend(){
     async getMove(id, mid){ try { const s=await F.getDoc(F.doc(db,'games',id,'moves',mid)); return s.exists()?s.data():null; } catch(e){ return null; } },
     async setDraft(id, r, obj){ await F.setDoc(F.doc(db,'games',id,'drafts',r), obj); },
     watchDraft(id, r, cb){ return F.onSnapshot(F.doc(db,'games',id,'drafts',r), s=>cb(s.exists()?s.data():null), ()=>{}); },
+    async sendNote(id, k, obj){ await F.setDoc(F.doc(db,'games',id,'notes',k), obj); },
+    watchNote(id, k, cb){ return F.onSnapshot(F.doc(db,'games',id,'notes',k), s=>cb(s.exists()?s.data():null), ()=>cb(null)); },
     async castBallot(id, q, uid, obj){ await F.setDoc(F.doc(db,'games',id,'ballots',`${q}_${uid}`), obj); },
     async getBallot(id, q, uid){ try { const s=await F.getDoc(F.doc(db,'games',id,'ballots',`${q}_${uid}`)); return s.exists()?s.data():null; } catch(e){ return null; } },
     async setSecret(id, uid, obj){ await F.setDoc(F.doc(db,'games',id,'secrets',uid), obj); },
@@ -79,6 +81,8 @@ function mockBackend(user){
     async createMove(id,mid,obj){ const d=await get('games/'+id), role=mid.split('_')[1]; const vals=Object.values(d.roles), mine=d.roles[user.uid], ok = mine===role || (role==='pmr'&&mine==='pm') || (role==='fm'&&mine==='pm'&&!vals.includes('fm')) || (role==='fm'&&!vals.includes('fm')&&!vals.includes('pm')) || (role==='cb'&&!vals.includes('cb')&&d.uids.includes(user.uid)); if (!ok && Date.now()<=d.deadline) throw new Error('denied'); await api('create',{k:`games/${id}/moves/${mid}`, v:obj}); },
     async getMove(id,mid){ const m=await get(`games/${id}/moves/${mid}`); if (!m || !(await canReadMove(id,mid,m))) return null; return m; },
     async setDraft(id,r,obj){ const d=await get('games/'+id); if (d.roles[user.uid]!==r) throw new Error('denied'); await api('put',{k:`games/${id}/drafts/${r}`, v:obj}); },
+    async sendNote(id,k,obj){ const d=await get('games/'+id); if (d.roles[user.uid]!=='pm' || !['fm','cb'].includes(obj.to) || String(obj.text).length>140) throw new Error('denied'); await api('create',{k:`games/${id}/notes/${k}`, v:obj}); },
+    watchNote(id,k,cb){ let last='', on=true; const poll=async()=>{ if(!on) return; try { const d=await get('games/'+id), v=await get(`games/${id}/notes/${k}`); const ok = v && (v.by===user.uid || d.roles[user.uid]===v.to || d.status==='ended'); const s=JSON.stringify(ok?v:null); if (s!==last){ last=s; cb(ok?v:null); } } catch(e){} setTimeout(poll, 500); }; poll(); return ()=>{ on=false; }; },
     watchDraft(id,r,cb){ let last='', on=true; const poll=async()=>{ if(!on) return; try { const d=await get('games/'+id); const mine=d.roles[user.uid]; if (!(['fm','fiscal'].includes(mine) && r==='cb')){ const v=await get(`games/${id}/drafts/${r}`); const s=JSON.stringify(v); if (s!==last){ last=s; cb(v); } } } catch(e){} setTimeout(poll, 400); }; poll(); return ()=>{ on=false; }; },
     async castBallot(id,q,uid,obj){ if (uid!==user.uid) throw new Error('denied'); await api('create',{k:`games/${id}/ballots/${q}_${uid}`, v:obj}); },
     async getBallot(id,q,uid){ const b=await get(`games/${id}/ballots/${q}_${uid}`); if (!b) return null; if (uid===user.uid) return b; const d=await get('games/'+id); if (d.status==='ended' || Date.now()>d.deadline) return b; for (const u of d.uids) if (!(await get(`games/${id}/ballots/${q}_${u}`))) return null; return b; },
@@ -224,7 +228,7 @@ async function ensureAgenda(){
 async function onGame(d){
   if (!d){ lobbyMsg='That game no longer exists.'; return toLobby(); }
   gdoc=d;
-  checkReacts(); checkNudge(); checkReturned(); reviewTick();
+  checkReacts(); checkNudge(); checkReturned(); reviewTick(); watchNotes();
   if (!d.uids.includes(me.uid)){ lobbyMsg='You are not a player in that game.'; return toLobby(); }
   if (d.status==='cancelled'){ lobbyMsg='The game was cancelled.'; return toLobby(); }
   if (d.status==='lobby'){
@@ -360,6 +364,7 @@ async function mResolve(cb){
       if (g.pm && g.pm.votePending){ g.fmWhip = w(bal.pm&&bal.pm.fmv) || g.fmWhip || 'for'; }
       if (P().rotOn && g.multi.n>=3){ g.rotIn = {}; for (const [r,b] of Object.entries(bal)) if (b.rot) g.rotIn[r]=b.rot; }
       g.ballots = Object.fromEntries(Object.entries(bal).map(([r,b])=>[r,{cbv:b.cbv||null, fmv:b.fmv||null}])); } } catch(e){ console.warn(e); }
+  if (d[`leak_${q}`]) g.pmLeak=String(d[`leak_${q}`]).slice(0,140);
   Object.assign(g, {oppAction:o.oppAction||null, oppBloc:o.oppBloc||null, oppWhip:o.oppWhip||g.oppWhip||null, oppQs:o.oppQs||null, oppExtra:o.oppExtra||null, oppLeak:o.oppLeak||null, oppFili:!!o.oppFili}, cb.x||{});
   g.pend={...g.pend, cb:cb.pend}; g.lolr=cb.lolr; g.qe=cb.qe; g.breakPeg=!!cb.breakPeg;
   if (g.mand && cb.mandC) g.mand.cb=cb.mandC;
@@ -828,6 +833,23 @@ async function signReview(f, r){
     await B.createMove(gid, `${r.q}_pmr`, {by:me.uid, role:'pmr', q:r.q, data, at:Date.now()}); await B.updateGame(gid, {pmrLockedQ:r.q, budget:pub}); toast('Signed. The budget goes to lawmakers.'); try { P().SND.seal(); } catch(e){} }
   catch(e){ setG(keep); notice='The signature could not be sent.'; console.warn(e); }
   busy=false; render(); }
+// ---- PM private notes: one note per minister per quarter, one-way; a note to the chair can leak ----
+let noteSubs=[], noteQ=-1, notesIn=[], notesOut={}, noteSeen={};
+function watchNotes(){ const g=G(); if (!g || !gid || !isMG() || noteQ===g.qn) return; for (const u of noteSubs) try { u(); } catch(e){} noteSubs=[]; noteQ=g.qn; notesOut={};
+  const r=role(); const keys = r==='pm' ? ['fm','cb'] : ['fm','cb'].includes(r) ? [r] : [];
+  for (const to of keys) noteSubs.push(B.watchNote(gid, `${g.qn}_${to}`, n=>{ if (!n) return; if (r==='pm'){ notesOut[to]=n; return; }
+    const id=n.q+'_'+n.to; if (noteSeen[id]) return; noteSeen[id]=1; notesIn.unshift(n); toast(`☎ The prime minister: “${n.text}”`, 10000); try { P().SND.ring(); } catch(e){} })); }
+function noteBox(seat){ const g=G(); if (!g || !isMG() || !gdoc) return ''; const r=role();
+  if (r==='pm' && (seat==='pm'||seat==='pmr')){ const can=['fm','cb'].filter(x=>g.multi.players.some(p=>p.role===x && !p.ai)); if (!can.length) return '';
+    const sent=can.filter(x=>notesOut[x]).map(x=>`<p class="note">Sent to the ${x==='fm'?'finance minister':'chair'}: “${esc(notesOut[x].text)}”</p>`).join('');
+    const open=can.filter(x=>!notesOut[x]); return `<div class="memo privline"><small>Private line · from the PM</small>${sent}${open.length?`<p>${open.map((x,i)=>`<label><input type="radio" name="nt-to" value="${x}" ${i===0?'checked':''}> ${x==='fm'?'Finance minister':'Central bank chair'}</label>`).join(' ')}</p>
+      <textarea id="nt-text" maxlength="140" placeholder="Up to 140 characters. They read it on their phone; they can't reply."></textarea><p><button id="nt-send">Send note</button> <small class="note">${open.includes('cb')?'Notes to the chair can leak to the paper.':''}</small></p>`:''}</div>`; }
+  if (['fm','cb'].includes(r)) return notesIn.filter(n=>n.to===r).slice(0,4).map(n=>`<div class="memo privnote"><small>☎ From the prime minister · Q${n.q} · private</small><p>${esc(n.text)}</p></div>`).join('');
+  return ''; }
+async function sendNote(){ const g=G(), to=(document.querySelector('input[name=nt-to]:checked')||{}).value, text=(($('#nt-text')||{}).value||'').trim().slice(0,140); if (!to || !text) return;
+  const obj={by:me.uid, to, text, q:g.qn, at:Date.now()};
+  try { await B.sendNote(gid, `${g.qn}_${to}`, obj); notesOut[to]=obj; toast('Note sent.'); if (to==='cb' && Math.random()<.25) await B.updateGame(gid, {[`leak_${g.qn}`]:text}); } catch(e){ toast('You already sent that minister a note this quarter.'); }
+  render(); }
 let lastRvKey=null;
 function reviewTick(){ const g=G(); if (!g || !isMG()) return; const r=reviewInfo(), k=JSON.stringify(r||0); if (k===lastRvKey) return; const first=lastRvKey==null; lastRvKey=k; if (first || g.phase!=='mdesk') return;
   try { P().drawDeskArt(); } catch(e){} const slot=document.getElementById('o-rvslot'); if (slot){ slot.innerHTML=returnedBanner(); const a=slot.querySelector('#o-review'); if (a) a.onclick=()=>openReview(); const b=slot.querySelector('#o-revise'); if (b) b.onclick=()=>{ g.revising=true; render(); }; }
@@ -901,7 +923,7 @@ async function publishNow(d){
 async function endRun(){ const d=gdoc, g=adopt(d.state); setG(g); P().endPlay(); await publishNow(d); }
 function chainNext(){ if (local){ const g=G(); return startLocal({profile:g.profile, diff:g.diff, kind:'chain'}); } if (solo){ const g=G(); startSolo({role:g.mode==='soloF'?'fiscal':'cb', profile:g.profile, diff:g.diff, kind:'chain'}); } }
 const VIEWS = {'m-board':vBoard, 'm-myagenda':vMyAgenda, 'm-howto':vHowto, 'm-title':vTitle, 'm-play':vPlay, 'm-multi':vMulti, 'm-modes':vModes, 'm-eras':vEras, 'm-setup':vSetupSheet, 'm-join':vJoin, 'm-signin':vSigninM, 'm-record':vRecord, 'o-waitjoin':vWaitJoin, 'o-loading':vLoading, wait:vWait, mvote:vMVote};
-const NET = window.NET = {reviewState, openReview, returnedBanner,
+const NET = window.NET = {noteBox, notesCount:()=>notesIn.length, reviewState, openReview, returnedBanner,
   _dbg(){ return {gdoc, localVer, role:role(), phase:G()&&G().phase, qn:G()&&G().qn}; },
   myName(){ return me && me.name ? me.name : ''; },
   achSync(st){ if (!me) return; let mug={}; try { mug=JSON.parse(localStorage.getItem('bp_mug')||'{}'); } catch(e){} B.setAch(me.uid, {ach:st, mug}).catch(()=>{}); },
@@ -959,6 +981,7 @@ const NET = window.NET = {reviewState, openReview, returnedBanner,
     }
     on('o-cancel', cancelGame);
     for (const b of document.querySelectorAll('[data-nudge]')) b.onclick=()=>sendNudge(b.dataset.nudge);
+    on('nt-send', sendNote);
     on('o-revise', ()=>{ const g=G(); g.phase='mdesk'; g.seat='fm'; g.revising=true; render(); });
     on('o-review', ()=>openReview());
     on('o-postpaper', ()=>{ const g=G(); g.phase='front'; g.peekPaper=true; render(); });

@@ -62,6 +62,23 @@ service cloud.firestore {
           && !(game(g).roles[request.auth.uid] in ['fm', 'fiscal'] && r == 'cb');
       }
 
+      // L private notes from the PM, named "<quarter>_<fm|cb>". One per minister per quarter, create-only.
+      // Readable by the PM who wrote it and the minister it is addressed to (empty slots readable so phones can listen).
+      match /notes/{n} {
+        allow create: if signedIn() && request.auth.uid in game(g).uids
+          && game(g).roles[request.auth.uid] == 'pm'
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.to in ['fm', 'cb']
+          && n == string(request.resource.data.q) + '_' + request.resource.data.to
+          && request.resource.data.text is string && request.resource.data.text.size() <= 140;
+        allow read: if signedIn() && request.auth.uid in game(g).uids && (
+          resource == null
+          || resource.data.by == request.auth.uid
+          || game(g).roles[request.auth.uid] == resource.data.to
+          || game(g).status == 'ended');
+        allow update, delete: if false;
+      }
+
       // I2 sealed Parliament ballots, named "<quarter>_<uid>". Create-only.
       // Readable by their writer, and by everyone once every player has voted (or the clock ran out).
       match /ballots/{b} {
