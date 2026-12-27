@@ -825,9 +825,9 @@ async function openReview(){
     ${fc?`<h3>BANK STAFF FORECAST</h3><table><tr><td>Inflation next year</td><td class="r">${BP.f1(fc.pi)}%</td></tr><tr><td>Output gap</td><td class="r">${BP.sgn(fc.y)}</td></tr></table>`:''}
     ${r.kind==='budget'?'<p class="mut">Lawmakers then pass their usual share of the change.</p>':'<p class="mut">Signing lets spending go over the year\'s cap this quarter.</p>'}</div>
     <div class="rv-side">${r.rev2?'<p class="mut">This is the revision. You can only sign it.</p>':`<h3>NOTE TO THE FM</h3><textarea id="rv-note" maxlength="140" placeholder="Only sent if you return it"></textarea>`}
-    <button id="rv-sign" class="rv-ok">Sign · send to lawmakers</button>${r.rev2?'':'<button id="rv-ret" class="rv-no">Return with note</button>'}<button id="rv-close" class="ghostbtn">Close</button></div></div>`;
+    <button id="rv-sign" class="rv-ok">Sign · send to lawmakers</button>${r.rev2?'':'<button id="rv-ret" class="rv-no">Return with note</button>'}<button id="rv-close" class="ghostbtn">Not yet: back to my desk</button></div></div>`;
   document.body.appendChild(d);
-  d.querySelector('#rv-close').onclick=()=>d.remove();
+  d.querySelector('#rv-close').onclick=()=>{ d.remove(); try { if (G().phase==='mdesk') P().openItem('decide'); } catch(e){} };
   d.querySelector('#rv-sign').onclick=async()=>{ d.remove(); await signReview(f, r); };
   const rb=d.querySelector('#rv-ret'); if (rb) rb.onclick=async()=>{ const note=(d.querySelector('#rv-note').value||'').trim().slice(0,140); d.remove(); try { await B.updateGame(gid, {[`ret_${r.q}`]:{note, at:Date.now()}}); toast('Returned to the finance minister.'); try { P().SND.whoosh(); } catch(e){} } catch(e){ console.warn(e); } render(); };
 }
