@@ -1652,6 +1652,24 @@ function openLedgerParts(k,hist,from,to,qn){ // the central bank's leather rate 
 function telexTex(k,rows,live){ const t=new Tex(40,46,'#f6f1e2',k,k*.9); t.noise(['#ebe4cf',null],.06,1,15); t.rect(0,0,40,6,'#26231f'); t.text('FM DRAFT',3,1,'#f6f1e2'); if(live){ t.disc(35,3,1.8,'#e23a3a'); t.text('LIVE',31,1,'#f6f1e2',{align:'right'}); }
   rows.forEach(([l,v,col],i)=>{ t.text(l,2,9+i*5.4,'#3a3946'); t.text(v,38,9+i*5.4,col,{align:'right'}); }); t.text('...TYPING',2,9+rows.length*5.4+1,'#8a8476'); return t; }
 function telexParts(k,rows){ const m=box(40,46,.5,'#f6f1e2'); texTop(m[0],telexTex(k,rows,true)); const clip=T(box(12,3,2,'#c9a24a',{metal:1,z0:.5}),{y:21}); return [m,clip]; }
+
+function telexMachineParts(k,state,rows){ // a small telex printer at the desk edge; paper feeds out toward you
+  const body=box(46,26,12,'#2c3a34'); const bt=new Tex(46,26,'#2c3a34',k,k*.9); bt.noise(['#26332d','#34443d'],.1,1,4); for(let r=0;r<3;r++) for(let c=0;c<9;c++) bt.rect(4+c*4.4,10+r*4.4,3,3,'#d9d2bd'); bt.rect(3,2,40,5,'#1a2420'); bt.text('TELEX',23,2.4,'#c9a24a',{align:'center'}); texTop(body[0],bt);
+  const lamp=T(lathe([[1.6,0],[1.6,1.6]],state==='idle'?'#5a2a2a':state==='sent'?'#3e9a5c':'#e2a13a',{n:10}),{x:18,y:-8,z:12});
+  const n=state==='idle'?1:Math.max(2,rows.length+2), L=7+n*5.4;
+  const paper=box(40,L,.4,'#f6f1e2'); const pt=new Tex(40,L,'#f6f1e2',k,k*.9); pt.noise(['#ebe4cf',null],.06,1,15);
+  if(state==='idle') pt.text('NO DRAFT YET',20,2,'#8a8476',{align:'center'});
+  else { pt.text(state==='sent'?'BUDGET SENT':'FM DRAFT',20,1.4,state==='sent'?'#2f6b45':'#a32a30',{align:'center'}); if(state!=='sent') pt.disc(36,3.4,1.6,'#e23a3a'); rows.forEach(([l,v,col],i)=>{ pt.text(l,2,7+i*5.4,'#3a3946'); pt.text(v,38,7+i*5.4,col,{align:'right'}); }); if(state==='sent') pt.text('REVIEW THE BOX',20,7+rows.length*5.4+1,'#2f6b45',{align:'center'}); }
+  texTop(paper[0],pt);
+  return [body,lamp,T(paper,{y:-13-L/2,z:.2})]; }
+function sealedBoxParts(k,title,sub,stamp){ // the finance minister's red box, closed with a wax seal
+  const b=box(66,46,9,'#8e1c24'); const t=new Tex(56,40,'#8e1c24',k*66/56,k*.9*46/40); t.noise(['#7a141c','#a02a32'],.15,1,11); t.rect(3,3,50,.8,'#d6b45c'); t.rect(3,36,50,.8,'#c29a48'); t.rect(3,3,.8,34,'#d6b45c'); t.rect(52,3,.8,34,'#c29a48');
+  t.text(title,28,7,'#e2c06a',{align:'center'}); t.text(sub,28,13,'#c9a24a',{align:'center'});
+  if(stamp){ t.rect(8,24,40,10,null); const sc=stamp[1]; for(let i=0;i<40;i++){ t.px((8+i)*t.kx,24*t.ky,sc); } t.text(stamp[0],28,25.5,sc,{align:'center',font:'silk'}); }
+  texTop(b[0],t);
+  const wax=T(lathe([[6,0],[6.4,.8],[5.6,1.6],[0,1.8]],'#9b1d26',{n:16,capTex:crestTex(12,'#9b1d26','#d24a52',1.1),capM:'#9b1d26'}),{x:0,y:-6,z:9});
+  const ribbon=T(box(4,46,.4,'#c9a24a',{z0:9}),{x:0});
+  return [b,ribbon,wax]; }
 function vetoStampParts(){ const pad=box(16,10,4,'#2a2a2a'); const pt=new Tex(16,10,'#a8232b'); pt.text('VETO',8,2.5,'#f2ecdc',{align:'center'}); const handle=T(lathe([[3,4],[2.2,6],[2.2,12],[4,14],[4,17],[0,18]],'#4a2c1a',{n:12}),{}); return [pad,handle]; }
 function actionCardsParts(k){ const labs=[['BLOCK','#253760'],['CAMPAIGN','#2f6b45'],['ATTACK','#a8232b'],['SHADOW','#5a4a6a']]; return labs.map(([l,c],i)=>{ const b=box(24,34,.5,'#efe9da',{z0:i*.6}); const t=new Tex(24,34,'#efe9da',k,k*.9); t.rect(0,0,24,8,c); t.text(l,12,1.5,'#f4efe2',{align:'center'}); for(let r=0;r<4;r++) t.rect(3,13+r*4.5,18-(r*5)%7,.7,'#4a4a66'); texTop(b[0],t); return T(b,{rz:((i-1.5)*16)*D,x:(i-1.5)*16,y:-Math.abs(i-1.5)*3}); }); }
 function chipStackParts(n){ const parts=[]; for(let i=0;i<n;i++){ const t=new Tex(14,14,null); t.disc(7,7,6.8,'#c9a24a'); t.ring(7,7,4.6,5.4,'#7a5a24'); t.text('1',7,4.5,'#5a3a14',{align:'center'}); parts.push(T(lathe([[6.6,0],[6.6,1.6]],'#b8913e',{metal:1,n:16,capTex:t,capM:'#c9a24a'}),{z:i*1.7,x:((i*7)%3-1)*.4})); } return parts; }
@@ -1685,7 +1703,9 @@ function scene2(cv,o){
   const wr={x:-132,y:64,rz:24*D};
   flat.push({draw:()=>{ const c=Math.cos(wr.rz), s=Math.sin(wr.rz), at=(x,y)=>[wr.x+x*c-y*s, wr.y+x*s+y*c]; const st=at(0,30); chain(bez(st,[st[0]-30,st[1]+30],[st[0]-50,st[1]-20],[-200,10],40)); }});
   // tall layer
-  if(o.seat==='pm'){ F(dispatchParts(kA(112)),{x:-10,y:112,sc:1.55,id:'decide'}); if(o.draft!==null) F(telexParts(kA(110)*1.4,o.draft||[['SPENDING','+0.5','#a32a30'],['INVEST','+0.3','#a32a30'],['INC TAX','-0.5','#a32a30'],['SALES TAX','0.0','#5a554b'],['DEFICIT','4.1%','#a32a30']]),{rz:-4*D,x:-14,y:112,z:4,sc:1.35,id:'peek'}); A('decide',-10,112,6); A('peek',-14,112,6);
+  if(o.telexM){ Tl(telexMachineParts(kA(150)*1.3,o.telexM.state,o.telexM.rows||[]),{rz:-3*D,x:o.telexM.x??34,y:o.telexM.y??200,sc:1.2,id:'telex',key:-50}); A('telex',o.telexM.x??34,o.telexM.y??200,8); }
+  if(o.seat==='pm' && o.box){ Tl(sealedBoxParts(kA(112),o.box.title||'BUDGET',o.box.sub||'FROM THE FINANCE MINISTER',o.box.stamp),{x:-10,y:112,sc:1.55,id:'decide'}); A('decide',-10,112,14); }
+  if(o.seat==='pm'){ if(!o.box) F(dispatchParts(kA(112)),{x:-10,y:112,sc:1.55,id:'decide'}); if(o.draft!==null && !o.box && !o.telexM) F(telexParts(kA(110)*1.4,o.draft||[['SPENDING','+0.5','#a32a30'],['INVEST','+0.3','#a32a30'],['INC TAX','-0.5','#a32a30'],['SALES TAX','0.0','#5a554b'],['DEFICIT','4.1%','#a32a30']]),{rz:-4*D,x:-14,y:112,z:4,sc:1.35,id:'peek'}); A('decide',-10,112,6); A('peek',-14,112,6);
     Tl(vetoStampParts(),{rz:20*D,x:62,y:96,sc:1.4,id:'veto'}); A('veto',62,96,20);
     F(powerCardParts(kA(56),'FAST-TRACK',3,['ONE LINE','PASSES IN','FULL'],'#2f6b45'),{rz:-6*D,x:-2,y:46,id:'fast'}); A('fast',-2,46,1);
     F(powerCardParts(kA(56),'EMERGENCY',8,['REBATE,','SPENDING','OR BAILOUT'],'#a8232b'),{rz:5*D,x:40,y:44,id:'emerg'}); A('emerg',40,44,1);
@@ -1719,7 +1739,34 @@ function scene2(cv,o){
   end(); return {spots:spotsFrom(tags), anchors};
 }
 
-return {scene2, MUGC, resetFonts, gov, cabinetPick, scene, closeups, sceneSeat, title, lobby, cabinet, records, settings, tutorial};
+// sealed room: one pneumatic tube per seat; a canister lands when that player seals (concept)
+function postRoom(cv,o={}){
+  const seats=o.seats||[{r:'PM',col:'#2f5a3c',in:true,name:'ALICE'},{r:'FM',col:'#9b1d26',in:true,name:'BOB',me:true},{r:'CB',col:'#253760',in:false,name:'CAROL'},{r:'OPP',col:'#c9a23a',in:false,name:'DAVE'}];
+  const grow=o.mode==='grow', show=grow?seats.filter(x=>x.in):seats, n=seats.filter(x=>x.in).length;
+  return runScene(cv,{ox:240,oy:300,s:1.35,k:.0012,gy:.9,gz:.6},
+   {seat:'fm',horizon:150,wall:false,sky:(fy)=>{ for(let y=0;y<Math.ceil(fy)+2;y++) for(let x=0;x<W;x++){ const pan=(x%60<2)||(y%70<2&&y>20); put(x,y,C(y<18?'#2a1a12':pan?'#3e2618':(x%60<5?'#5a3a24':'#4a2e1c'))); }
+       for(let x=0;x<W;x++){ put(x,17,C('#8a6a2a')); put(x,18,C('#c9a24a')); put(x,Math.round(fy),C('#a06d43')); put(x,Math.round(fy)+1,C('#6a4228')); } },stains:[]},
+   (F,Tl)=>{
+     const N=show.length||1, gap=Math.min(96,320/Math.max(N,1));
+     const counter=box(420,70,40,'#4a2418'); const ct=new Tex(420,70,'#5a2c1c',1.2,1); ct.noise(['#4e2616','#663420'],.12,1,5); for(let y=0;y<70;y+=12) ct.rect(0,y,420,.8,'#3e1e12'); texTop(counter[0],ct);
+     Tl([counter],{x:0,y:150,key:40});
+     show.forEach((st,i)=>{ const x=(i-(N-1)/2)*gap; Tl(tubeParts(st.in?[{in:true,col:st.col,name:st.name}]:[],1.3).map(f=>f),{x,y:176,z:40,sc:1.5,key:-i}); });
+   },
+   {seat:'fm',base:.78,win:0,lamps:[[0,150,200,.28]],lampScr:[240,0],vig:.4},
+   ()=>{ const N=show.length||1, gap=Math.min(96,320/Math.max(N,1));
+     show.forEach((st,i)=>{ const x=(i-(N-1)/2)*gap, q=pj([x,150,40]); const px=Math.round(q[0]), py=Math.round(q[1])+6;
+       for(let y=py;y<py+18;y++) for(let xx=px-26;xx<px+26;xx++){ const e=Math.min(xx-(px-26),px+25-xx,y-py,py+17-y); put(xx,y,C(e<1?'#7a5a24':e<2?'#e2c171':'#c9a24a')); }
+       vtText(st.r,px,py+1,'#2a1f10',1,'center');
+       const lq=pj([x,176,40+1.5*250]); const lx=Math.round(q[0]), ly=24; for(let y=0;y<7;y++) for(let xx=0;xx<7;xx++){ const d=Math.hypot(xx-3,y-3); if(d<3.6) put(lx-3+xx,ly+y,C(st.in?(d<2?'#b8f5a8':'#3e9a5c'):(d<2?'#5a2a2a':'#3a1a1a'))); }
+       if(st.in) for(let y=-6;y<14;y++) for(let xx=-10;xx<11;xx++){ const d=Math.hypot(xx,y-3); if(d<10&&d>3.6){ const p=getp(lx+xx,ly+y); put(lx+xx,ly+y,[Math.min(255,p[0]+18*(1-d/10)),Math.min(255,p[1]+40*(1-d/10)),Math.min(255,p[2]+18*(1-d/10))]); } }
+       tinyText((st.in?'SEALED':'WAITING')+(st.me?' · YOU':''),px,py+22,st.in?'#cfe9c0':'#c9b9a0','center'); });
+     const bx=172,by=200,bw=136,bh=30; for(let y=by;y<by+bh;y++) for(let x=bx;x<bx+bw;x++){ const e=Math.min(x-bx,bx+bw-1-x,y-by,by+bh-1-y); put(x,y,C(e<2?'#2a2a2a':'#141414')); }
+     for(let k=0;k<seats.length;k++){ const cx=bx+8+k*(bw-16)/seats.length; for(let y=by+5;y<by+25;y++) for(let x=cx;x<cx+(bw-16)/seats.length-4;x++) put(x,y,C(y===by+15?'#000':'#222')); }
+     vtText(`${n} OF ${seats.length} SEALED`,bx+bw/2,by+8,'#f0d48a',1,'center');
+     if(!o.nocap) vtText('Post room · the quarter resolves when every tube has a canister',8,252,'#e9dcc0'); });
+}
+
+return {postRoom, scene2, MUGC, resetFonts, gov, cabinetPick, scene, closeups, sceneSeat, title, lobby, cabinet, records, settings, tutorial};
 })();
 
 /* Easter egg concept: the founding governor (an original character) cranks a money printer inside his portrait frame. Smooth vector animation. */
