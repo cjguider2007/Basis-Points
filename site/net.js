@@ -366,7 +366,7 @@ async function mResolve(cb){
       if (P().rotOn && g.multi.n>=3){ g.rotIn = {}; for (const [r,b] of Object.entries(bal)) if (b.rot) g.rotIn[r]=b.rot; }
       g.ballots = Object.fromEntries(Object.entries(bal).map(([r,b])=>[r,{cbv:b.cbv||null, fmv:b.fmv||null}])); } } catch(e){ console.warn(e); }
   if (d[`leak_${q}`]) g.pmLeak=String(d[`leak_${q}`]).slice(0,140);
-  Object.assign(g, {oppAction:o.oppAction||null, oppBloc:o.oppBloc||null, oppWhip:o.oppWhip||g.oppWhip||null, oppQs:o.oppQs||null, oppExtra:o.oppExtra||null, oppLeak:o.oppLeak||null, oppFili:!!o.oppFili, oppReply:o.oppReply||null, oppQ:o.oppQ||null, dealAns:o.dealAns||null, oppInq:!!o.oppInq, oppBillNew:o.oppBillNew||null}, cb.x||{});
+  Object.assign(g, {oppAction:o.oppAction||null, oppBloc:o.oppBloc||null, oppWhip:o.oppWhip||g.oppWhip||null, oppQs:o.oppQs||null, oppExtra:o.oppExtra||null, oppLeak:o.oppLeak||null, oppFili:!!o.oppFili, oppReply:o.oppReply||null, oppQ:o.oppQ||null, dealAns:o.dealAns||null, oppInq:!!o.oppInq, oppBillNew:o.oppBillNew||null, oppSecNew:o.oppSecNew||null}, cb.x||{});
   g.pend={...g.pend, cb:cb.pend}; g.lolr=cb.lolr; g.qe=cb.qe; g.breakPeg=!!cb.breakPeg;
   if (g.mand && cb.mandC) g.mand.cb=cb.mandC;
   P().resolve({...g.fiscalMove, i:cb.i});

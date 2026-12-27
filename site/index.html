@@ -2404,7 +2404,7 @@ function vPM(){
     <label><input type="radio" name="fmwhip" value="for"> Back ${esc(fmName)}</label><label><input type="radio" name="fmwhip" value="against"> Vote them out <small>A second lost vote removes them</small></label></fieldset>` : '';
   return `<section class="desk"><h2>${deskTitle('pm')} ${isBudget()?'<em>Budget quarter</em>':''}</h2>
     <p class="sub">You lead the ${esc(typeParty(pmType()))} government. ${esc(fmName)} runs the budget; you set priorities, answer event cards, whip votes${isBudget()?', and review the budget before lawmakers see it':''}.</p>
-  `+deskShell('fiscal', `<div id="o-rvslot">${window.NET&&NET.returnedBanner&&NET.live&&NET.live()?NET.returnedBanner():''}</div>${pmBox()}${mandBox('fiscal')}${cardBox()}${choice}${billBox()}${speechBox()}${qtAnswerBox()}${prio}${capBox()}${whipBox()}${fmVote}`,
+  `+deskShell('fiscal', `<div id="o-rvslot">${window.NET&&NET.returnedBanner&&NET.live&&NET.live()?NET.returnedBanner():''}</div>${pmBox()}${mandBox('fiscal')}${cardBox()}${choice}${secPmBox()}${billBox()}${speechBox()}${qtAnswerBox()}${prio}${capBox()}${whipBox()}${fmVote}`,
     '', `<button id="lock-pm">Send instructions to the finance minister</button>`, true);
 }
 // ---- PM speeches (every quarter), the opposition's reply (to last quarter's speech), question time ----
@@ -2557,7 +2557,31 @@ function billsPost(mods, news, r, p){ const qn=G.qn; G.bills=G.bills||[]; G.bill
   G.billWhip=null; G.dealAns=null;
   if (G.billNew && BILLS[G.billNew] && canIntro()){ G.bills.push({k:G.billNew, intro:qn, status:'whip'}); news.push({h:`Prime Minister Introduces the ${BILLS[G.billNew].t}`, s:`${BILLS[G.billNew].d} Whipping starts next quarter; lawmakers vote in Q${qn+2}.`}); }
   G.billNew=null; }
-function aiPmPlan(){ const c=CARDS[G.card], r=last(G.E), P=G.E.P, faith=G.scen?Math.min(.25,P.C0-.15):.25; return {speech:aiSpeech(), qtA:aiQtAnswer(), crisis:isCrisisCall()?'partial':null, choice: c.choice ? (c.choice.aiPick||'b') : null, whip: G.pol.votePending ? ((r.C<faith && (r.pi>P.tgt+1.5 || r.i>P.rs+P.tgt)) ? 'against' : 'for') : null, fmWhip:null, prio:null, ai:true}; }
+// ---- sectors: the PM names 1-2 priorities each Q1; the finance minister splits normal spending + investment across four ----
+const SECTORS = {infra:{t:'Infrastructure', e:'Roads, rail, broadband: slowly raises long-run growth'}, health:{t:'Health and schools', e:'Popular and steady: approval up'}, energy:{t:'Energy', e:'Builds resilience: oil shocks hurt less'}, defense:{t:'Defense', e:'Fast spending and jobs now; little long-run growth'}};
+const SECK = Object.keys(SECTORS);
+const humanFMseat = () => isMulti() ? seatOf('fm')>=0 : humanF();
+const secShare = () => G.secShare || {infra:25, health:25, energy:25, defense:25};
+const secPri = () => (G.secPri && G.secPri.year===yearNo(G.qn)) ? G.secPri.keys : [];
+const secShadow = () => (G.secShadow && G.secShadow.year===yearNo(G.qn)) ? G.secShadow.keys : [];
+function secPickBox(name, legend){ return `<fieldset class="choice"><legend>${legend}</legend>${Object.entries(SECTORS).map(([k,v])=>`<label><input type="checkbox" name="${name}" value="${k}"> <b>${esc(v.t)}</b> <small>${esc(v.e)}</small></label>`).join('')}<p class="note">Pick up to two.</p></fieldset>`; }
+function secPmBox(){ return humanPM() && isBudget() ? secPickBox('secpri', `This year's priority sectors (year ${yearNo(G.qn)})`) : ''; }
+function secOppBox(){ return isBudget() ? secPickBox('secsh', 'Your shadow priorities this year: you gain momentum each quarter the government underfunds them') : ''; }
+function secFmBox(){ const sh=secShare(), pri=secPri(), shd=secShadow();
+  return `<div class="fgrp secgrp"><h4>Where the money goes <small>shares of normal spending + investment</small></h4>${SECK.map(k=>`<div class="ctl secrow"><span>${pri.includes(k)?'★ ':''}${esc(SECTORS[k].t)}${shd.includes(k)?' <small class="shd">(opposition promise)</small>':''}</span><input type="range" id="sec-${k}" min="0" max="70" step="5" value="${sh[k]}"><output id="sec-${k}-o">${sh[k]}%</output></div>`).join('')}
+    <p class="note" id="sec-sum">${pri.length?`★ The prime minister's priorities this year. Keep each at 25%+ to win trust; under 20% and they notice.`:'No priorities set this year.'} Shares are scaled to add up to 100%.</p></div>`; }
+function readSec(){ if (!$('#sec-infra')) return null; const raw={}; let t=0; for (const k of SECK){ raw[k]=Math.max(0,+$('#sec-'+k).value||0); t+=raw[k]; } if (!t) return {infra:25,health:25,energy:25,defense:25};
+  const out={}; let acc=0; SECK.forEach((k,i)=>{ out[k]= i<3 ? Math.round(raw[k]*100/t) : 0; acc+=out[k]; }); out.defense=100-acc; return out; }
+function aiSec(){ const pri=secPri(); if (!pri.length) return secShare(); const o={}; for (const k of SECK) o[k]=pri.includes(k)?(pri.length===1?40:33):(pri.length===1?20:17); const t=SECK.reduce((a,k)=>a+o[k],0); o.defense+=100-t; return o; }
+function aiSecPri(){ const r=last(G.E), P=G.E.P; const k=[]; if (r.gr<P.gp) k.push('infra'); if ((G.later&&0)||['oil','sc_embargo'].includes(G.card)) k.push('energy'); if (k.length<2) k.push('health'); return k.slice(0,2); }
+function secPre(fx){ const sh=secShare(), S=(last(G.E).base||0)+(last(G.E).inv||0), w=S/20, d=k=>(sh[k]/100-.25)*w, P=G.E.P;
+  P.gp += .06*d('infra') - .01*Math.max(0,d('defense')); fx.dem=(fx.dem||0)+.3*d('defense');
+  G.energyStock=Math.max(0,Math.min(.4,(G.energyStock||0)+.12*d('energy')));
+  if (['oil','sc_embargo'].includes(G.card) && fx.sup>0) fx.sup*=1-(G.energyStock||0); }
+function secPost(mods, news){ const sh=secShare(), w=((last(G.E).base||0)+(last(G.E).inv||0))/20; mods.all+=4*(sh.health/100-.25)*w;
+  const pri=secPri(), pm=pmState(); if (pri.length && pm){ let dt=0; const low=[]; for (const k of pri){ if (sh[k]>=25) dt+=1; else if (sh[k]<20){ dt-=2; low.push(SECTORS[k].t); } } pm.trust=Math.max(0,Math.min(100,pm.trust+dt)); if (low.length && humanPM()) news.push({h:`Prime Minister Fumes Over ${low.join(' and ')} Funding`, s:'Priorities under 20% of spending: the prime minister\'s trust in the finance minister falls.'}); }
+  const shd=secShadow(); if (shd.length){ const under=shd.filter(k=>sh[k]<20); if (under.length){ G.oppMom=Math.min(10,(G.oppMom||0)+1); news.push({h:`Opposition: Government Is Starving ${under.map(k=>SECTORS[k].t).join(' and ')}`, s:'Their campaign promise gains traction: +1 momentum.'}); } } }
+function aiPmPlan(){ const c=CARDS[G.card], r=last(G.E), P=G.E.P, faith=G.scen?Math.min(.25,P.C0-.15):.25; return {speech:aiSpeech(), qtA:aiQtAnswer(), crisis:isCrisisCall()?'partial':null, secPri:isBudget()?aiSecPri():null, choice: c.choice ? (c.choice.aiPick||'b') : null, whip: G.pol.votePending ? ((r.C<faith && (r.pi>P.tgt+1.5 || r.i>P.rs+P.tgt)) ? 'against' : 'for') : null, fmWhip:null, prio:null, ai:true}; }
 function capBox(){ const c=G.pmCap||0;
   return `<fieldset class="choice capbox"><legend>Political capital: ${c} chip${c===1?'':'s'}</legend><p class="note">You earn chips from seats over 50. Unspent chips shrink each quarter.</p>
     <label>Fast-track one budget line <small>3 chips · passes in full, even through a Block or Filibuster</small> <select id="pm-fast" ${c<3?'disabled':''}><option value="">No</option><option value="base">Spending</option><option value="inv">Investment</option><option value="tr">Transfers</option><option value="tax">Taxes</option></select></label>
@@ -2585,14 +2609,15 @@ function lockPM(){
   let oppBillDec=null; if (document.querySelector('input[name=obdec]')){ const d=document.querySelector('input[name=obdec]:checked'); if (!d){ $('#err').textContent='Decide what to do with the opposition\'s bill.'; return; } oppBillDec=d.value; }
   let crisis=null; if (document.querySelector('input[name=crisis]')){ const d=document.querySelector('input[name=crisis]:checked'); if (!d){ $('#err').textContent='Decide how the government responds to the emergency.'; return; } crisis=d.value; }
   if (sp.value==='opp' && (G.noBlameTo||0)>=G.qn){ $('#err').textContent='You promised the opposition no speeches blaming them until Q'+G.noBlameTo+'.'; return; }
-  G.pmPlan = {speech:sp.value, qtA, bill, billWhip, oppBillDec, crisis, choice, whip, fmWhip, prio, fast, emerg, mandF:G.mand?G.mand.fiscal:null, rotIn:(G.rotIn||{}).pm||null};
+  const secPriSel=[...document.querySelectorAll('input[name=secpri]:checked')].map(e=>e.value); if (secPriSel.length>2){ $('#err').textContent='Pick at most two priority sectors.'; return; }
+  G.pmPlan = {speech:sp.value, qtA, bill, billWhip, oppBillDec, crisis, secPri:secPriSel.length?secPriSel:null, choice, whip, fmWhip, prio, fast, emerg, mandF:G.mand?G.mand.fiscal:null, rotIn:(G.rotIn||{}).pm||null};
   applyPmPlan(G.pmPlan);
   if (NETON()) return NET.pmDone(G.pmPlan);
   nextSeat('pm');
 }
 function applyPmPlan(plan){
   if (!plan) plan=aiPmPlan();
-  G.speech=plan.speech||null; G.qtA=plan.qtA||null; G.billNew=plan.bill||null; G.billWhip=plan.billWhip||null; G.oppBillDec=plan.oppBillDec||null; G.crisisResp=plan.crisis||null;
+  G.speech=plan.speech||null; G.qtA=plan.qtA||null; G.billNew=plan.bill||null; G.billWhip=plan.billWhip||null; G.oppBillDec=plan.oppBillDec||null; G.crisisResp=plan.crisis||null; if (plan.secPri && plan.secPri.length) G.secPri={year:yearNo(G.qn), keys:plan.secPri.slice(0,2)};
   G.choice=plan.choice; G.whip=plan.whip; G.fmWhip=plan.fmWhip; G.pmFast=plan.fast||null; G.pmEmerg=plan.emerg||null; if (plan.mandF && G.mand) G.mand.fiscal=plan.mandF;
   if (plan.prio && !pmState().prio) setPrio(plan.prio, G.qn);
 }
@@ -2642,11 +2667,12 @@ function lockOppMulti(){
   G.oppAction=a.value; G.oppBloc=$('#oppbloc')?.value||'workers'; G.oppWhip=w; if (!BALLOT()) readRot('opp');
   G.oppReply=document.querySelector('input[name=orep]:checked')?.value||'none'; G.oppQ=document.querySelector('input[name=oq]:checked')?.value||null;
   if (document.querySelector('input[name=deal]')){ const d=document.querySelector('input[name=deal]:checked'); if (!d){ $('#err').textContent='Answer the prime minister\'s deal.'; return; } G.dealAns=d.value; } else G.dealAns=null;
+  { const sh=[...document.querySelectorAll('input[name=secsh]:checked')].map(e=>e.value); if (sh.length>2){ $('#err').textContent='Pick at most two shadow priorities.'; return; } G.oppSecNew=sh.length?sh:null; }
   G.oppInq=!!$('#opp-inq')?.checked; G.oppBillNew=document.querySelector('input[name=obill]:checked')?.value||null;
   G.oppExtra=[...document.querySelectorAll('input[name=oppx]:checked')].map(e=>e.value).filter(x=>x!==G.oppAction); G.oppLeak=$('#opp-leak')?.value||null; G.oppFili=!!$('#opp-fili')?.checked;
   { const cost=G.oppExtra.length*2+(G.oppLeak?2:0)+(G.oppFili?6:0); if (cost>(G.oppMom||0)){ $('#err').textContent=`That costs ${cost} momentum; you have ${G.oppMom||0}.`; return; } }
   if (G.qn%4===0){ const sel=n=>[...document.querySelectorAll(`input[name=${n}]:checked`)].map(e=>e.value).slice(0,3); const auto=pickQs(), fill=(a,b)=>a.concat(b.filter(x=>!a.includes(x))).slice(0,3); G.oppQs={fm:fill(sel('oq_fm'),auto.fm), cb:fill(sel('oq_cb'),auto.cb)}; }
-  if (NETON()) return NET.oppDone({oppAction:G.oppAction, oppBloc:G.oppBloc, oppWhip:w, oppQs:G.oppQs||null, rot:(G.rotIn||{}).opp||null, oppExtra:G.oppExtra, oppLeak:G.oppLeak, oppFili:G.oppFili, oppReply:G.oppReply, oppQ:G.oppQ, dealAns:G.dealAns, oppInq:G.oppInq, oppBillNew:G.oppBillNew});
+  if (NETON()) return NET.oppDone({oppAction:G.oppAction, oppBloc:G.oppBloc, oppWhip:w, oppQs:G.oppQs||null, rot:(G.rotIn||{}).opp||null, oppExtra:G.oppExtra, oppLeak:G.oppLeak, oppFili:G.oppFili, oppReply:G.oppReply, oppQ:G.oppQ, dealAns:G.dealAns, oppInq:G.oppInq, oppBillNew:G.oppBillNew, oppSecNew:G.oppSecNew});
   nextSeat('opp');
 }
 // after an election the government changes hands; the finance minister stays. Returns text for the paper.
@@ -3198,7 +3224,7 @@ function resolve(m){
   if (pwr.emerg){ const e={rebate:{tr:1}, spend:{base:1.5}, bailout:{base:.8, tr:.4}}[pwr.emerg]||{}; for (const k in e) m={...m, [k]:(m[k]??p[k]??0)+e[k]}; }
   if (isMulti()){ const fm=seatOf('fm'); if (fm>=0) G.multi.players[fm].loose+=(m.base+m.inv+(m.tr??p.tr??0)-p.base-p.inv-(p.tr||0))+(p.tax-m.tax); }
   if (isBudget() && !G.passApplied) m = {...m, ...passBudget(m)};
-  const fx = cardFx(c, G.choice); if (G.pmLeak) fx.credHit=(fx.credHit||0)+.05; speechPre(fx); billsPre(fx);
+  const fx = cardFx(c, G.choice); if (G.pmLeak) fx.credHit=(fx.credHit||0)+.05; speechPre(fx); billsPre(fx); if (m && m.sec) G.secShare=m.sec; else if (!humanFMseat()) G.secShare=aiSec(); secPre(fx);
   const pegNews=[];
   if (G.scen){ const ya=q(E, Math.max(0, qn-4)); fx.credTgt = ya.pi-1; }
   if (G.peg && G.peg.on){
@@ -3257,7 +3283,7 @@ function resolve(m){
   if (G.emPkg) mods.all-=5;
   if (G.pmAct==='back' && humanPM()) mods.all-=3;
   if (G.card==='scandal') mods.all-=6;
-  speechPost(mods, news, r, p); billsPost(mods, news, r, p);
+  speechPost(mods, news, r, p); billsPost(mods, news, r, p); secPost(mods, news); if (G.oppSecNew){ G.secShadow={year:yearNo(qn), keys:G.oppSecNew.slice(0,2)}; G.oppSecNew=null; }
   if (oppHuman){
     if (acts.includes('campaign')) mods.bloc[G.oppBloc]=(mods.bloc[G.oppBloc]||0)-2;
     if (acts.includes('attack')) mods.all-=1;
@@ -4175,7 +4201,7 @@ function fiscalForm(){
       ${row('inv','Public investment (infrastructure, R&D), % of GDP',r.inv,'After a year, raises long-run growth.')}
       ${row('tr','Transfers to households, % of GDP',tr,'Benefits and checks: hit consumer spending fast.')}</div>
     <div class="fgrp"><h4>Taxes <small>locked · total ${f2(r.tax)}% of GDP</small></h4><p class="note">Income ${f2(lp.ti)} · corporate ${f2(lp.tc)} · sales ${f2(lp.ts)}</p>${lockT('ti',lp.ti)}${lockT('tc',lp.tc)}${lockT('ts',lp.ts)}</div>
-    <div class="fgrp"><h4>Trade</h4>${rangeRow('tar','Tariff on imports, %',Math.max(0,tar-5).toFixed(0),Math.min(25,tar+5).toFixed(0),tar,1,'%','Set by decree, any quarter. Raises prices and some revenue; partners retaliate against exports.')}</div>`;
+    <div class="fgrp"><h4>Trade</h4>${rangeRow('tar','Tariff on imports, %',Math.max(0,tar-5).toFixed(0),Math.min(25,tar+5).toFixed(0),tar,1,'%','Set by decree, any quarter. Raises prices and some revenue; partners retaliate against exports.')}</div>${secFmBox()}`;
   return `<div class="fgrp"><h4>Spending</h4>
       ${row('base','Government spending, % of GDP',r.base,'Changes hit demand next quarter.')}
       ${row('inv','Public investment (infrastructure, R&D), % of GDP',r.inv,'After a year, raises long-run growth. Pay for it or it backfires.')}
@@ -4184,11 +4210,11 @@ function fiscalForm(){
       ${row('ti','Income tax, % of GDP',lp.ti,'Hits consumer spending.')}
       ${row('tc','Corporate tax, % of GDP',lp.tc,'Hits business investment.')}
       ${row('ts','Sales tax, % of GDP',lp.ts,'Hits consumer spending and nudges prices up.')}</div>
-    <div class="fgrp"><h4>Trade</h4>${rangeRow('tar','Tariff on imports, %',Math.max(0,tar-5).toFixed(0),Math.min(25,tar+5).toFixed(0),tar,1,'%','Set by decree, any quarter. Raises prices and some revenue; partners retaliate against exports.')}</div>`;
+    <div class="fgrp"><h4>Trade</h4>${rangeRow('tar','Tariff on imports, %',Math.max(0,tar-5).toFixed(0),Math.min(25,tar+5).toFixed(0),tar,1,'%','Set by decree, any quarter. Raises prices and some revenue; partners retaliate against exports.')}</div>${secFmBox()}`;
 }
 function readFiscal(){
   const v=id=>+$('#'+id).value, ti=v('ti'), tc=v('tc'), ts=v('ts');
-  return {tax:ti+tc+ts, ti, tc, ts, base:v('base'), inv:v('inv'), tr:v('tr'), tar:v('tar')};
+  const sec=readSec(); return {tax:ti+tc+ts, ti, tc, ts, base:v('base'), inv:v('inv'), tr:v('tr'), tar:v('tar'), ...(sec?{sec}:{})};
 }
 function vFiscal(){
   const mf = isMulti();
@@ -4214,7 +4240,7 @@ function vOpp(){
   return `<section class="desk">
     <h2>Opposition desk · Q${G.qn}</h2>
     <p class="sub">${isMulti()?`${esc(pName(seatOf('opp')))}, you lead the opposition. Win the next election and you become prime minister.`:`You lost the election. The AI government sets the budget${c.choice?' and answers this quarter\'s card':''}; you can win power back at the next election.`}</p>
-  `+deskShell('fiscal', `${cardBox()}${isMulti()?oppReplyBox()+oppBillsBox():''}
+  `+deskShell('fiscal', `${cardBox()}${isMulti()?oppReplyBox()+oppBillsBox()+secOppBox():''}
       <fieldset class="choice"><legend>Your move this quarter</legend>
         <label><input type="radio" name="opp" value="block"> Block <small>The government's budget changes pass at half size</small></label>
         <label><input type="radio" name="opp" value="campaign"> Campaign <small>Government loses 2 points with one bloc:</small> <select id="oppbloc">${BLOCS.map(b=>`<option value="${b.k}">${b.n}</option>`).join('')}</select></label>
