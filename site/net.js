@@ -228,7 +228,7 @@ async function ensureAgenda(){
 async function onGame(d){
   if (!d){ lobbyMsg='That game no longer exists.'; return toLobby(); }
   gdoc=d;
-  checkReacts(); checkNudge(); checkReturned(); reviewTick(); watchNotes();
+  checkReacts(); checkChat(); checkNudge(); checkReturned(); reviewTick(); watchNotes();
   if (!d.uids.includes(me.uid)){ lobbyMsg='You are not a player in that game.'; return toLobby(); }
   if (d.status==='cancelled'){ lobbyMsg='The game was cancelled.'; return toLobby(); }
   if (d.status==='lobby'){
@@ -365,7 +365,7 @@ async function mResolve(cb){
       if (P().rotOn && g.multi.n>=3){ g.rotIn = {}; for (const [r,b] of Object.entries(bal)) if (b.rot) g.rotIn[r]=b.rot; }
       g.ballots = Object.fromEntries(Object.entries(bal).map(([r,b])=>[r,{cbv:b.cbv||null, fmv:b.fmv||null}])); } } catch(e){ console.warn(e); }
   if (d[`leak_${q}`]) g.pmLeak=String(d[`leak_${q}`]).slice(0,140);
-  Object.assign(g, {oppAction:o.oppAction||null, oppBloc:o.oppBloc||null, oppWhip:o.oppWhip||g.oppWhip||null, oppQs:o.oppQs||null, oppExtra:o.oppExtra||null, oppLeak:o.oppLeak||null, oppFili:!!o.oppFili}, cb.x||{});
+  Object.assign(g, {oppAction:o.oppAction||null, oppBloc:o.oppBloc||null, oppWhip:o.oppWhip||g.oppWhip||null, oppQs:o.oppQs||null, oppExtra:o.oppExtra||null, oppLeak:o.oppLeak||null, oppFili:!!o.oppFili, oppReply:o.oppReply||null, oppQ:o.oppQ||null}, cb.x||{});
   g.pend={...g.pend, cb:cb.pend}; g.lolr=cb.lolr; g.qe=cb.qe; g.breakPeg=!!cb.breakPeg;
   if (g.mand && cb.mandC) g.mand.cb=cb.mandC;
   P().resolve({...g.fiscalMove, i:cb.i});
@@ -540,6 +540,7 @@ async function tick(){
 }
 function timeLeft(){ if (!gdoc || gdoc.status!=='playing' || !gdoc.deadline) return null; return Math.max(0, gdoc.deadline-Date.now()); }
 function updTimer(){
+  { const t0=timeLeft(); try { P().SND.setClock(t0!=null && t0>0 && t0<=30000 && G() && ['mdesk','front','wait','cb','fiscal'].includes(G().phase)); } catch(e){} }
   const el=$('#o-timer'); if (!el) return; const t=timeLeft(); if (t==null){ el.textContent=''; return; }
   const s=Math.ceil(t/1000); el.textContent=`${turnLabel()} · ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
   el.classList.toggle('low', s<=60);
@@ -914,6 +915,28 @@ function reactBar(){ return reactOpen ? `<div class="reacts">${REACTS.map((t,k)=
   <input id="o-msg" maxlength="140" placeholder="Add up to 140 characters (optional)"><button id="o-send">Send</button> <button class="alt2" id="o-mute">${msgMuted()?'Unmute messages':'Mute messages'}</button></div></div>` : ''; }
 async function sendMsg(){ const k=$('#o-offer').value, t=($('#o-msg').value||'').slice(0,140).trim(); if (k==='' && !t) return; reactOpen=false; const ex=document.querySelector('.reacts'); if (ex) ex.remove();
   try { await B.updateGame(gid, {[`msg_${me.uid}`]:{k:k===''?null:+k, t, at:Date.now()}}); } catch(e){} toast(`You: ${k!==''?OFFERS[+k]:''} ${t?'"'+t+'"':''}`); }
+// ---- public line: a group chat on the phone; each player keeps their last few lines in their own field ----
+let chatSeen=null;
+function chatAll(){ if (!gdoc) return []; const out=[]; for (const u of gdoc.uids||[]) for (const m of (gdoc[`chat_${u}`]||[])) out.push({...m, u}); return out.sort((a,b)=>a.at-b.at).slice(-30); }
+function chatWho(u){ const r=gdoc.roles&&gdoc.roles[u]; return `${gdoc.names&&gdoc.names[u]||'Player'}${r?' · '+(SEATL[r]||r).toUpperCase():''}`; }
+function chatLog(){ const m=chatAll(); return m.length ? m.map(x=>`<div class="cp-b ${x.u===me.uid?'me':''}"><small>${esc(x.u===me.uid?'You':chatWho(x.u))}</small>${esc(x.t)}</div>`).join('') : '<p class="cp-none">Nobody has said anything yet.</p>'; }
+function chatPanel(){ return `<div class="chatphone" id="chatphone"><div class="cp-h"><span>☎ PUBLIC LINE · EVERYONE HEARS</span><button id="cp-x" aria-label="Close">×</button></div>
+  <div class="cp-log" id="cp-log">${chatLog()}</div>
+  <div class="cp-q">${REACTS.map((t,k)=>`<button data-cpq="${k}">${esc(t)}</button>`).join('')}</div>
+  <div class="cp-in"><input id="cp-msg" maxlength="140" placeholder="Say something (140 characters)"><button id="cp-send">Send</button></div>
+  <button class="cp-mute" id="cp-mute">${msgMuted()?'Unmute the line':'Mute the line'}</button></div>`; }
+function openChat(){ const ex=document.getElementById('chatphone'); if (ex){ ex.remove(); return; } document.body.insertAdjacentHTML('beforeend', chatPanel()); const L=document.getElementById('cp-log'); if (L) L.scrollTop=1e6;
+  document.getElementById('cp-x').onclick=()=>document.getElementById('chatphone')?.remove();
+  for (const b of document.querySelectorAll('[data-cpq]')) b.onclick=()=>chatSend(REACTS[+b.dataset.cpq]);
+  const inp=document.getElementById('cp-msg'); document.getElementById('cp-send').onclick=()=>{ chatSend(inp.value); inp.value=''; }; inp.onkeydown=e=>{ if (e.key==='Enter'){ chatSend(inp.value); inp.value=''; } };
+  document.getElementById('cp-mute').onclick=()=>{ try { localStorage.setItem('bp_mute_msgs', msgMuted()?'0':'1'); } catch(e){} document.getElementById('cp-mute').textContent=msgMuted()?'Unmute the line':'Mute the line'; };
+  chatSeen=Math.max(chatSeen||0, ...chatAll().map(m=>m.at), 0); }
+async function chatSend(t){ t=String(t||'').trim().slice(0,140); if (!t || !gid) return; const mine=(gdoc[`chat_${me.uid}`]||[]).slice(-7); mine.push({t, at:Date.now()}); try { await B.updateGame(gid, {[`chat_${me.uid}`]:mine}); } catch(e){ toast('The line is busy. Try again.'); } }
+function checkChat(){ if (!gdoc || !me) return; const all=chatAll(), newest=all.length?all[all.length-1].at:0; const L=document.getElementById('cp-log');
+  if (L){ L.innerHTML=chatLog(); L.scrollTop=1e6; chatSeen=newest; return; }
+  if (chatSeen==null){ chatSeen=newest; return; }
+  const fresh=all.filter(m=>m.at>chatSeen && m.u!==me.uid); chatSeen=Math.max(chatSeen,newest); if (!fresh.length || msgMuted()) return;
+  const m=fresh[fresh.length-1]; toast(`☎ ${chatWho(m.u)}: ${m.t}`, 7000); try { P().SND.tick(); } catch(e){} const b=document.getElementById('o-react'); if (b) b.classList.add('ping'); }
 async function sendReact(k){ reactOpen=false; const ex=document.querySelector('.reacts'); if (ex) ex.remove(); try { await B.updateGame(gid, {[`react_${me.uid}`]:{k, at:Date.now()}}); } catch(e){} toast(`You: ${REACTS[k]}`); }
 function toast(t, ms=4000){ const d=document.createElement('div'); d.className='toast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(), ms); }
 function checkReacts(){ if (!gdoc || !me) return; for (const o of gdoc.uids.filter(u=>u!==me.uid)){ const r=gdoc[`react_${o}`]; if (!r) continue; if (lastReactSeen[o]==null){ lastReactSeen[o]=r.at; continue; } if (r.at>lastReactSeen[o]){ lastReactSeen[o]=r.at; toast(`${gdoc.names[o]||'Opponent'}: ${REACTS[r.k]||''}`); P().SND.tick(); } }
@@ -963,14 +986,14 @@ const NET = window.NET = {pmGate, noteBox, notesCount:()=>notesIn.length, review
   },
   agendaDone(){ try { localStorage.setItem('bp_seen_'+gid,'1'); } catch(e){} const g=G(); g.phase=JSON.parse(gdoc.state).phase; if (isMG()){ if (mMyLocked(g)) g.phase='wait'; mApply(); return render(); } if (role()==='fiscal' && gdoc.fiscalLockedQ===g.qn) g.phase='wait'; applyLock(); render(); },
   reactBar,
-  topbarExtra(){ if (solo||local) return `<span>${solo?'Solo vs AI':'Same screen'}</span><span><button class="alt2 sm" id="o-quit">Menu</button></span>`; return (gdoc && gdoc.status==='playing' ? `<span>You: ${ROLE_NAME[role()]||''}${isMG()?'':` vs ${esc(gdoc.names[other()]||'')}`}</span><span id="o-timer" class="timer"></span><span><button class="alt2 sm" id="o-react">React / message</button></span><span><button class="alt2 sm" id="o-quit">Menu</button></span>` : '') + (notice?`<span class="notice">${esc(notice)}</span>`:''); },
+  topbarExtra(){ if (solo||local) return `<span>${solo?'Solo vs AI':'Same screen'}</span><span><button class="alt2 sm" id="o-quit">Menu</button></span>`; return (gdoc && gdoc.status==='playing' ? `<span>You: ${ROLE_NAME[role()]||''}${isMG()?'':` vs ${esc(gdoc.names[other()]||'')}`}</span><span id="o-timer" class="timer"></span><span><button class="alt2 sm" id="o-react">Public line ☎</button></span><span><button class="alt2 sm" id="o-quit">Menu</button></span>` : '') + (notice?`<span class="notice">${esc(notice)}</span>`:''); },
   toLobby, scrollTop(){ return true; },
   bind(){
     const on=(id,fn)=>{ const el=$('#'+id); if (el) el.onclick=fn; };
     on('o-signin', async()=>{ if (!$('#o-age').checked){ $('#o-err').textContent='Please confirm you are 13 or older.'; return; } try { await B.signIn(); } catch(e){ $('#o-err').textContent='Sign-in did not finish: '+(e.code||e.message); } });
     on('o-signout', async()=>{ await B.signOut(); go('m-title'); });
     on('m-play', ()=>go('m-play'));
-    on('o-react', ()=>{ reactOpen=!reactOpen; const bar=document.querySelector('header.bar'); const ex=document.querySelector('.reacts'); if (ex) ex.remove(); if (reactOpen) (bar ? bar.insertAdjacentHTML('afterend', reactBar()) : document.body.insertAdjacentHTML('beforeend', reactBar().replace('class="reacts"','class="reacts floating"'))); for (const b of document.querySelectorAll('[data-react]')) b.onclick=()=>sendReact(+b.dataset.react); on('o-send', sendMsg); on('o-mute', ()=>{ try { localStorage.setItem('bp_mute_msgs', msgMuted()?'0':'1'); } catch(e){} const m=$('#o-mute'); if (m) m.textContent=msgMuted()?'Unmute messages':'Mute messages'; }); });
+    on('o-react', ()=>{ const b=document.getElementById('o-react'); if (b) b.classList.remove('ping'); openChat(); });
     on('m-signin', ()=>{ pendingAfterSignIn=()=>go('m-title'); signReason='Sign in to save your stats and replays, and to play online.'; go('m-signin'); });
     on('m-resume', resumeOffline);
     on('m-sound', ()=>{ P().SND.toggle(); if (P().SND.on()) P().SND.bell(); render(); });

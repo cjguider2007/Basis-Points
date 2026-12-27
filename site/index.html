@@ -403,6 +403,18 @@ html.fastx body.walk #app>section{animation:none}
 .reacts.floating{position:fixed;top:64px;right:12px;z-index:70;max-width:min(560px,92vw);background:#2a1a10;border:2px solid #c9a24a;padding:10px;box-shadow:6px 8px 0 rgba(0,0,0,.45)}
 .reacts.floating .msgbox{width:100%;color:#f0e2c0}.reacts.floating input,.reacts.floating select{color:#26231f}
 .privline textarea{color:#26231f;background:#fff;width:100%;min-height:70px;font-family:'VT',monospace;font-size:20px}
+.chatphone{position:fixed;right:14px;top:64px;width:min(360px,94vw);height:min(500px,78vh);z-index:80;background:#1c1c1c;border:4px solid #3a3a3a;border-radius:18px;box-shadow:8px 10px 0 rgba(0,0,0,.5);display:flex;flex-direction:column;padding:12px;box-sizing:border-box;font-family:'VT',monospace}
+.cp-h{display:flex;justify-content:space-between;align-items:center;font-family:'Silkscreen',monospace;font-size:11px;color:#c9a24a}.cp-h button{background:none;border:none;color:#c9a24a;font-size:22px;cursor:pointer}
+.cp-log{flex:1;overflow-y:auto;margin:8px 0;display:flex;flex-direction:column;gap:6px}.cp-none{color:#8a8476;font-size:18px}
+.cp-b{background:#efe9d8;color:#26231f;padding:4px 9px;font-size:19px;max-width:86%;border:2px solid #2a1a0e;align-self:flex-start;word-wrap:break-word}.cp-b.me{background:#cfe9c0;align-self:flex-end}.cp-b small{display:block;font-family:'Silkscreen',monospace;font-size:9px;color:#7a7366}
+.cp-q{display:flex;gap:4px;overflow-x:auto;padding-bottom:4px}.cp-q button{flex:0 0 auto;background:#efe9d8;color:#26231f;border:2px solid #2a1a0e;font-family:'VT',monospace;font-size:16px;padding:2px 6px;cursor:pointer}
+.cp-in{display:flex;gap:6px;margin-top:4px}.cp-in input{flex:1;font-family:'VT',monospace;font-size:19px;color:#26231f;background:#fff;border:2px solid #7a7366;padding:3px 6px;min-width:0}.cp-in button{background:#f0d48a;color:#2a1a0e;border:2px solid #2a1a0e;font-family:'Silkscreen',monospace;font-size:11px;padding:4px 10px;cursor:pointer}
+.cp-mute{margin-top:6px;background:none;border:1px solid #5a5a5a;color:#9a9486;font-family:'VT',monospace;font-size:16px;cursor:pointer}
+#o-react.ping{background:#f0d48a;color:#2a1a0e}
+.speechcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.spc{display:flex;flex-direction:column;gap:3px;background:#fbf7ea;color:#26231f;border:3px solid #2a1a0e;padding:8px;cursor:pointer;position:relative}
+.spc input{position:absolute;opacity:0}.spc b{font-family:'Silkscreen',monospace;font-size:11px}.spc span{font-size:17px}.spc small{font-size:15px;color:#5a554b}
+.spc:has(input:checked){outline:4px solid #f0d48a;transform:translateY(-3px)}.spc.tired em{font-style:normal;font-family:'Silkscreen',monospace;font-size:9px;background:#a8232b;color:#f2ecdc;padding:1px 4px;align-self:flex-start}
 .code{font:700 44px "IBM Plex Mono",monospace;letter-spacing:.15em;margin:8px 0}
 .timer{font-variant-numeric:tabular-nums}.timer.low{color:var(--hot);font-weight:700}
 .notice{display:block;width:100%;background:#e8a33d;color:#111;padding:6px 10px;border-radius:4px;font-weight:600}
@@ -2392,10 +2404,77 @@ function vPM(){
     <label><input type="radio" name="fmwhip" value="for"> Back ${esc(fmName)}</label><label><input type="radio" name="fmwhip" value="against"> Vote them out <small>A second lost vote removes them</small></label></fieldset>` : '';
   return `<section class="desk"><h2>${deskTitle('pm')} ${isBudget()?'<em>Budget quarter</em>':''}</h2>
     <p class="sub">You lead the ${esc(typeParty(pmType()))} government. ${esc(fmName)} runs the budget; you set priorities, answer event cards, whip votes${isBudget()?', and review the budget before lawmakers see it':''}.</p>
-  `+deskShell('fiscal', `<div id="o-rvslot">${window.NET&&NET.returnedBanner&&NET.live&&NET.live()?NET.returnedBanner():''}</div>${pmBox()}${mandBox('fiscal')}${cardBox()}${choice}${prio}${capBox()}${whipBox()}${fmVote}`,
+  `+deskShell('fiscal', `<div id="o-rvslot">${window.NET&&NET.returnedBanner&&NET.live&&NET.live()?NET.returnedBanner():''}</div>${pmBox()}${mandBox('fiscal')}${cardBox()}${choice}${speechBox()}${qtAnswerBox()}${prio}${capBox()}${whipBox()}${fmVote}`,
     '', `<button id="lock-pm">Send instructions to the finance minister</button>`, true);
 }
-function aiPmPlan(){ const c=CARDS[G.card], r=last(G.E), P=G.E.P, faith=G.scen?Math.min(.25,P.C0-.15):.25; return {choice: c.choice ? (c.choice.aiPick||'b') : null, whip: G.pol.votePending ? ((r.C<faith && (r.pi>P.tgt+1.5 || r.i>P.rs+P.tgt)) ? 'against' : 'for') : null, fmWhip:null, prio:null, ai:true}; }
+// ---- PM speeches (every quarter), the opposition's reply (to last quarter's speech), question time ----
+const SPEECH = {
+  credit:{t:'Take credit', q:'"Growth is back because of this government."', e:'Approval +2 if growth is up; −1 if it isn\'t', h:'"Growth Is Back Because of Us"'},
+  bank:{t:'Blame the bank', q:'"Rates are choking families."', e:'Approval +3 · the bank loses credibility', h:'"The Central Bank Is Choking Families"'},
+  opp:{t:'Blame the opposition', q:'"They blocked every fix."', e:'Approval +2 · the opposition gains 1 momentum', h:'"The Opposition Blocked Every Fix"'},
+  jobs:{t:'Promise jobs', q:'"Unemployment will be lower a year from now."', e:'Approval +3 now · −5 if unemployment isn\'t lower in four quarters', h:'"Unemployment Will Be Lower a Year From Now"'},
+  infl:{t:'"Inflation will fall"', q:'Talk expectations down.', e:'With approval 50+, the bank gains credibility · −4 if inflation isn\'t lower in two quarters', h:'"Inflation Will Fall"'},
+  cuts:{t:'Call for rate cuts', q:'Lean on the chair in public.', e:'Approval +1 · the bank loses more credibility', h:'Prime Minister Demands Rate Cuts'},
+  quiet:{t:'Stay quiet', q:'No speech this quarter.', e:'Resets the repeat penalty', h:''}};
+const QTIME = {
+  prices:{t:'"Why are prices still rising?"', good:(r,p)=>r.pi<p.pi},
+  jobs:{t:'"Where are the jobs?"', good:(r,p)=>r.u<p.u},
+  debt:{t:'"Who pays for all this debt?"', good:(r,p)=>r.d<=p.d},
+  growth:{t:'"Why is the economy stalling?"', good:(r,p)=>r.gr>=p.gr}};
+const QANS = {straight:{t:'Answer straight', e:'+2 approval if the numbers back you, −2 if they don\'t'}, bank:{t:'Blame the central bank', e:'No approval change; the bank loses a little credibility'}, dodge:{t:'Change the subject', e:'−1 approval; the opposition gains 1 momentum'}};
+const apAvg = () => BLOCS.reduce((a,b)=>a+G.pol.ap[b.k],0)/BLOCS.length;
+function speechRun(k){ return (k && k!=='quiet' && G.lastSpeech && G.lastSpeech.k===k) ? (G.speechRun||1)+1 : 1; }
+function speechBox(){ const ls=G.lastSpeech;
+  return `<fieldset class="choice speechbox"><legend>Your speech this quarter</legend><div class="speechcards">${Object.entries(SPEECH).map(([k,v])=>{ const tired=speechRun(k)>1;
+    return `<label class="spc${tired?' tired':''}"><input type="radio" name="speech" value="${k}"><b>${esc(v.t)}</b><span>${esc(v.q)}</span><small>${esc(v.e)}</small>${tired?'<em>USED LAST QTR · works half as well</em>':''}</label>`; }).join('')}</div></fieldset>`; }
+function qtAnswerBox(){ const qq=G.qtQ; if (!qq || qq.q!==G.qn-1 || !QTIME[qq.k]) return '';
+  return `<fieldset class="choice"><legend>Question time: the opposition asks ${esc(QTIME[qq.k].t)}</legend>${Object.entries(QANS).map(([k,v])=>`<label><input type="radio" name="qta" value="${k}"> ${esc(v.t)} <small>${esc(v.e)}</small></label>`).join('')}<p class="note">Your answer and their question both go in the paper.</p></fieldset>`; }
+function oppReplyBox(){ const ls=G.lastSpeech; const said = ls && ls.q===G.qn-1 && ls.k!=='quiet' && SPEECH[ls.k];
+  return `<fieldset class="choice"><legend>Reply to the prime minister${said?`'s speech: ${esc(SPEECH[ls.k].h||SPEECH[ls.k].t)}`:''}</legend>${said?`
+    <label><input type="radio" name="orep" value="check"> Fact-check it <small>${ls.promise?'A broken promise then costs them double; a kept one costs you 2 momentum':'If the claim is false they lose more than they gained; if it\'s true you lose 2 momentum'}</small></label>
+    <label><input type="radio" name="orep" value="mock"> Mock it <small>Takes half their approval boost away</small></label>`:'<p class="note">The prime minister said nothing last quarter.</p>'}
+    <label><input type="radio" name="orep" value="none" checked> Say nothing</label></fieldset>
+    <fieldset class="choice"><legend>Question time: ask the prime minister (they answer next quarter)</legend>${Object.entries(QTIME).map(([k,v])=>`<label><input type="radio" name="oq" value="${k}"> ${esc(v.t)}</label>`).join('')}<label><input type="radio" name="oq" value="" checked> No question</label></fieldset>`; }
+function aiSpeech(){ const r=last(G.E), p=q(G.E,Math.max(0,G.qn-2))||r, P=G.E.P; const opts=[];
+  if (r.gr>p.gr || r.gr>2) opts.push('credit'); if (r.i>P.rs+P.tgt+.5 && r.pi<P.tgt+1) opts.push('bank'); if (r.pi>P.tgt+1 && apAvg()>=50) opts.push('infl');
+  const k=opts.find(x=>speechRun(x)===1) || 'quiet'; return k; }
+function aiQtAnswer(){ const qq=G.qtQ; if (!qq || qq.q!==G.qn-1 || !QTIME[qq.k]) return null; const r=last(G.E), p=q(G.E,Math.max(0,G.qn-2))||r; return QTIME[qq.k].good(r,p) ? 'straight' : 'bank'; }
+function speechPre(fx){ // credibility effects that must reach this quarter's economy
+  const k=G.speech, mult = speechRun(k)===1 ? 1 : speechRun(k)===2 ? .5 : 0;
+  if (k==='bank') fx.credHit=(fx.credHit||0)+.04*mult;
+  if (k==='cuts') fx.credHit=(fx.credHit||0)+.08*mult;
+  if (k==='infl' && apAvg()>=50) fx.credHit=(fx.credHit||0)-.03*mult;
+  if (G.qtA==='bank' && G.qtQ && G.qtQ.q===G.qn-1) fx.credHit=(fx.credHit||0)+.02; }
+function speechPost(mods, news, r, p){ const qn=G.qn; G.promises=G.promises||[];
+  for (const x of G.promises.filter(x=>x.status==='open' && qn>=x.due)){ const ok = x.type==='jobs' ? r.u<x.base : r.pi<x.base; x.status=ok?'kept':'broken';
+    if (ok){ mods.all+=1; news.push({h:`Promise Kept: ${x.type==='jobs'?'Unemployment Is Lower':'Inflation Has Fallen'}, as the Prime Minister Said`, s:x.checked?'The opposition\'s fact-check backfires: they lose 2 momentum.':''}); if (x.checked) G.oppMom=Math.max(0,(G.oppMom||0)-2); }
+    else { const pen=(x.type==='jobs'?5:4)*(x.checked?2:1); mods.all-=pen; news.push({h:`Broken Promise: ${x.type==='jobs'?'Unemployment Isn\'t Lower':'Inflation Didn\'t Fall'}`, s:`Government approval falls ${pen} points in every bloc${x.checked?'; the opposition\'s fact-check made sure voters remembered':''}.`}); } }
+  const ls=G.lastSpeech, rep=G.oppReply;
+  if (ls && rep && rep!=='none' && ls.q===qn-1 && ls.k!=='quiet'){
+    if (rep==='mock'){ const d=Math.max(1,Math.ceil((ls.boost||0)/2)); mods.all-=d; news.push({h:'Opposition Mocks the Prime Minister\'s Speech', s:`The line stuck: government approval falls ${d} point${d>1?'s':''}.`}); }
+    if (rep==='check'){ const pr=G.promises.find(x=>x.q===ls.q && x.status==='open');
+      if (pr){ pr.checked=true; news.push({h:'Opposition Fact-Checks the Prime Minister\'s Promise', s:'If it is broken, voters will remember twice as hard. If it is kept, the opposition pays.'}); }
+      else if (ls.truth===false){ const d=Math.ceil(Math.max(2,(ls.boost||0)*1.5)); mods.all-=d; news.push({h:'Fact-Check: The Prime Minister\'s Claim Doesn\'t Hold Up', s:`Government approval falls ${d} points in every bloc.`}); }
+      else { G.oppMom=Math.max(0,(G.oppMom||0)-2); news.push({h:'Opposition Fact-Check Backfires', s:'The prime minister\'s claim checks out; the opposition loses 2 momentum.'}); } } }
+  G.oppReply=null;
+  const qq=G.qtQ; if (qq && qq.q===qn-1 && QTIME[qq.k]){ const a=G.qtA||aiQtAnswer()||'straight', good=QTIME[qq.k].good(r,p);
+    let s2=''; if (a==='straight'){ mods.all+=good?2:-2; s2=good?'The numbers backed the prime minister: approval +2.':'The numbers didn\'t back the prime minister: approval −2.'; }
+    else if (a==='bank') s2='The prime minister blamed the central bank. Its credibility slips.'; else { mods.all-=1; G.oppMom=Math.min(10,(G.oppMom||0)+1); s2='The prime minister changed the subject. Approval −1; the opposition smells blood.'; }
+    news.push({h:`Question Time: ${QTIME[qq.k].t.replace(/"/g,'')}`, s:`${QANS[a].t}. ${s2}`}); }
+  G.qtA=null; G.qtQ = G.oppQ ? {k:G.oppQ, q:qn} : (qq && qq.q===qn-1 ? null : qq); G.oppQ=null;
+  const k=G.speech; G.speech=null;
+  if (!k || k==='quiet'){ G.lastSpeech={k:'quiet', q:qn, boost:0}; G.speechRun=0; return; }
+  const run=speechRun(k), mult = run===1?1:run===2?.5:0; G.speechRun=run; let boost=0, truth=null, promise=false;
+  if (k==='credit'){ truth = r.gr>p.gr || r.gr>2; boost = truth?2:-1; }
+  if (k==='bank'){ boost=3; truth = r.i>p.i || r.i>G.E.P.rs+G.E.P.tgt; }
+  if (k==='opp'){ boost=2; G.oppMom=Math.min(10,(G.oppMom||0)+1); truth = !!(G.oppAction==='block' || G.oppFili); }
+  if (k==='jobs'){ boost=3; promise=true; G.promises.push({type:'jobs', base:r.u, q:qn, due:qn+4, status:'open'}); }
+  if (k==='infl'){ boost=0; promise=true; G.promises.push({type:'infl', base:r.pi, q:qn, due:qn+2, status:'open'}); }
+  if (k==='cuts'){ boost=1; truth = r.i>G.E.P.rs+G.E.P.tgt; }
+  if (boost>0) boost=Math.round(boost*mult); mods.all+=boost;
+  news.push({h:`Prime Minister: ${SPEECH[k].h}`, s: run>1 ? `Voters have heard this one before${mult?'':'; it moved no one'}.` : (boost>0?`Government approval +${boost}.`:boost<0?'The claim fell flat: approval −1.':'')});
+  G.lastSpeech={k, q:qn, boost, truth, promise}; }
+function aiPmPlan(){ const c=CARDS[G.card], r=last(G.E), P=G.E.P, faith=G.scen?Math.min(.25,P.C0-.15):.25; return {speech:aiSpeech(), qtA:aiQtAnswer(), choice: c.choice ? (c.choice.aiPick||'b') : null, whip: G.pol.votePending ? ((r.C<faith && (r.pi>P.tgt+1.5 || r.i>P.rs+P.tgt)) ? 'against' : 'for') : null, fmWhip:null, prio:null, ai:true}; }
 function capBox(){ const c=G.pmCap||0;
   return `<fieldset class="choice capbox"><legend>Political capital: ${c} chip${c===1?'':'s'}</legend><p class="note">You earn chips from seats over 50. Unspent chips shrink each quarter.</p>
     <label>Fast-track one budget line <small>3 chips · passes in full, even through a Block or Filibuster</small> <select id="pm-fast" ${c<3?'disabled':''}><option value="">No</option><option value="base">Spending</option><option value="inv">Investment</option><option value="tr">Transfers</option><option value="tax">Taxes</option></select></label>
@@ -2416,13 +2495,16 @@ function lockPM(){
   let prio=null; if (!pmState().prio){ const p=document.querySelector('input[name=prio]:checked'); if(!p){ $('#err').textContent='Set a priority for the finance minister.'; return; } prio=p.value; }
   readMand('fiscal'); if (!BALLOT()) readRot('pm');
   const fast=document.querySelector('#pm-fast')?.value||null, emerg=document.querySelector('#pm-emerg')?.value||null; const cost=(fast?3:0)+(emerg?8:0); if (cost>(G.pmCap||0)){ $('#err').textContent=`That costs ${cost} chips; you have ${G.pmCap||0}.`; return; }
-  G.pmPlan = {choice, whip, fmWhip, prio, fast, emerg, mandF:G.mand?G.mand.fiscal:null, rotIn:(G.rotIn||{}).pm||null};
+  const sp=document.querySelector('input[name=speech]:checked'); if (!sp){ $('#err').textContent='Pick your speech for this quarter (or stay quiet).'; return; }
+  let qtA=null; if (qtAnswerBox()){ const a=document.querySelector('input[name=qta]:checked'); if (!a){ $('#err').textContent='Answer the opposition\'s question.'; return; } qtA=a.value; }
+  G.pmPlan = {speech:sp.value, qtA, choice, whip, fmWhip, prio, fast, emerg, mandF:G.mand?G.mand.fiscal:null, rotIn:(G.rotIn||{}).pm||null};
   applyPmPlan(G.pmPlan);
   if (NETON()) return NET.pmDone(G.pmPlan);
   nextSeat('pm');
 }
 function applyPmPlan(plan){
   if (!plan) plan=aiPmPlan();
+  G.speech=plan.speech||null; G.qtA=plan.qtA||null;
   G.choice=plan.choice; G.whip=plan.whip; G.fmWhip=plan.fmWhip; G.pmFast=plan.fast||null; G.pmEmerg=plan.emerg||null; if (plan.mandF && G.mand) G.mand.fiscal=plan.mandF;
   if (plan.prio && !pmState().prio) setPrio(plan.prio, G.qn);
 }
@@ -2470,10 +2552,11 @@ function lockOppMulti(){
   const a=document.querySelector('input[name=opp]:checked'); if(!a){ $('#err').textContent='Pick an opposition action.'; return; }
   let w=null; if (G.pol.votePending && !BALLOT()){ w=readWhip(); if(!w){ $('#err').textContent='Decide how your party votes on the central bank chief.'; return; } }
   G.oppAction=a.value; G.oppBloc=$('#oppbloc')?.value||'workers'; G.oppWhip=w; if (!BALLOT()) readRot('opp');
+  G.oppReply=document.querySelector('input[name=orep]:checked')?.value||'none'; G.oppQ=document.querySelector('input[name=oq]:checked')?.value||null;
   G.oppExtra=[...document.querySelectorAll('input[name=oppx]:checked')].map(e=>e.value).filter(x=>x!==G.oppAction); G.oppLeak=$('#opp-leak')?.value||null; G.oppFili=!!$('#opp-fili')?.checked;
   { const cost=G.oppExtra.length*2+(G.oppLeak?2:0)+(G.oppFili?6:0); if (cost>(G.oppMom||0)){ $('#err').textContent=`That costs ${cost} momentum; you have ${G.oppMom||0}.`; return; } }
   if (G.qn%4===0){ const sel=n=>[...document.querySelectorAll(`input[name=${n}]:checked`)].map(e=>e.value).slice(0,3); const auto=pickQs(), fill=(a,b)=>a.concat(b.filter(x=>!a.includes(x))).slice(0,3); G.oppQs={fm:fill(sel('oq_fm'),auto.fm), cb:fill(sel('oq_cb'),auto.cb)}; }
-  if (NETON()) return NET.oppDone({oppAction:G.oppAction, oppBloc:G.oppBloc, oppWhip:w, oppQs:G.oppQs||null, rot:(G.rotIn||{}).opp||null, oppExtra:G.oppExtra, oppLeak:G.oppLeak, oppFili:G.oppFili});
+  if (NETON()) return NET.oppDone({oppAction:G.oppAction, oppBloc:G.oppBloc, oppWhip:w, oppQs:G.oppQs||null, rot:(G.rotIn||{}).opp||null, oppExtra:G.oppExtra, oppLeak:G.oppLeak, oppFili:G.oppFili, oppReply:G.oppReply, oppQ:G.oppQ});
   nextSeat('opp');
 }
 // after an election the government changes hands; the finance minister stays. Returns text for the paper.
@@ -3025,7 +3108,7 @@ function resolve(m){
   if (pwr.emerg){ const e={rebate:{tr:1}, spend:{base:1.5}, bailout:{base:.8, tr:.4}}[pwr.emerg]||{}; for (const k in e) m={...m, [k]:(m[k]??p[k]??0)+e[k]}; }
   if (isMulti()){ const fm=seatOf('fm'); if (fm>=0) G.multi.players[fm].loose+=(m.base+m.inv+(m.tr??p.tr??0)-p.base-p.inv-(p.tr||0))+(p.tax-m.tax); }
   if (isBudget() && !G.passApplied) m = {...m, ...passBudget(m)};
-  const fx = cardFx(c, G.choice); if (G.pmLeak) fx.credHit=(fx.credHit||0)+.05;
+  const fx = cardFx(c, G.choice); if (G.pmLeak) fx.credHit=(fx.credHit||0)+.05; speechPre(fx);
   const pegNews=[];
   if (G.scen){ const ya=q(E, Math.max(0, qn-4)); fx.credTgt = ya.pi-1; }
   if (G.peg && G.peg.on){
@@ -3084,6 +3167,7 @@ function resolve(m){
   if (G.emPkg) mods.all-=5;
   if (G.pmAct==='back' && humanPM()) mods.all-=3;
   if (G.card==='scandal') mods.all-=6;
+  speechPost(mods, news, r, p);
   if (oppHuman){
     if (acts.includes('campaign')) mods.bloc[G.oppBloc]=(mods.bloc[G.oppBloc]||0)-2;
     if (acts.includes('attack')) mods.all-=1;
@@ -3917,14 +4001,20 @@ const SND = (()=>{
   const env = (g, t, a, peak, dec) => { g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(peak,t+a); g.gain.exponentialRampToValueAtTime(0.0001,t+a+dec); };
   const noise = (t, dur, f, q, peak, type='bandpass') => { const s=ac.createBufferSource(); s.buffer=noiseBuf; const fl=ac.createBiquadFilter(); fl.type=type; fl.frequency.value=f; fl.Q.value=q; const g=ac.createGain(); env(g,t,.003,peak,dur); s.connect(fl).connect(g).connect(master); s.start(t); s.stop(t+dur+.05); return fl; };
   const tone = (t, f, dur, peak, type='sine', f2) => { const o=ac.createOscillator(); o.type=type; o.frequency.setValueAtTime(f,t); if (f2) o.frequency.exponentialRampToValueAtTime(f2,t+dur); const g=ac.createGain(); env(g,t,.005,peak,dur); o.connect(g).connect(master); o.start(t); o.stop(t+dur+.05); };
-  const M={timer:null, tension:.2, bus:null}, A={kind:null, src:null};
+  const M={timer:null, tension:.2, bus:null, crisis:false, clock:false, clockIv:null}, A={kind:null, src:null};
+  const tens = () => Math.max(M.tension, M.crisis?.8:0, M.clock?.9:0);
   const CH=[[[55,62,65,69],[48,55,58,64],[53,57,60,64],[53,57,60,64]],[[50,56,60,65],[43,50,53,59],[48,51,55,58],[48,51,55,58]]]; // Gm7 C7 Fmaj7 / Dm7b5 G7 Cm7
   const hz=n=>440*Math.pow(2,(n-69)/12);
-  function schedBeat(t, b){ if (!M.bus) return; const prog=CH[M.tension>.6?1:0], bar=Math.floor(b/4)%4, beat=b%4, ch=prog[bar];
+  function schedBeat(t, b){ if (!M.bus) return; const T=tens(), prog=CH[T>.6?1:0], bar=Math.floor(b/4)%4, beat=b%4, ch=prog[bar], spb=60/(88+28*T);
     const mk=(f,dur,peak,type)=>{ const o=ac.createOscillator(); o.type=type; o.frequency.value=f; const g=ac.createGain(); g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(peak,t+.01); g.gain.exponentialRampToValueAtTime(.0001,t+dur); o.connect(g); g.connect(M.bus); o.start(t); o.stop(t+dur+.05); };
     const walk=[ch[0],ch[1],ch[2],(prog[(bar+1)%4][0])+(beat===3?-1:0)]; mk(hz(walk[beat]-12),.42,.5,'triangle');
-    const s=ac.createBufferSource(); s.buffer=noiseBuf; const f=ac.createBiquadFilter(); f.type='highpass'; f.frequency.value=5000; const g=ac.createGain(); g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(beat%2?.09:.05,t+.02); g.gain.exponentialRampToValueAtTime(.0001,t+.18); s.connect(f); f.connect(g); g.connect(M.bus); s.start(t, Math.random()); s.stop(t+.25);
-    if (beat===1 || beat===3 || (M.tension>.5 && beat===2)){ const off=(60/(88+28*M.tension))*.66; for (const n of ch.slice(1)) mk(hz(n+12), .35, .07, 'triangle'); }
+    const s=ac.createBufferSource(); s.buffer=noiseBuf; const f=ac.createBiquadFilter(); f.type='highpass'; f.frequency.value=5000; const g=ac.createGain(); g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime((beat%2?.045:.025)*(1-.6*Math.max(0,T-.5)),t+.02); g.gain.exponentialRampToValueAtTime(.0001,t+.18); s.connect(f); f.connect(g); g.connect(M.bus); s.start(t, Math.random()); s.stop(t+.25);
+    if (beat===1 || beat===3 || (T>.5 && beat===2)){ for (const n of ch.slice(1)) mk(hz(n+12), .35, T>.6?.04:.07, 'triangle'); }
+    // suspense layers, building with pressure
+    if (T>.45){ if (beat===0){ const o=ac.createOscillator(); o.type='sine'; o.frequency.value=hz(ch[0]-24); const g=ac.createGain(); g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.16*Math.min(1,(T-.45)*3),t+spb*1.5); g.gain.exponentialRampToValueAtTime(.0001,t+spb*4); o.connect(g); g.connect(M.bus); o.start(t); o.stop(t+spb*4+.1); }
+      if (beat===0 || beat===2){ for (const d of [0,.16]){ const o=ac.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(70,t+d); o.frequency.exponentialRampToValueAtTime(38,t+d+.12); const g=ac.createGain(); g.gain.setValueAtTime(.0001,t+d); g.gain.exponentialRampToValueAtTime(d?.22:.32,t+d+.008); g.gain.exponentialRampToValueAtTime(.0001,t+d+.18); o.connect(g); g.connect(M.bus); o.start(t+d); o.stop(t+d+.25); } } }
+    if (T>.6){ const fig=[ch[0],ch[2],ch[1],ch[2]]; for (let h=0;h<2;h++){ const n=fig[(beat*2+h)%4]+12, tt=t+h*spb/2; const o=ac.createOscillator(); o.type='sawtooth'; o.frequency.value=hz(n); const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=1400; const g=ac.createGain(); g.gain.setValueAtTime(.0001,tt); g.gain.exponentialRampToValueAtTime(.035,tt+.03); g.gain.exponentialRampToValueAtTime(.0001,tt+spb*.48); o.connect(lp); lp.connect(g); g.connect(M.bus); o.start(tt); o.stop(tt+spb*.5+.05); } }
+    if (T>.72 && bar%2===1 && beat===1){ const tt=t+spb*.5; for (const n of [ch[3]+12, ch[1]+12]){ const o=ac.createOscillator(); o.type='square'; o.frequency.value=hz(n); const bp=ac.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=4; bp.frequency.setValueAtTime(700,tt); bp.frequency.exponentialRampToValueAtTime(1500,tt+.12); const g=ac.createGain(); g.gain.setValueAtTime(.0001,tt); g.gain.exponentialRampToValueAtTime(.05,tt+.02); g.gain.exponentialRampToValueAtTime(.0001,tt+.22); o.connect(bp); bp.connect(g); g.connect(M.bus); o.start(tt); o.stop(tt+.3); } }
   }
   const play = fn => { if (!on()) return; if (!init()) return; if (ac.state==='suspended') ac.resume(); fn(ac.currentTime+.01); };
   return {
@@ -3945,9 +4035,11 @@ const SND = (()=>{
     musicOn: () => { try { return localStorage.getItem('bp_music')!=='off'; } catch(e){ return true; } },
     toggleMusic(){ try { localStorage.setItem('bp_music', this.musicOn()?'off':'on'); } catch(e){} if (!this.musicOn()) this.stopMusic(); else this.startMusic(); },
     setTension(x){ M.tension=Math.max(0,Math.min(1,x)); },
+    setCrisis(on_){ M.crisis=!!on_; },
+    setClock(on_){ on_=!!on_; if (on_===M.clock) return; M.clock=on_; clearInterval(M.clockIv); M.clockIv=null; if (on_) M.clockIv=setInterval(()=>play(t=>{ noise(t,.02,2600,8,.22); tone(t,1200,.015,.05,'square'); }), 1000); },
     startMusic(){ if (!on() || !SND.musicOn() || M.timer) return; if (!init()) return; if (ac.state==='suspended') ac.resume();
       M.bus=ac.createGain(); M.bus.gain.value=.22; const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=2600; M.bus.connect(lp); lp.connect(master);
-      M.next=ac.currentTime+.1; M.beat=0; M.timer=setInterval(()=>{ while (M.next < ac.currentTime+.25){ schedBeat(M.next, M.beat++); M.next += 60/(88+28*M.tension); } }, 60); },
+      M.next=ac.currentTime+.1; M.beat=0; M.timer=setInterval(()=>{ while (M.next < ac.currentTime+.25){ schedBeat(M.next, M.beat++); M.next += 60/(88+28*tens()); } }, 60); },
     stopMusic(){ clearInterval(M.timer); M.timer=null; if (M.bus){ try { M.bus.gain.setTargetAtTime(0, ac.currentTime, .3); } catch(e){} M.bus=null; } },
     ambient(kind){ if (!on() || !init()) return; if (A.kind===kind) return; if (A.src){ try { A.src.stop(); } catch(e){} A.src=null; } A.kind=kind; if (!kind) return;
       const s=ac.createBufferSource(); s.buffer=noiseBuf; s.loop=true; const f=ac.createBiquadFilter(); f.type=kind==='rain'?'bandpass':'lowpass'; f.frequency.value=kind==='rain'?2800:180; f.Q.value=kind==='rain'?.6:.7; const g=ac.createGain(); g.gain.value=kind==='rain'?.05:.06; s.connect(f); f.connect(g); g.connect(master); s.start(); A.src=s; }
@@ -4032,7 +4124,7 @@ function vOpp(){
   return `<section class="desk">
     <h2>Opposition desk · Q${G.qn}</h2>
     <p class="sub">${isMulti()?`${esc(pName(seatOf('opp')))}, you lead the opposition. Win the next election and you become prime minister.`:`You lost the election. The AI government sets the budget${c.choice?' and answers this quarter\'s card':''}; you can win power back at the next election.`}</p>
-  `+deskShell('fiscal', `${cardBox()}
+  `+deskShell('fiscal', `${cardBox()}${isMulti()?oppReplyBox():''}
       <fieldset class="choice"><legend>Your move this quarter</legend>
         <label><input type="radio" name="opp" value="block"> Block <small>The government's budget changes pass at half size</small></label>
         <label><input type="radio" name="opp" value="campaign"> Campaign <small>Government loses 2 points with one bloc:</small> <select id="oppbloc">${BLOCS.map(b=>`<option value="${b.k}">${b.n}</option>`).join('')}</select></label>
@@ -4222,7 +4314,7 @@ function render(){
   $('#app').innerHTML = topbar() + v();
   bind(); bindTabs(); bindDesk(); bindSound(); drawCharts(); try { afterRender(); } catch(e){ console.warn(e); } if (!window.NET || NET.scrollTop()) window.scrollTo(0,0);
   if (prevPhase!==G.phase){ animateIn(); soundFor(G.phase, prevPhase); }
-  try { const desk=document.body.dataset.mode==='desk'; if (desk && G.E){ SND.startMusic(); const st=artState2(); SND.setTension((st.o.pressure||0)/100); SND.ambient(st.o.weather==='storm'?'rain':'city'); if (st.o.ring && G.ringQ!==G.qn){ G.ringQ=G.qn; setTimeout(SND.ring, 600); } } else SND.ambient(null); } catch(e){}
+  try { const desk=document.body.dataset.mode==='desk'; if (desk && G.E){ SND.startMusic(); const st=artState2(); SND.setTension((st.o.pressure||0)/100); SND.setCrisis(CARDS[G.card] && CARDS[G.card].sev==='Crisis'); SND.ambient(null); if (st.o.ring && G.ringQ!==G.qn){ G.ringQ=G.qn; setTimeout(SND.ring, 600); } } else { SND.ambient(null); SND.setClock(false); } } catch(e){}
 }
 function bind(){
   const on=(id,fn)=>{const el=$('#'+id); if(el) el.onclick=fn;};
