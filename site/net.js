@@ -322,7 +322,7 @@ function aiFmMove(g, review){
 }
 async function pmDone(plan){
   const g=G(), q=g.qn, st=mStage(g,gdoc);
-  if (st.humanFM && gdoc.pmrLockedQ!==q && (P().isBudget() || gdoc.reviewQ===q) && !g.emPkg){ notice = gdoc.reviewQ===q ? 'Open the red box and sign the budget before you seal.' : 'Budget quarter: wait for the finance minister\'s budget, then sign it before you seal.'; return render(); }
+  { const gate=pmGate(); if (gate){ notice=gate; return render(); } }
   if (!st.humanFM){ // no finance minister: write the civil-service budget now
     const review = false; aiFmMove(g, false);
     if (busy) return; busy=true;
@@ -423,6 +423,7 @@ function vetoBlocks(){ const v=vetoState(); return !!(v && role()==='fm' && draf
 async function toggleVeto(){ const on=!(myVeto); myVeto=on; const fm=live.fm; try { await B.setDraft(gid, 'pm', {by:me.uid, q:G().qn, veto:on, fmRev:fm?fm.rev:0, rows:[], at:Date.now()}); } catch(e){ console.warn(e); } paintLive(); }
 let myVeto=false;
 function paintLive(){
+  if (role()==='pm' && document.getElementById('deskart')){ clearTimeout(telexT); telexT=setTimeout(()=>{ try { P().drawDeskArt(); } catch(e){} }, 250); }
   const box=document.getElementById('o-livebox'); if (!box) return; const r=role(), esc2=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const tbl=(t,d)=>d?`<div class="livedraft"><small>${t} · live</small>${d.rows.map(([l,v])=>`<span>${esc2(l)} <b>${esc2(v)}</b></span>`).join('')}</div>`:`<div class="livedraft"><small>${t}</small><span>Nothing yet</span></div>`;
   let h='';
@@ -432,6 +433,7 @@ function paintLive(){
   if (r==='fm'){ const v=vetoState(); h = v ? `<div class="vetobanner">VETO · The prime minister stamped your draft. Change it before you seal.</div>` : ''; }
   box.innerHTML=h; const vb=document.getElementById('o-veto'); if (vb) vb.onclick=toggleVeto;
 }
+let telexT=null;
 function readyList(){ const g=G(); if (!g || !gdoc || solo || local) return []; const q=g.qn, cols={pm:'#2f5a3c',fm:'#9b1d26',cb:'#253760',opp:'#c9a23a',fiscal:'#9b1d26'};
   if (isMG()) return g.multi.players.filter(p=>p.uid && p.uid!==me.uid).map(p=>({name:String(p.name).toUpperCase().slice(0,8), col:cols[p.role], in:gdoc[mLockedKey(p.role)]===q}));
   const o=other(), orole=gdoc.roles[o]; return [{name:String(gdoc.names[o]||'').toUpperCase().slice(0,8), col:cols[orole], in: orole==='cb' ? gdoc.cbLockedQ===q : gdoc.fiscalLockedQ===q}]; }
@@ -524,7 +526,7 @@ async function defaultCB(){
 }
 let firing=false;
 async function tick(){
-  updTimer();
+  updTimer(); autoResolve();
   if (!gdoc || gdoc.status!=='playing' || !gdoc.deadline || firing) return;
   if (Date.now() < gdoc.deadline + GRACE_MS) return;
   const q=gdoc.q; firing=true;
@@ -850,9 +852,31 @@ async function sendNote(){ const g=G(), to=(document.querySelector('input[name=n
   const obj={by:me.uid, to, text, q:g.qn, at:Date.now()};
   try { await B.sendNote(gid, `${g.qn}_${to}`, obj); notesOut[to]=obj; toast('Note sent.'); if (to==='cb' && Math.random()<.25) await B.updateGame(gid, {[`leak_${g.qn}`]:text}); } catch(e){ toast('You already sent that minister a note this quarter.'); }
   render(); }
+// any player's game finishes the quarter once every seat is sealed (the first save wins; others are refused)
+let cbStageAt=0, cbStageQ=-1, autoBusy=false;
+async function autoResolve(){
+  const g=G(); if (!g || !gdoc || !isMG() || gdoc.status!=='playing' || busy || autoBusy || !me) return;
+  const g0=adopt(gdoc.state), q=g0.qn, st=mStage(g0,gdoc); if (st.stage!=='cb'){ cbStageQ=-1; return; }
+  if (cbStageQ!==q){ cbStageQ=q; cbStageAt=Date.now(); return; }
+  if (st.humanCB && gdoc.cbLockedQ!==q) return;                 // still waiting for the chair
+  const hs=g0.multi.players.filter(p=>p.uid).map(p=>p.uid), idx=Math.max(0,hs.indexOf(me.uid));
+  if (Date.now()-cbStageAt < 2500 + idx*2000) return;          // stagger so one game usually goes first
+  autoBusy=true;
+  try { let mv=await B.getMove(gid, `${q}_cb`);
+    if (!mv && !st.humanCB){ const keep=G(); setG(g0); const i=P().autoCB(); setG(keep); const cb={i, lolr:false, qe:'hold', pend:null, breakPeg:false, mandC:null, x:{}, rot:null};
+      try { await B.createMove(gid, `${q}_cb`, {by:me.uid, role:'cb', q, data:JSON.stringify(cb), at:Date.now(), auto:true}); } catch(e){} mv=await B.getMove(gid, `${q}_cb`); }
+    if (mv && adopt(gdoc.state).qn===q){ busy=true; try { await mResolve(JSON.parse(mv.data)); } finally { busy=false; } } }
+  catch(e){ console.warn('autoResolve', e); }
+  autoBusy=false; cbStageAt=Date.now(); }
+// the PM can't seal until the budget is on the desk and signed
+function pmGate(){ const g=G(); if (!g || !gdoc || !isMG() || role()!=='pm' || g.emPkg) return ''; const q=g.qn, st=mStage(g,gdoc);
+  if (!st.humanFM || gdoc.pmrLockedQ===q) return '';
+  if (gdoc.reviewQ===q) return 'Open the red box and sign the budget before you seal.';
+  if (P().isBudget()) return 'Budget quarter: you can seal once the finance minister\'s budget arrives and you sign it.';
+  return ''; }
 let lastRvKey=null;
-function reviewTick(){ const g=G(); if (!g || !isMG()) return; const r=reviewInfo(), k=JSON.stringify(r||0); if (k===lastRvKey) return; const first=lastRvKey==null; lastRvKey=k; if (first || g.phase!=='mdesk') return;
-  try { P().drawDeskArt(); } catch(e){} const slot=document.getElementById('o-rvslot'); if (slot){ slot.innerHTML=returnedBanner(); const a=slot.querySelector('#o-review'); if (a) a.onclick=()=>openReview(); const b=slot.querySelector('#o-revise'); if (b) b.onclick=()=>{ g.revising=true; render(); }; }
+function reviewTick(){ const g=G(); if (!g || !isMG()) return; const r=reviewInfo(), k=JSON.stringify(r||0); if (k===lastRvKey) return; const first=lastRvKey==null; lastRvKey=k; if (first || !document.getElementById('deskart')) return;
+  try { P().drawDeskArt(); } catch(e){} try { P().pmSealState(); } catch(e){} const slot=document.getElementById('o-rvslot'); if (slot){ slot.innerHTML=returnedBanner(); const a=slot.querySelector('#o-review'); if (a) a.onclick=()=>openReview(); const b=slot.querySelector('#o-revise'); if (b) b.onclick=()=>{ g.revising=true; render(); }; }
   const st=reviewState(); if (st && st.pending){ toast('The finance minister\'s red box is on your desk. Open it to review and sign.', 7000); try { P().SND.ring(); } catch(e){} } }
 let lastRetSeen=null;
 function checkReturned(){ const r=reviewInfo(); if (!r || !r.ret || role()!=='fm' || r.rev2) return; if (lastRetSeen===r.ret.at) return; lastRetSeen=r.ret.at; toast(`The prime minister returned your budget${r.ret.note?': "'+r.ret.note+'"':'.'}`, 9000); try { P().SND.ring(); } catch(e){} }
@@ -923,7 +947,7 @@ async function publishNow(d){
 async function endRun(){ const d=gdoc, g=adopt(d.state); setG(g); P().endPlay(); await publishNow(d); }
 function chainNext(){ if (local){ const g=G(); return startLocal({profile:g.profile, diff:g.diff, kind:'chain'}); } if (solo){ const g=G(); startSolo({role:g.mode==='soloF'?'fiscal':'cb', profile:g.profile, diff:g.diff, kind:'chain'}); } }
 const VIEWS = {'m-board':vBoard, 'm-myagenda':vMyAgenda, 'm-howto':vHowto, 'm-title':vTitle, 'm-play':vPlay, 'm-multi':vMulti, 'm-modes':vModes, 'm-eras':vEras, 'm-setup':vSetupSheet, 'm-join':vJoin, 'm-signin':vSigninM, 'm-record':vRecord, 'o-waitjoin':vWaitJoin, 'o-loading':vLoading, wait:vWait, mvote:vMVote};
-const NET = window.NET = {noteBox, notesCount:()=>notesIn.length, reviewState, openReview, returnedBanner,
+const NET = window.NET = {pmGate, noteBox, notesCount:()=>notesIn.length, reviewState, openReview, returnedBanner,
   _dbg(){ return {gdoc, localVer, role:role(), phase:G()&&G().phase, qn:G()&&G().qn}; },
   myName(){ return me && me.name ? me.name : ''; },
   achSync(st){ if (!me) return; let mug={}; try { mug=JSON.parse(localStorage.getItem('bp_mug')||'{}'); } catch(e){} B.setAch(me.uid, {ach:st, mug}).catch(()=>{}); },
@@ -946,7 +970,7 @@ const NET = window.NET = {noteBox, notesCount:()=>notesIn.length, reviewState, o
     on('o-signin', async()=>{ if (!$('#o-age').checked){ $('#o-err').textContent='Please confirm you are 13 or older.'; return; } try { await B.signIn(); } catch(e){ $('#o-err').textContent='Sign-in did not finish: '+(e.code||e.message); } });
     on('o-signout', async()=>{ await B.signOut(); go('m-title'); });
     on('m-play', ()=>go('m-play'));
-    on('o-react', ()=>{ reactOpen=!reactOpen; const bar=document.querySelector('header.bar'); const ex=document.querySelector('.reacts'); if (ex) ex.remove(); if (reactOpen && bar) bar.insertAdjacentHTML('afterend', reactBar()); for (const b of document.querySelectorAll('[data-react]')) b.onclick=()=>sendReact(+b.dataset.react); on('o-send', sendMsg); on('o-mute', ()=>{ try { localStorage.setItem('bp_mute_msgs', msgMuted()?'0':'1'); } catch(e){} const m=$('#o-mute'); if (m) m.textContent=msgMuted()?'Unmute messages':'Mute messages'; }); });
+    on('o-react', ()=>{ reactOpen=!reactOpen; const bar=document.querySelector('header.bar'); const ex=document.querySelector('.reacts'); if (ex) ex.remove(); if (reactOpen) (bar ? bar.insertAdjacentHTML('afterend', reactBar()) : document.body.insertAdjacentHTML('beforeend', reactBar().replace('class="reacts"','class="reacts floating"'))); for (const b of document.querySelectorAll('[data-react]')) b.onclick=()=>sendReact(+b.dataset.react); on('o-send', sendMsg); on('o-mute', ()=>{ try { localStorage.setItem('bp_mute_msgs', msgMuted()?'0':'1'); } catch(e){} const m=$('#o-mute'); if (m) m.textContent=msgMuted()?'Unmute messages':'Mute messages'; }); });
     on('m-signin', ()=>{ pendingAfterSignIn=()=>go('m-title'); signReason='Sign in to save your stats and replays, and to play online.'; go('m-signin'); });
     on('m-resume', resumeOffline);
     on('m-sound', ()=>{ P().SND.toggle(); if (P().SND.on()) P().SND.bell(); render(); });

@@ -392,13 +392,17 @@ html.fastx body.walk #app>section{animation:none}
 .rv-sheet h3,.rv-side h3{font-family:'Silkscreen',monospace;font-size:14px;margin:6px 0;letter-spacing:1px}
 .rv-sheet table{width:100%;border-collapse:collapse}.rv-sheet td{padding:1px 4px}.rv-sheet td.r{text-align:right}.rv-sheet .up{color:#a32a30}.rv-sheet .dn{color:#2f6b45}.rv-sheet .mut,.rv-side .mut{color:#7a7366;font-size:18px}
 .rv-side{flex:1 1 200px;display:flex;flex-direction:column;gap:10px;background:#fbf7ea;padding:12px;font-family:'VT',monospace;color:#26231f;align-self:flex-start}
-.rv-side textarea{width:100%;height:110px;font-family:'VT',monospace;font-size:20px;border:2px dashed #b3ac9a;background:#fff;box-sizing:border-box}
+.rv-side textarea{color:#26231f;width:100%;height:110px;font-family:'VT',monospace;font-size:20px;border:2px dashed #b3ac9a;background:#fff;box-sizing:border-box}
 .rv-ok,.rv-no{font-family:'Silkscreen',monospace;font-size:13px;padding:10px;border:3px solid #2a1a0e;color:#f2ecdc;cursor:pointer}.rv-ok{background:#2f6b45}.rv-no{background:#a8232b}
 .rv-side .ghostbtn{background:transparent;border:2px solid #7a7366;color:#26231f;font-family:'VT',monospace;font-size:18px;cursor:pointer}
 .retbanner{background:#f6e27a;color:#26231f;border:3px solid #2a1a0e;padding:8px 12px;font-family:'VT',monospace;font-size:20px;margin:8px 0;box-shadow:4px 5px 0 rgba(0,0,0,.35)}
 .retbanner.calm{background:#efe9d8}.retbanner b{font-family:'Silkscreen',monospace;font-size:13px;color:#a8232b}.retbanner button{margin-left:8px}
 .postscene .retbanner{position:absolute;top:12vh;left:50%;transform:translateX(-50%);z-index:5;max-width:80vw}
 .yearbox{background:#2a1a10;border:2px solid #c9a24a;color:#f0e2c0;padding:8px 12px;margin:6px 0 10px}.yearbox small{font-family:'Silkscreen',monospace;color:#f0d48a}.yearbox p{margin:4px 0}.yearbox .bad{color:#ff9a8a}
+#lock-pm.blocked{opacity:.6;filter:grayscale(.6);cursor:not-allowed}
+.reacts.floating{position:fixed;top:64px;right:12px;z-index:70;max-width:min(560px,92vw);background:#2a1a10;border:2px solid #c9a24a;padding:10px;box-shadow:6px 8px 0 rgba(0,0,0,.45)}
+.reacts.floating .msgbox{width:100%;color:#f0e2c0}.reacts.floating input,.reacts.floating select{color:#26231f}
+.privline textarea{color:#26231f;background:#fff;width:100%;min-height:70px;font-family:'VT',monospace;font-size:20px}
 .code{font:700 44px "IBM Plex Mono",monospace;letter-spacing:.15em;margin:8px 0}
 .timer{font-variant-numeric:tabular-nums}.timer.low{color:var(--hot);font-weight:700}
 .notice{display:block;width:100%;background:#e8a33d;color:#111;padding:6px 10px;border-radius:4px;font-weight:600}
@@ -2404,6 +2408,7 @@ function oppPowersBox(){ const m=G.oppMom||0;
 function vFM(){ return vFiscal(); }
 const BALLOT = () => !!(NETON() && isMulti());
 function lockPM(){
+  { const gate=window.NET&&NET.pmGate?NET.pmGate():''; if (gate){ $('#err').textContent=gate; return; } }
   const c=CARDS[G.card]; let choice=null;
   if (c.choice){ const ch=document.querySelector('input[name=ch]:checked'); if(!ch){ $('#err').textContent='Choose how to respond to the '+c.name+' first.'; return; } choice=ch.value; }
   let whip=null; if (G.pol.votePending && !BALLOT()){ whip=readWhip(); if(!whip){ $('#err').textContent='Decide how your party votes on the central bank chief.'; return; } }
@@ -3713,6 +3718,7 @@ function paperPane(){
   return `<div class="minipaper"><div class="mpmast">${esc(country().paper)} · Q${G.qn}</div>${news.map((n,k)=>`<article class="${k?'':'lead'}"><h3>${esc(n.h)}</h3>${n.s?`<p>${esc(n.s)}</p>`:''}</article>`).join('')}</div>`;
 }
 function openItem(t){
+  if ((t==='decide') && G.phase==='mdesk' && G.seat==='pm' && window.NET && NET.reviewState){ const rv=NET.reviewState(); if (rv && rv.pending && !openItem.skipRv){ NET.openReview(); } }
   const w=document.querySelector('.deskwrap'); if (!w) return;
   w.dataset.view='pane'; deskView=t;
   const panes=w.querySelector('.panes'); deskTab=t; panes.dataset.tab=t;
@@ -3721,7 +3727,8 @@ function openItem(t){
 }
 function closeItem(){ const w=document.querySelector('.deskwrap'); if (!w) return; w.dataset.view='desk'; deskView='desk'; window.scrollTo(0,0); SND.tick(); drawDeskArt(); }
 // sealing: a stamp lands on the form, then it slides into the outbox
-function sealFx(){
+function sealFx(e){
+  if (e && e.currentTarget && e.currentTarget.id==='lock-pm' && window.NET && NET.pmGate && NET.pmGate()) return;
   SND.seal && SND.seal();
   if (plainPref() || !motionOK()) return;
   const form=document.querySelector('.deskwrap .p-decide'); if (!form) return;
@@ -3826,8 +3833,9 @@ if (!window.__bpKeys){ window.__bpKeys=true;
   addEventListener('keyup', e=>{ if (e.key==='Tab') document.getElementById('spots')?.classList.remove('showall'); });
   addEventListener('blur', ()=>document.getElementById('spots')?.classList.remove('showall')); }
 function paintPaperArt(){ drawSparks(); const ht=document.getElementById('histtog'); if (ht) ht.onclick=()=>{ try { localStorage.setItem('bp_hist', localStorage.getItem('bp_hist')==='all'?'8':'all'); } catch(e){} const keep=deskTab; render(); if (keep!=='decide') openItem(keep); }; for (const c of document.querySelectorAll('canvas.crest')) drawCrest(c); const ct=document.getElementById('cartoon'); if (ct) drawCartoon(ct); }
+function pmSealState(){ const b=document.getElementById('lock-pm'); if (!b) return; const gate=window.NET&&NET.pmGate?NET.pmGate():''; b.classList.toggle('blocked', !!gate); if (gate){ if (!b.dataset.t) b.dataset.t=b.textContent; b.textContent='Waiting for the budget'; b.title=gate; } else if (b.dataset.t){ b.textContent=b.dataset.t; b.title=''; } }
 function bindDesk(){
-  paintPaperArt(); bindSteppers(); bindDossier();
+  paintPaperArt(); bindSteppers(); bindDossier(); try { pmSealState(); } catch(e){}
   drawDeskArt(); clearInterval(window.__bpArtIv); if (document.getElementById('deskart')) window.__bpArtIv=setInterval(()=>{ if (!document.getElementById('deskart')) return clearInterval(window.__bpArtIv); if (document.querySelector('.deskwrap[data-view=desk]')){ const k=JSON.stringify(artState2().o); if (k!==artCache.key) drawDeskArt(); } }, 2500); if (document.fonts && !window.__bpFonts){ window.__bpFonts=true; Promise.all(['8px "Silkscreen"','16px "VT"'].map(f=>document.fonts.load(f))).then(()=>{ Desk2.resetFonts(); artCache.key=null; drawDeskArt(); }).catch(()=>{}); }
   for (const b of document.querySelectorAll('[data-open]')) b.onclick=()=>openItem(b.dataset.open);
   for (const b of document.querySelectorAll('.backdesk')) b.onclick=closeItem;
@@ -4271,7 +4279,7 @@ function updFc(){
   fc.innerHTML = f ? `Staff forecast, a year out: inflation <b>${f1(f.piLo)}–${f1(f.piHi)}%</b> (most likely ${f1(f.pi)}%), output gap <b>${sgn(f.yLo)} to ${sgn(f.yHi)}</b>. The range covers 8 in 10 outcomes${DIFFICULTY[G.diff].forecast==='noisy'?'; on this difficulty the staff can also be biased':''}.${note}` : 'Hard mode: no staff forecasts. Trust your gut.';
 }
 window.bpState = () => G;
-window.BP = {get G(){return G}, set G(v){G=v}, anySeat, aiIn, yearBudget, yearNo, totS, forecast:(m,c)=>forecast(m,c), enforceYear, dossier, rotBallot, readRot, drawDeskArt:()=>{ artCache.key=null; drawDeskArt(); }, readFiscal, sgn, f1, f2, autoCB, rotOn, SND, render, mugPrefs, openDrawer, achState, nameOverride, plainTalk, achUnlocked, ACH, MUG_COLORS, pickX, FM_X, CB_X, initMulti, multiGoalPool, applyReshuffle, settleBudget, applyPmPlan, aiPmReview, pmState, aiFisBudget, aiIss:()=>aiIss(), lastParts, aiPmPlan, seatOf, isMulti, resolve, setupGame, extendDecision, endPlay, chainProgress, SCEN, SCEN_ORDER, KIND_OPTS, newEconomy, newPolitics, draw, pick, gauss, rng, AGENDAS, CARDS, DIFFICULTY, last, isBudget, aiMove, totals, esc, f1, f2, $};
+window.BP = {get G(){return G}, set G(v){G=v}, pmSealState, anySeat, aiIn, yearBudget, yearNo, totS, forecast:(m,c)=>forecast(m,c), enforceYear, dossier, rotBallot, readRot, drawDeskArt:()=>{ artCache.key=null; drawDeskArt(); }, readFiscal, sgn, f1, f2, autoCB, rotOn, SND, render, mugPrefs, openDrawer, achState, nameOverride, plainTalk, achUnlocked, ACH, MUG_COLORS, pickX, FM_X, CB_X, initMulti, multiGoalPool, applyReshuffle, settleBudget, applyPmPlan, aiPmReview, pmState, aiFisBudget, aiIss:()=>aiIss(), lastParts, aiPmPlan, seatOf, isMulti, resolve, setupGame, extendDecision, endPlay, chainProgress, SCEN, SCEN_ORDER, KIND_OPTS, newEconomy, newPolitics, draw, pick, gauss, rng, AGENDAS, CARDS, DIFFICULTY, last, isBudget, aiMove, totals, esc, f1, f2, $};
 const ro = new ResizeObserver(()=>drawCharts()); ro.observe(document.body);
 if (!window.BP_ONLINE) window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 }
