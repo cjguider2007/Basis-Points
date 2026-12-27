@@ -791,7 +791,7 @@ function holdConfidenceVote(E, pol, qn, govWhip, oppWhip, o={}){
   const C=E.h[E.h.length-1].C, govSeats=pol.seats, oppSeats=100-govSeats; // pol.seats is always the government's
   const against = (govWhip==='against'?govSeats:0) + (oppWhip==='against'?oppSeats: oppWhip==='for'?0 : oppSeats*(1-C));
   // two strikes: the first lost vote puts the chief on notice (credibility hit, rate moves capped); the second can remove
-  const lost = against>50, struck = lost && ((pol.strikes||0)===0 || o.noRemove), removed = lost && !struck;
+  const lost = against>50, struck = lost && !o.oneVote && ((pol.strikes||0)===0 || o.noRemove), removed = lost && !struck;   // oneVote (3-4 players): first lost vote removes
   if (struck){ pol.strikes=(pol.strikes||0)+1; pol.rateCap=qn+4; }
   pol.votePending=false; pol.lastVote=qn;
   const v={q:qn, against:Math.round(against), forV:100-Math.round(against), removed, struck, govWhip, oppWhip, reason:pol.voteReason};
@@ -2098,8 +2098,8 @@ function goalLine(who){
 }
 function chiefStatus(){
   const pol=G.pol; if (!pol) return ''; const s=pol.strikes||0;
-  const pm=G.pm, tr = pm ? `<span class="${pm.trust<30?'strike':''}">PM trust ${Math.round(pm.trust)}${pm.strikes?` · FM strike ${pm.strikes} of 2`:''}</span>` : '';
-  return (s ? `<span class="strike">Central bank chief: strike ${s}${G.endless?'':' of 2'}${capOn()?` · rate cap to Q${pol.rateCap}`:''}</span>` : '') + tr;
+  const pm=G.pm, tr = pm ? `<span class="${pm.trust<30?'strike':''}">PM trust ${Math.round(pm.trust)}${pm.strikes&&!oneVoteOut()?` · FM strike ${pm.strikes} of 2`:''}</span>` : '';
+  return (s ? `<span class="strike">Central bank chief: strike ${s}${G.endless||oneVoteOut()?'':' of 2'}${capOn()?` · rate cap to Q${pol.rateCap}`:''}</span>` : '') + tr;
 }
 function voteRisk(){ // will a confidence vote probably be called next quarter?
   const pol=G.pol, E=G.E, P=E.P, r=last(E); if (!pol || pol.cbOut || pol.votePending || G.qn-pol.lastVote<3) return '';
@@ -2401,7 +2401,7 @@ function vPM(){
     <p class="note">If ${esc(fmName)} delivers, their trust in your office rises 12; if not, it falls 15. Below 30, lawmakers vote on them.</p></fieldset>`
     : `<p>Current priority through Q${pm.prio.due}: <b>${esc(PRIOS[pm.prio.id].t)}</b></p>`;
   const fmVote = pm.votePending && !BALLOT() ? `<fieldset class="choice"><legend>Confidence vote on the finance minister: how does your party vote?</legend>
-    <label><input type="radio" name="fmwhip" value="for"> Back ${esc(fmName)}</label><label><input type="radio" name="fmwhip" value="against"> Vote them out <small>A second lost vote removes them</small></label></fieldset>` : '';
+    <label><input type="radio" name="fmwhip" value="for"> Back ${esc(fmName)}</label><label><input type="radio" name="fmwhip" value="against"> Vote them out <small>${oneVoteOut()?'One lost vote removes them':'A second lost vote removes them'}</small></label></fieldset>` : '';
   return `<section class="desk"><h2>${deskTitle('pm')} ${isBudget()?'<em>Budget quarter</em>':''}</h2>
     <p class="sub">You lead the ${esc(typeParty(pmType()))} government. ${esc(fmName)} runs the budget; you set priorities, answer event cards, whip votes${isBudget()?', and review the budget before lawmakers see it':''}.</p>
   `+deskShell('fiscal', `<div id="o-rvslot">${window.NET&&NET.returnedBanner&&NET.live&&NET.live()?NET.returnedBanner():''}</div>${pmBox()}${mandBox('fiscal')}${cardBox()}${choice}${secPmBox()}${billBox()}${speechBox()}${qtAnswerBox()}${prio}${capBox()}${whipBox()}${fmVote}`,
@@ -2916,6 +2916,7 @@ const PRIOS = {
 const FKEYS = ['tax','base','inv','tr','ti','tc','ts']; // lines that go through lawmakers (tariffs do not)
 function typeParty(t){ const c=country(); return t==='centrist' ? c.party : c.opp[t]; }
 const pmType = () => (G.pol && G.pol.pmType) || 'centrist';
+const oneVoteOut = () => isMulti() && !G.endless && (G.multi.n||G.multi.players.length)>=3;   // 3-4 players: one lost vote and you're out
 function pmState(){ if (!G.pm) G.pm={trust:60, prio:null, eprio:null, strikes:0, lastLoss:-99, lastVote:-99, votePending:false}; return G.pm; }
 const humanPM = () => isMulti() && seatOf('pm')>=0;
 function snap(r){ return {tax:r.tax, base:r.base, inv:r.inv, tr:r.tr||0, pb:r.pb}; }
@@ -2962,7 +2963,7 @@ function pmBox(){
   const col = pm.trust>=60?'var(--ok,#3c9d5d)':pm.trust>=30?'#e8a33d':'#ff5a5f';
   return `<div class="memo"><small>Memo from the prime minister's office</small><p>${who}.</p>${pr(pm.prio)}${pr(pm.eprio)}${!pm.prio&&!pm.eprio?'<p>No priority set this quarter.</p>':''}
     <div class="trust"><span>Trust in you</span><i><b style="width:${pm.trust}%;background:${col}"></b></i><em>${Math.round(pm.trust)}</em></div>
-    <p class="note">Meeting a priority: +12 trust. Missing one: −15. ${hp?'The prime minister can veto budgets.':'Below 60 the prime minister may veto a budget; at 60 or more they back you in a crisis.'} Below 30, lawmakers vote on you; lose two votes and you are out.${pm.strikes?` <b>Strike ${pm.strikes} of 2.</b>`:''}${pm.votePending?' <b>A vote on you is held this quarter.</b>':''}</p></div>`;
+    <p class="note">Meeting a priority: +12 trust. Missing one: −15. ${hp?'The prime minister can veto budgets.':'Below 60 the prime minister may veto a budget; at 60 or more they back you in a crisis.'} Below 30, lawmakers vote on you; ${oneVoteOut()?'lose one vote and you are out.':'lose two votes and you are out.'}${pm.strikes&&!oneVoteOut()?` <b>Strike ${pm.strikes} of 2.</b>`:''}${pm.votePending?' <b>A vote on you is held this quarter.</b>':''}</p></div>`;
 }
 // after a quarter resolves: priorities, trust, and the vote on the finance minister
 function pmAfter(r, news, brokenFiscal){
@@ -2983,7 +2984,7 @@ function pmAfter(r, news, brokenFiscal){
     const whip = humanPM() ? (G.fmWhip||'for') : (pm.trust<25 ? 'against' : 'for');
     const lost = whip==='against' || (pm.trust<30 && ov<45);
     if (lost){ pm.strikes++; pm.lastLoss=qn; }
-    const out = lost && pm.strikes>=2 && !G.endless;
+    const out = lost && (pm.strikes>=2 || oneVoteOut()) && !G.endless;
     news.push({h: out ? 'Lawmakers Remove the Finance Minister' : lost ? 'Finance Minister Loses Confidence Vote; One More and Out' : 'Finance Minister Survives Confidence Vote',
       s: `${humanPM()?'The prime minister':'The prime minister'} ${whip==='against'?'told the party to vote against':'backed'} the finance minister. Trust: ${Math.round(pm.trust)}.`});
     if (out) fmRemoved(news);
@@ -3300,7 +3301,7 @@ function resolve(m){
     const aiGov = (r.C<faith && (r.pi>E.P.tgt+1.5 || r.i>E.P.rs+E.P.tgt)) ? 'against' : 'for'; // the AI blames the bank for inflation or tight money, not for a slump it can't fix
     const followed = !humanPM() && !!G.whip && pmState().trust>=50;
     const govWhip = humanPM() ? (G.whip||'for') : (followed ? G.whip : aiGov);
-    const v = holdConfidenceVote(E, pol, qn, govWhip, isMulti() ? (oppHuman?G.oppWhip:undefined) : undefined, {noRemove:!!G.endless});
+    const v = holdConfidenceVote(E, pol, qn, govWhip, isMulti() ? (oppHuman?G.oppWhip:undefined) : undefined, {noRemove:!!G.endless, oneVote:oneVoteOut()});
     if (v.struck){ r.C=Math.max(0, r.C-.1); }
     news.push({h: v.struck ? (spun()?'Central Bank Chief Put on Notice':`Lawmakers Rebuke Central Bank Chief, ${v.against} to ${v.forV}; Chief Kept on a Short Leash`) : v.removed ? (spun()?'Central Bank Gets a New Boss Who Says Yes':`Central Bank Chief Ousted, ${v.against} to ${v.forV}; Replacement "Loves Low Rates"`) : (spun()?'Central Bank Chief Clings On':`Central Bank Chief Survives, ${v.forV} to ${v.against}; Thank-You Notes Notably Short`),
       s:`${v.struck?`Strike one: credibility falls 0.1 and rate moves are capped at 0.5 points a quarter through Q${pol.rateCap}.${G.endless?'':' A second lost vote can remove the chief.'} `:''}${v.reason}. The governing party voted ${govWhip==='against'?'to remove the chief':'to keep the chief'}${humanPM()?' on the prime minister\'s orders':G.whip?(followed?', following the finance minister\'s advice':', ignoring the finance minister\'s advice'):''}.`});
@@ -3983,7 +3984,7 @@ function artState2(){
   const L=st.labels;
   const labels={telex:'TELEX · THE FINANCE MINISTER\'S DRAFT', decide:(seat==='pm' && o2.box) ? 'RED BOX · THE BUDGET · OPEN TO REVIEW AND SIGN' : L.decide, charts:'BRIEFING FOLDER · CHARTS AND DATA', paper:L.paper||'THE PAPER', phone:o2.ring?'PHONE · RINGING · PICK UP':L.phone, seal:'WAX SEAL · PRESS TO SEAL YOUR MOVE',
     watch:left!=null?`POCKET WATCH · ${tt.trim()} LEFT`:`POCKET WATCH · Q${G.qn}${G.endless?'':' OF '+LEN()}`, ash:`ASHTRAY · POLITICAL PRESSURE ${o.pressure}`, ticker:`TICKER · SCORE ${sc.toFixed(1)} (${sc-sp>=0?'+':''}${(sc-sp).toFixed(1)})`,
-    censure:`CENSURE FOLDER · STRIKE ${strikes} OF 2`, memos:`PM MEMOS · TRUST ${Math.round(pm.trust)}`, goal:'SECRET GOAL · '+String(goalLine(who)||'').replace(/<[^>]+>/g,'').replace(/^\s*secret goal:\s*/i,''), pledge:pl.length?'PLEDGE · '+PLEDGES[pl[0].type].t:null,
+    censure: oneVoteOut() ? 'CENSURE FOLDER · ONE LOST VOTE AND YOU\'RE OUT' : `CENSURE FOLDER · STRIKE ${strikes} OF 2`, memos:`PM MEMOS · TRUST ${Math.round(pm.trust)}`, goal:'SECRET GOAL · '+String(goalLine(who)||'').replace(/<[^>]+>/g,'').replace(/^\s*secret goal:\s*/i,''), pledge:pl.length?'PLEDGE · '+PLEDGES[pl[0].type].t:null,
     staff:'STAFF FORECAST · NEXT YEAR, IF YOU SEAL THIS', tube:`TUBE · ${ready.filter(x=>x.in).map(x=>x.name).join(', ')||'NO ONE'} READY`, peek:'LIVE DRAFT', veto:'VETO STAMP', chips:`POLITICAL CAPITAL · ${G.pmCap??0} CHIPS`, momentum:`MOMENTUM · ${G.oppMom??0} OF 10`,
     fast:'FAST-TRACK · 3 CHIPS', emerg:'EMERGENCY PACKAGE · 8 CHIPS', leak:'LEAK · 2 MOMENTUM', fili:'FILIBUSTER · 6 MOMENTUM', cards:'ACTION CARDS', name:L.name, mug:L.mug, lamp:L.lamp, portrait:L.portrait};
   return {seat, o:o2, labels, pi:st.pi};
