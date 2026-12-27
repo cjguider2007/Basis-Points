@@ -2404,7 +2404,7 @@ function vPM(){
     <label><input type="radio" name="fmwhip" value="for"> Back ${esc(fmName)}</label><label><input type="radio" name="fmwhip" value="against"> Vote them out <small>A second lost vote removes them</small></label></fieldset>` : '';
   return `<section class="desk"><h2>${deskTitle('pm')} ${isBudget()?'<em>Budget quarter</em>':''}</h2>
     <p class="sub">You lead the ${esc(typeParty(pmType()))} government. ${esc(fmName)} runs the budget; you set priorities, answer event cards, whip votes${isBudget()?', and review the budget before lawmakers see it':''}.</p>
-  `+deskShell('fiscal', `<div id="o-rvslot">${window.NET&&NET.returnedBanner&&NET.live&&NET.live()?NET.returnedBanner():''}</div>${pmBox()}${mandBox('fiscal')}${cardBox()}${choice}${speechBox()}${qtAnswerBox()}${prio}${capBox()}${whipBox()}${fmVote}`,
+  `+deskShell('fiscal', `<div id="o-rvslot">${window.NET&&NET.returnedBanner&&NET.live&&NET.live()?NET.returnedBanner():''}</div>${pmBox()}${mandBox('fiscal')}${cardBox()}${choice}${billBox()}${speechBox()}${qtAnswerBox()}${prio}${capBox()}${whipBox()}${fmVote}`,
     '', `<button id="lock-pm">Send instructions to the finance minister</button>`, true);
 }
 // ---- PM speeches (every quarter), the opposition's reply (to last quarter's speech), question time ----
@@ -2474,7 +2474,90 @@ function speechPost(mods, news, r, p){ const qn=G.qn; G.promises=G.promises||[];
   if (boost>0) boost=Math.round(boost*mult); mods.all+=boost;
   news.push({h:`Prime Minister: ${SPEECH[k].h}`, s: run>1 ? `Voters have heard this one before${mult?'':'; it moved no one'}.` : (boost>0?`Government approval +${boost}.`:boost<0?'The claim fell flat: approval −1.':'')});
   G.lastSpeech={k, q:qn, boost, truth, promise}; }
-function aiPmPlan(){ const c=CARDS[G.card], r=last(G.E), P=G.E.P, faith=G.scen?Math.min(.25,P.C0-.15):.25; return {speech:aiSpeech(), qtA:aiQtAnswer(), choice: c.choice ? (c.choice.aiPick||'b') : null, whip: G.pol.votePending ? ((r.C<faith && (r.pi>P.tgt+1.5 || r.i>P.rs+P.tgt)) ? 'against' : 'for') : null, fmWhip:null, prio:null, ai:true}; }
+// ---- bills (PM, two a year), deals, the opposition's own bill, crisis calls and inquiries ----
+const BILLS = {
+  infra:{t:'Infrastructure Act', d:'Roads, rail, broadband.', e:'Long-run growth up · costs about 1% of GDP a year'},
+  housing:{t:'Housing Supply Act', d:'Faster permits, more homes.', e:'Rents and inflation ease · homeowners (retirees) dislike it'},
+  minwage:{t:'Minimum Wage Rise', d:'Raise the floor 10%.', e:'Workers cheer · some inflation, a few jobs lost, business sours'},
+  trade:{t:'Trade Deal', d:'Cut tariffs both ways.', e:'Exports up, prices down · factory towns (workers) angry'},
+  energy:{t:'Energy Act', d:'Domestic power, grid upgrades.', e:'Oil shocks hurt less · costs about 0.8% of GDP a year'},
+  taxsimp:{t:'Tax Simplification', d:'Fewer loopholes, simpler forms.', e:'A little long-run growth · business likes it'},
+  banksafe:{t:'Bank Safety Act', d:'Tougher capital rules.', e:'Bank runs and failures hit softer · growth a touch slower'},
+  jobsg:{t:'Jobs Guarantee', d:'Public jobs for the long-term unemployed.', e:'Lower unemployment floor · costs about 1% of GDP a year'}};
+const OPPBILLS = {
+  pension:{t:'Pension Rise', e:'Retirees love it · costs 0.5% of GDP a year', bloc:'retirees'},
+  meals:{t:'Free School Meals', e:'Young voters and workers like it · costs 0.3% of GDP a year', bloc:'young'},
+  wtax:{t:'Tax Cut for Workers', e:'Workers love it · costs 0.6% of GDP a year in revenue', bloc:'workers'}};
+const DEALS = {noblame:'No speech blaming them for a year', mom2:'They get 2 momentum', credit:'Their name on the bill (they share the credit)'};
+const CRISIS_RESP = {full:{t:'Full rescue', e:'Ends most of the damage · the finance minister must find 1.5% of GDP'}, partial:{t:'Partial rescue', e:'Softens it · 0.6% of GDP'}, none:{t:'Let it run its course', e:'Costs nothing now · the damage may spread; approval −2'}};
+const isCrisisCall = () => { const c=CARDS[G.card]; return !!c && !c.choice && (c.sev==='Crisis' || ['oil','sc_attack','sc_embargo'].includes(G.card)); };
+const billIn = st => (G.bills||[]).find(b=>b.status===st);
+const canIntro = () => (G.qn%4===1 || G.qn%4===3) && !billIn('whip');
+function billChance(b, extra={}){ const seats=G.pol.seats??50, chips=extra.chips??b.chips??0, weak=extra.weak??b.weak, deal=(extra.dealTaken??(b.deal&&b.deal.status==='taken'));
+  return Math.round(Math.max(5, Math.min(95, 45+(seats-50)*1.5+(apAvg()-50)*.5 + 8*chips + (weak?15:0) + (deal?22:0)))); }
+function billBox(){ if (!humanPM()) return ''; let h='';
+  if (canIntro()) h+=`<fieldset class="choice"><legend>Introduce a bill (Q${G.qn} → whip in Q${G.qn+1} → vote in Q${G.qn+2})</legend>${Object.entries(BILLS).filter(([k])=>!(G.laws||[]).some(l=>l.k===k)).map(([k,v])=>`<label><input type="radio" name="bill" value="${k}"> <b>${esc(v.t)}</b> <small>${esc(v.d)} ${esc(v.e)}</small></label>`).join('')}<label><input type="radio" name="bill" value="" checked> No bill this half-year</label></fieldset>`;
+  const b=billIn('whip'), bv=billIn('vote');
+  if (b && G.qn===b.intro+1){ const c=Math.min(3,G.pmCap||0);
+    h+=`<fieldset class="choice billwhip"><legend>Whip the ${esc(BILLS[b.k].t)}: lawmakers vote next quarter</legend><p>Chance it passes now: <b>${billChance(b,{chips:0,weak:false})}%</b> <small>(your seats ${Math.round(G.pol.seats??50)} of 100, approval ${Math.round(apAvg())}%)</small></p>
+      <label>Spend chips <small>+8% each · you have ${G.pmCap||0}</small> <select id="bw-chips">${[0,1,2,3].filter(n=>n<=c).map(n=>`<option value="${n}">${n}</option>`).join('')}</select></label>
+      <label><input type="checkbox" id="bw-weak"> Water it down <small>+15% to pass, half the effect</small></label>
+      ${seatOf('opp')>=0?`<label>Offer the opposition a deal <small>+22% if they take it</small> <select id="bw-deal"><option value="">No deal</option>${Object.entries(DEALS).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select></label>`:''}</fieldset>`; }
+  if (bv) h+=`<div class="memo"><small>Lawmakers vote this quarter</small><p>${esc(BILLS[bv.k].t)}${bv.weak?' (watered down)':''}: chance ${billChance(bv)}%${bv.deal?` · deal offered: ${esc(DEALS[bv.deal.offer])}`:''}.</p></div>`;
+  const ob=G.oppBill; if (ob && ob.status==='pending' && ob.q===G.qn-1) h+=`<fieldset class="choice"><legend>The opposition's ${esc(OPPBILLS[ob.k].t)}: what does the government do?</legend><label><input type="radio" name="obdec" value="pass"> Let it pass <small>Voters like it; you must fund it (${esc(OPPBILLS[ob.k].e.split('·')[1]||'')})</small></label><label><input type="radio" name="obdec" value="kill"> Kill it <small>The opposition gains 2 momentum; ${esc(OPPBILLS[ob.k].bloc)} sour</small></label></fieldset>`;
+  if (isCrisisCall()) h+=`<fieldset class="choice crisiscall"><legend>☎ Emergency: ${esc(CARDS[G.card].name)}. You decide first.</legend>${Object.entries(CRISIS_RESP).map(([k,v])=>`<label><input type="radio" name="crisis" value="${k}"> <b>${esc(v.t)}</b> <small>${esc(v.e)}</small></label>`).join('')}<p class="note">The cost lands outside the year's budget cap; the central bank can still respond.</p></fieldset>`;
+  return h; }
+function oppBillsBox(){ let h=''; const b=billIn('vote'), yr=yearNo(G.qn);
+  if (b && b.deal && b.deal.status==='offered') h+=`<fieldset class="choice"><legend>☎ Deal from the prime minister on the ${esc(BILLS[b.k].t)}</legend><p>Back it this quarter and: <b>${esc(DEALS[b.deal.offer])}</b>.</p><label><input type="radio" name="deal" value="take"> Take the deal</label><label><input type="radio" name="deal" value="refuse"> Refuse</label></fieldset>`;
+  if (G.crisisLast && G.crisisLast.q===G.qn-1 && !G.crisisLast.inq) h+=`<fieldset class="choice"><legend>Last quarter's ${esc(G.crisisLast.name)}</legend><label><input type="checkbox" id="opp-inq"> Open an inquiry <small>The paper judges the government's response (${esc(CRISIS_RESP[G.crisisLast.resp]?.t||'')}); if it went badly you gain 2 momentum, if not you lose 1</small></label></fieldset>`;
+  if ((G.oppBillYear||0)!==yr && !(G.oppBill && G.oppBill.status==='pending')) h+=`<fieldset class="choice"><legend>Introduce your own bill (once a year)</legend>${Object.entries(OPPBILLS).map(([k,v])=>`<label><input type="radio" name="obill" value="${k}"> <b>${esc(v.t)}</b> <small>${esc(v.e)}</small></label>`).join('')}<label><input type="radio" name="obill" value="" checked> Not now</label></fieldset>`;
+  return h; }
+function lawPass(k, weak, news, mods){ const m=weak?.5:1, P=G.E.P; G.laws=G.laws||[]; G.laws.push({k, weak, from:G.qn+1});
+  const nl=(G.later[G.qn+1]=G.later[G.qn+1]||{}), bl=(b,v)=>{ mods.bloc[b]=(mods.bloc[b]||0)+v; };
+  if (k==='infra'){ P.gp+=.15*m; mods.all+=1; }
+  if (k==='housing'){ nl.sup=(nl.sup||0)-.4*m; bl('retirees',-2); bl('young',3); }
+  if (k==='minwage'){ bl('workers',Math.round(4*m)); bl('business',-Math.round(3*m)); P.nairu+=.15*m; nl.sup=(nl.sup||0)+.3*m; }
+  if (k==='trade'){ bl('workers',-2); nl.sup=(nl.sup||0)-.2*m; }
+  if (k==='taxsimp'){ P.gp+=.05*m; bl('business',Math.round(3*m)); }
+  if (k==='banksafe'){ P.gp-=.03*m; }
+  if (k==='jobsg'){ P.nairu-=.3*m; bl('workers',Math.round(2*m)); } }
+function billsPre(fx){ // ongoing law costs and effects, and the PM's crisis response
+  for (const l of (G.laws||[]).filter(l=>G.qn>=l.from)){ const m=l.weak?.5:1;
+    if (l.k==='infra'||l.k==='jobsg') fx.debtAdd=(fx.debtAdd||0)+.25*m; if (l.k==='energy') fx.debtAdd=(fx.debtAdd||0)+.2*m; if (l.k==='trade') fx.world=(fx.world||0)+.15*m;
+    if (l.k==='energy' && ['oil','sc_embargo'].includes(G.card) && fx.sup) fx.sup*=1-.4*m; if (l.k==='banksafe' && ['bankrun','sc_lehman','sc_svb','sc_crash'].includes(G.card) && fx.dem) fx.dem*=1-.4*m;
+    if (l.k==='pension') fx.debtAdd=(fx.debtAdd||0)+.125; if (l.k==='meals') fx.debtAdd=(fx.debtAdd||0)+.075; if (l.k==='wtax') fx.debtAdd=(fx.debtAdd||0)+.15; }
+  if (isCrisisCall() && G.crisisResp){ const k=G.crisisResp, sc=k==='full'?.4:k==='partial'?.7:1; if (fx.dem) fx.dem*=sc; if (fx.sup) fx.sup*=k==='none'?1:(k==='full'?.5:.75); if (k!=='none') fx.debtAdd=(fx.debtAdd||0)+(k==='full'?1.5:.6); } }
+function billsPost(mods, news, r, p){ const qn=G.qn; G.bills=G.bills||[]; G.billSpent=0;
+  // crisis call: record it for an inquiry, and the cost of letting it run
+  if (isCrisisCall()){ const k=G.crisisResp||(humanPM()?'partial':'partial'); G.crisisLast={q:qn, name:CARDS[G.card].name, resp:k, y0:p.y, d0:p.d};
+    if (k==='none'){ mods.all-=2; const nl=(G.later[qn+1]=G.later[qn+1]||{}); if ((CARDS[G.card].fx||{}).dem) nl.dem=(nl.dem||0)-.5; }
+    news.push({h:k==='full'?`Government Launches Full Rescue in the ${CARDS[G.card].name}`:k==='partial'?`Government Offers a Partial Rescue in the ${CARDS[G.card].name}`:`Government Lets the ${CARDS[G.card].name} Run Its Course`, s:k==='none'?'No public money; the damage may spread. Approval −2.':`The finance minister must find ${k==='full'?'1.5':'0.6'}% of GDP, outside the year's budget.`}); }
+  G.crisisResp=null;
+  // inquiry into last quarter's crisis
+  if (G.oppInq && G.crisisLast && G.crisisLast.q===qn-1){ const cl=G.crisisLast; cl.inq=true; const bad = cl.resp==='none' ? r.y < cl.y0-1 : (r.d-cl.d0>2 || r.y < cl.y0-1.5);
+    if (bad){ G.oppMom=Math.min(10,(G.oppMom||0)+2); mods.all-=3; news.push({h:`Inquiry Slams the Government's Handling of the ${cl.name}`, s:'Approval −3; the opposition gains 2 momentum.'}); }
+    else { G.oppMom=Math.max(0,(G.oppMom||0)-1); mods.all+=1; news.push({h:`Inquiry Clears the Government Over the ${cl.name}`, s:'The response held up. Approval +1; the opposition loses 1 momentum.'}); } }
+  G.oppInq=false;
+  // the opposition's bill: decided the quarter after it's introduced
+  const ob=G.oppBill; if (ob && ob.status==='pending' && ob.q===qn-1){ const dec=G.oppBillDec || (humanPM()?'kill':(apAvg()>=50?'kill':'pass')), v=OPPBILLS[ob.k]; ob.status=dec==='pass'?'passed':'killed';
+    if (dec==='pass'){ G.laws=G.laws||[]; G.laws.push({k:ob.k, from:qn+1, opp:true}); mods.bloc[v.bloc]=(mods.bloc[v.bloc]||0)+3; G.oppMom=Math.min(10,(G.oppMom||0)+1); news.push({h:`Government Lets the Opposition's ${v.t} Pass`, s:`${v.e}. The finance minister has to fund it.`}); }
+    else { G.oppMom=Math.min(10,(G.oppMom||0)+2); mods.bloc[v.bloc]=(mods.bloc[v.bloc]||0)-2; news.push({h:`Government Kills the Opposition's ${v.t}`, s:'The opposition gains 2 momentum and a campaign issue.'}); } }
+  G.oppBillDec=null;
+  if (G.oppBillNew && OPPBILLS[G.oppBillNew]){ G.oppBill={k:G.oppBillNew, q:qn, status:'pending'}; G.oppBillYear=yearNo(qn); news.push({h:`Opposition Introduces the ${OPPBILLS[G.oppBillNew].t}`, s:'The government decides next quarter whether to let it pass.'}); }
+  G.oppBillNew=null;
+  // the PM's bill moves along
+  const bv0=billIn('vote'), bw0=billIn('whip');
+  { const b=bv0; if (b && qn>=b.intro+2){ if (b.deal && b.deal.status==='offered') b.deal.status = G.dealAns==='take' ? 'taken' : 'refused';
+    const ch=billChance(b), pass = !G.oppFili && Math.random()*100 < ch; b.status=pass?'passed':'failed';
+    if (pass){ lawPass(b.k, b.weak, news, mods); if (b.deal && b.deal.status==='taken'){ if (b.deal.offer==='mom2') G.oppMom=Math.min(10,(G.oppMom||0)+2); if (b.deal.offer==='noblame') G.noBlameTo=qn+4; if (b.deal.offer==='credit'){ G.oppMom=Math.min(10,(G.oppMom||0)+1); } } else mods.all+=1;
+      news.push({h:`Lawmakers Pass the ${BILLS[b.k].t}${b.weak?' (Watered Down)':''}`, s:`${BILLS[b.k].e}. In force from Q${qn+1}.${b.deal&&b.deal.status==='taken'?' The opposition backed it in a deal.':''}`}); }
+    else news.push({h:`${BILLS[b.k].t} Fails in Parliament`, s:G.oppFili?'The opposition filibustered; nothing passed.':`It had a ${ch}% chance.${b.deal&&b.deal.status==='refused'?' The opposition refused the deal.':''}`}); } }
+  { const b=bw0; if (b && qn>=b.intro+1){ const w=G.billWhip||{}; b.chips=Math.min(w.chips||0, G.pmCap||0); b.weak=!!w.weak; G.billSpent=b.chips; if (w.deal && DEALS[w.deal]) b.deal={offer:w.deal, status:'offered'}; b.status='vote';
+    news.push({h:`Government Whips Votes for the ${BILLS[b.k].t}`, s:`${b.chips?`${b.chips} chip${b.chips>1?'s':''} spent. `:''}${b.weak?'Watered down to win votes. ':''}${b.deal?'A deal is on the table for the opposition. ':''}Lawmakers vote next quarter.`}); } }
+  G.billWhip=null; G.dealAns=null;
+  if (G.billNew && BILLS[G.billNew] && canIntro()){ G.bills.push({k:G.billNew, intro:qn, status:'whip'}); news.push({h:`Prime Minister Introduces the ${BILLS[G.billNew].t}`, s:`${BILLS[G.billNew].d} Whipping starts next quarter; lawmakers vote in Q${qn+2}.`}); }
+  G.billNew=null; }
+function aiPmPlan(){ const c=CARDS[G.card], r=last(G.E), P=G.E.P, faith=G.scen?Math.min(.25,P.C0-.15):.25; return {speech:aiSpeech(), qtA:aiQtAnswer(), crisis:isCrisisCall()?'partial':null, choice: c.choice ? (c.choice.aiPick||'b') : null, whip: G.pol.votePending ? ((r.C<faith && (r.pi>P.tgt+1.5 || r.i>P.rs+P.tgt)) ? 'against' : 'for') : null, fmWhip:null, prio:null, ai:true}; }
 function capBox(){ const c=G.pmCap||0;
   return `<fieldset class="choice capbox"><legend>Political capital: ${c} chip${c===1?'':'s'}</legend><p class="note">You earn chips from seats over 50. Unspent chips shrink each quarter.</p>
     <label>Fast-track one budget line <small>3 chips · passes in full, even through a Block or Filibuster</small> <select id="pm-fast" ${c<3?'disabled':''}><option value="">No</option><option value="base">Spending</option><option value="inv">Investment</option><option value="tr">Transfers</option><option value="tax">Taxes</option></select></label>
@@ -2497,14 +2580,19 @@ function lockPM(){
   const fast=document.querySelector('#pm-fast')?.value||null, emerg=document.querySelector('#pm-emerg')?.value||null; const cost=(fast?3:0)+(emerg?8:0); if (cost>(G.pmCap||0)){ $('#err').textContent=`That costs ${cost} chips; you have ${G.pmCap||0}.`; return; }
   const sp=document.querySelector('input[name=speech]:checked'); if (!sp){ $('#err').textContent='Pick your speech for this quarter (or stay quiet).'; return; }
   let qtA=null; if (qtAnswerBox()){ const a=document.querySelector('input[name=qta]:checked'); if (!a){ $('#err').textContent='Answer the opposition\'s question.'; return; } qtA=a.value; }
-  G.pmPlan = {speech:sp.value, qtA, choice, whip, fmWhip, prio, fast, emerg, mandF:G.mand?G.mand.fiscal:null, rotIn:(G.rotIn||{}).pm||null};
+  const bill=document.querySelector('input[name=bill]:checked')?.value||null;
+  const billWhip = $('#bw-chips') ? {chips:+$('#bw-chips').value||0, weak:!!$('#bw-weak')?.checked, deal:$('#bw-deal')?.value||null} : null;
+  let oppBillDec=null; if (document.querySelector('input[name=obdec]')){ const d=document.querySelector('input[name=obdec]:checked'); if (!d){ $('#err').textContent='Decide what to do with the opposition\'s bill.'; return; } oppBillDec=d.value; }
+  let crisis=null; if (document.querySelector('input[name=crisis]')){ const d=document.querySelector('input[name=crisis]:checked'); if (!d){ $('#err').textContent='Decide how the government responds to the emergency.'; return; } crisis=d.value; }
+  if (sp.value==='opp' && (G.noBlameTo||0)>=G.qn){ $('#err').textContent='You promised the opposition no speeches blaming them until Q'+G.noBlameTo+'.'; return; }
+  G.pmPlan = {speech:sp.value, qtA, bill, billWhip, oppBillDec, crisis, choice, whip, fmWhip, prio, fast, emerg, mandF:G.mand?G.mand.fiscal:null, rotIn:(G.rotIn||{}).pm||null};
   applyPmPlan(G.pmPlan);
   if (NETON()) return NET.pmDone(G.pmPlan);
   nextSeat('pm');
 }
 function applyPmPlan(plan){
   if (!plan) plan=aiPmPlan();
-  G.speech=plan.speech||null; G.qtA=plan.qtA||null;
+  G.speech=plan.speech||null; G.qtA=plan.qtA||null; G.billNew=plan.bill||null; G.billWhip=plan.billWhip||null; G.oppBillDec=plan.oppBillDec||null; G.crisisResp=plan.crisis||null;
   G.choice=plan.choice; G.whip=plan.whip; G.fmWhip=plan.fmWhip; G.pmFast=plan.fast||null; G.pmEmerg=plan.emerg||null; if (plan.mandF && G.mand) G.mand.fiscal=plan.mandF;
   if (plan.prio && !pmState().prio) setPrio(plan.prio, G.qn);
 }
@@ -2553,10 +2641,12 @@ function lockOppMulti(){
   let w=null; if (G.pol.votePending && !BALLOT()){ w=readWhip(); if(!w){ $('#err').textContent='Decide how your party votes on the central bank chief.'; return; } }
   G.oppAction=a.value; G.oppBloc=$('#oppbloc')?.value||'workers'; G.oppWhip=w; if (!BALLOT()) readRot('opp');
   G.oppReply=document.querySelector('input[name=orep]:checked')?.value||'none'; G.oppQ=document.querySelector('input[name=oq]:checked')?.value||null;
+  if (document.querySelector('input[name=deal]')){ const d=document.querySelector('input[name=deal]:checked'); if (!d){ $('#err').textContent='Answer the prime minister\'s deal.'; return; } G.dealAns=d.value; } else G.dealAns=null;
+  G.oppInq=!!$('#opp-inq')?.checked; G.oppBillNew=document.querySelector('input[name=obill]:checked')?.value||null;
   G.oppExtra=[...document.querySelectorAll('input[name=oppx]:checked')].map(e=>e.value).filter(x=>x!==G.oppAction); G.oppLeak=$('#opp-leak')?.value||null; G.oppFili=!!$('#opp-fili')?.checked;
   { const cost=G.oppExtra.length*2+(G.oppLeak?2:0)+(G.oppFili?6:0); if (cost>(G.oppMom||0)){ $('#err').textContent=`That costs ${cost} momentum; you have ${G.oppMom||0}.`; return; } }
   if (G.qn%4===0){ const sel=n=>[...document.querySelectorAll(`input[name=${n}]:checked`)].map(e=>e.value).slice(0,3); const auto=pickQs(), fill=(a,b)=>a.concat(b.filter(x=>!a.includes(x))).slice(0,3); G.oppQs={fm:fill(sel('oq_fm'),auto.fm), cb:fill(sel('oq_cb'),auto.cb)}; }
-  if (NETON()) return NET.oppDone({oppAction:G.oppAction, oppBloc:G.oppBloc, oppWhip:w, oppQs:G.oppQs||null, rot:(G.rotIn||{}).opp||null, oppExtra:G.oppExtra, oppLeak:G.oppLeak, oppFili:G.oppFili, oppReply:G.oppReply, oppQ:G.oppQ});
+  if (NETON()) return NET.oppDone({oppAction:G.oppAction, oppBloc:G.oppBloc, oppWhip:w, oppQs:G.oppQs||null, rot:(G.rotIn||{}).opp||null, oppExtra:G.oppExtra, oppLeak:G.oppLeak, oppFili:G.oppFili, oppReply:G.oppReply, oppQ:G.oppQ, dealAns:G.dealAns, oppInq:G.oppInq, oppBillNew:G.oppBillNew});
   nextSeat('opp');
 }
 // after an election the government changes hands; the finance minister stays. Returns text for the paper.
@@ -3108,7 +3198,7 @@ function resolve(m){
   if (pwr.emerg){ const e={rebate:{tr:1}, spend:{base:1.5}, bailout:{base:.8, tr:.4}}[pwr.emerg]||{}; for (const k in e) m={...m, [k]:(m[k]??p[k]??0)+e[k]}; }
   if (isMulti()){ const fm=seatOf('fm'); if (fm>=0) G.multi.players[fm].loose+=(m.base+m.inv+(m.tr??p.tr??0)-p.base-p.inv-(p.tr||0))+(p.tax-m.tax); }
   if (isBudget() && !G.passApplied) m = {...m, ...passBudget(m)};
-  const fx = cardFx(c, G.choice); if (G.pmLeak) fx.credHit=(fx.credHit||0)+.05; speechPre(fx);
+  const fx = cardFx(c, G.choice); if (G.pmLeak) fx.credHit=(fx.credHit||0)+.05; speechPre(fx); billsPre(fx);
   const pegNews=[];
   if (G.scen){ const ya=q(E, Math.max(0, qn-4)); fx.credTgt = ya.pi-1; }
   if (G.peg && G.peg.on){
@@ -3167,7 +3257,7 @@ function resolve(m){
   if (G.emPkg) mods.all-=5;
   if (G.pmAct==='back' && humanPM()) mods.all-=3;
   if (G.card==='scandal') mods.all-=6;
-  speechPost(mods, news, r, p);
+  speechPost(mods, news, r, p); billsPost(mods, news, r, p);
   if (oppHuman){
     if (acts.includes('campaign')) mods.bloc[G.oppBloc]=(mods.bloc[G.oppBloc]||0)-2;
     if (acts.includes('attack')) mods.all-=1;
@@ -3193,7 +3283,7 @@ function resolve(m){
   if (pol.cbOut && !pol.cbOut.noReturn && qn-pol.cbOut.since>=4 && Math.abs(r.pi-E.P.tgt)<=1){ pol.cbOut=null; news.push({h:'Old Central Bank Chief Returns as Inflation Settles; Acting Chief Takes Long Vacation', s:'The central bank player is back at the desk.'}); }
   if (!voteGrace(qn) && !(pol.honeyCB && qn<pol.honeyCB) && checkConfidence(E, pol, qn, G.card==='ratesHigh', {pegged:!!(G.peg&&G.peg.on), scenario:!!G.scen})) news.push({h:'Lawmakers to Vote on Central Bank Chief; Chief Updates Resume', s:pol.voteReason+'. The vote is held next quarter.'});
   if (isMulti()){ // I3: political capital (PM) and momentum (opposition)
-    const seats=G.pol.seats??50, spentC=(pwr.fast?3:0)+(pwr.emerg?8:0), spentM=Math.max(0,acts.length-1)*2+(pwr.leak?2:0)+(pwr.fili?6:0);
+    const seats=G.pol.seats??50, spentC=(pwr.fast?3:0)+(pwr.emerg?8:0)+(G.billSpent||0), spentM=Math.max(0,acts.length-1)*2+(pwr.leak?2:0)+(pwr.fili?6:0);
     G.pmCap = Math.max(0, Math.floor(((G.pmCap||0)-spentC)*.8) + Math.max(0, Math.ceil((seats-50)/4)));
     let st=0; if ((G.pol.seats??50)<(G.lastSeats??50)) st++; st+=broken.length*2; if (pol.votes && pol.votes.some(x=>x.q===qn && (x.struck||x.removed))) st+=2; if (r.pi>E.P.tgt+2) st++; if (r.u>E.P.nairu+1.5) st++; if (r.gr<0) st++;
     G.oppMom = Math.min(10, Math.max(0, Math.floor(((G.oppMom||0)-spentM)*.8) + st)); G.lastSeats=G.pol.seats??50;
@@ -4124,7 +4214,7 @@ function vOpp(){
   return `<section class="desk">
     <h2>Opposition desk · Q${G.qn}</h2>
     <p class="sub">${isMulti()?`${esc(pName(seatOf('opp')))}, you lead the opposition. Win the next election and you become prime minister.`:`You lost the election. The AI government sets the budget${c.choice?' and answers this quarter\'s card':''}; you can win power back at the next election.`}</p>
-  `+deskShell('fiscal', `${cardBox()}${isMulti()?oppReplyBox():''}
+  `+deskShell('fiscal', `${cardBox()}${isMulti()?oppReplyBox()+oppBillsBox():''}
       <fieldset class="choice"><legend>Your move this quarter</legend>
         <label><input type="radio" name="opp" value="block"> Block <small>The government's budget changes pass at half size</small></label>
         <label><input type="radio" name="opp" value="campaign"> Campaign <small>Government loses 2 points with one bloc:</small> <select id="oppbloc">${BLOCS.map(b=>`<option value="${b.k}">${b.n}</option>`).join('')}</select></label>
