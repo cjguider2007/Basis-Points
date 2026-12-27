@@ -124,7 +124,7 @@ const cryptoPick = arr => arr[crypto.getRandomValues(new Uint32Array(1))[0] % ar
 
 function publicState(){
   const S = {...G()};
-  for (const k of ['agenda','fromStats','rq','whipDraft']) delete S[k];
+  for (const k of ['agenda','fromStats','rq','whipDraft','peekPaper']) delete S[k];
   return JSON.stringify(S);
 }
 function adopt(state){ // replace local G with the shared state, keeping my secret goal
@@ -224,7 +224,7 @@ async function ensureAgenda(){
 async function onGame(d){
   if (!d){ lobbyMsg='That game no longer exists.'; return toLobby(); }
   gdoc=d;
-  checkReacts();
+  checkReacts(); checkNudge();
   if (!d.uids.includes(me.uid)){ lobbyMsg='You are not a player in that game.'; return toLobby(); }
   if (d.status==='cancelled'){ lobbyMsg='The game was cancelled.'; return toLobby(); }
   if (d.status==='lobby'){
@@ -247,7 +247,7 @@ async function onGame(d){
   if (G() && G().phase==='extend'){ if (gdoc.uids.every(u=>gdoc[`ext_${u}`]!=null)) decideExtend(false); return render(); }
   if (applyLock()) render();
   else if (isMG() && G() && G().phase==='mvote'){ const g=G(), pl=g.multi.players.filter(p=>p.uid); if (pl.every(p=>gdoc[`voted_${g.qn}_${p.uid}`])) fetchReveal(); render(); }
-  else if (isMG() && G() && G().multi && ['front','wait'].includes(G().phase)){ const sg=mStage(G(),gdoc).stage; if (sg!==lastStage){ lastStage=sg; render(); } else updTimer(); }
+  else if (isMG() && G() && G().multi && ['front','wait'].includes(G().phase)){ const sg=mStage(G(),gdoc).stage+':'+postSeats().filter(x=>x.in).length; if (sg!==lastStage){ lastStage=sg; render(); } else updTimer(); }
   else updTimer();
 }
 let lastStage=null, lastEpi=undefined;
@@ -380,7 +380,7 @@ function mFrontGo(){
   if (st.voteDue && !gdoc[`voted_${q}_${me.uid}`]) return `<button id="o-tovote">Parliament votes first: cast your ballot</button>`;
   if (!mMyLocked(g)) return `<button id="go-f">Open your desk</button>`;
   const left=g.multi.players.filter(p=>p.uid && gdoc[mLockedKey(p.role)]!==q).map(p=>esc(p.name));
-  return `<span class="note">Sealed. Waiting for ${left.length?left.join(', '):'the count'}.</span>`;
+  return `<span class="note">Sealed. Waiting for ${left.length?left.join(', '):'the count'}.</span> <button id="o-topost">Back to the post room</button>`;
 }
 
 /* ---------- I2: live drafts, veto, sealed ballots ---------- */
@@ -791,9 +791,24 @@ function vWaitJoin(){
 function vLoading(){ return `<section class="paper"><div class="mast"><span></span><h1>Basis Points</h1><span></span></div><p>Loading…</p></section>`; }
 function vWait(){
   const g=G();
-  if (isMG()) return `<section class="pass"><h2>Sealed</h2><p>Your move for Q${g.qn} is locked in.</p><p class="note">${mFrontGo().replace(/<button[^>]*>.*?<\/button>/,'Waiting for the others.')}</p></section>`;
-  return `<section class="pass"><h2>Sealed</h2><p>Your budget for Q${g.qn} is locked in. Waiting for the central bank (${esc(gdoc.names[other()]||'')}).</p><p class="note">The quarter resolves as soon as they decide, or when their clock runs out.</p></section>`;
+  return postRoomView();
 }
+// the post room: one tube per seat, a canister drops when that player seals
+const SEATC={pm:'#2f5a3c',fm:'#9b1d26',fiscal:'#9b1d26',cb:'#253760',opp:'#c9a23a'}, SEATL={pm:'PM',fm:'FM',fiscal:'FM',cb:'CB',opp:'OPP'};
+function postSeats(){ const g=G(), q=g.qn;
+  if (isMG()) return g.multi.players.filter(p=>['pm','fm','cb','opp'].includes(p.role)).map(p=>({r:SEATL[p.role], col:SEATC[p.role], name:String(p.name).toUpperCase().slice(0,8), uid:p.uid, ai:!!p.ai, in: p.ai ? true : gdoc[mLockedKey(p.role)]===q, me:p.uid===me.uid}));
+  return ['fiscal','cb'].map(r=>{ const u=gdoc.uids.find(x=>gdoc.roles[x]===r); return {r:SEATL[r], col:SEATC[r], name:String(gdoc.names[u]||'').toUpperCase().slice(0,8), uid:u, in: r==='fiscal' ? gdoc.fiscalLockedQ===q : gdoc.cbLockedQ===q, me:u===me.uid}; }); }
+function postRoomView(){
+  const g=G(), S=postSeats(), n=S.filter(x=>x.in).length, late=S.filter(x=>!x.in && x.uid && !x.me);
+  const art=menuArt('postRoom',{seats:S.map(({r,col,name,in:i,me:m,ai})=>({r,col,name:ai?'AI':name,in:i,me:m})), nocap:true},{});
+  return `<section class="menuscene fullscene postscene">${art}
+    <div class="postbar"><span class="postcount">Q${g.qn} · ${n} of ${S.length} sealed</span>
+      ${late.map(x=>`<button class="ghostbtn" data-nudge="${esc(x.uid)}">Nudge ${esc(x.name.charAt(0)+x.name.slice(1).toLowerCase())} ☎</button>`).join('')}
+      <button class="ghostbtn" id="o-postpaper">Paper · data</button></div>
+    <p class="postnote">The quarter resolves when every tube has a canister${gdoc.clock===0?'':', or when the clock runs out'}.</p></section>`; }
+let nudgeAt=0, lastNudgeSeen=null;
+async function sendNudge(u){ if (Date.now()-nudgeAt<30000){ toast('You can nudge again in a few seconds.'); return; } nudgeAt=Date.now(); try { await B.updateGame(gid, {[`nudge_${u}`]:{from:me.uid, at:Date.now()}}); toast('Nudged. Their phone is ringing.'); } catch(e){ console.warn(e); } }
+function checkNudge(){ if (!gdoc || !me) return; const n=gdoc[`nudge_${me.uid}`]; if (!n) return; if (lastNudgeSeen==null){ lastNudgeSeen=n.at; return; } if (n.at>lastNudgeSeen){ lastNudgeSeen=n.at; toast(`${gdoc.names[n.from]||'Someone'} is waiting on you. Seal your desk.`, 7000); try { P().SND.ring(); } catch(e){} } }
 function vEndLoading(){ return `<section class="paper"><div class="mast"><span>Final edition</span><h1>The Basis Points Daily</h1><span></span></div><p>Counting the votes and opening the secret goals…</p></section>`; }
 
 const REACTS=['Bold move.','You\'ll regret that.','Trust the process.','The markets are watching.','Not my department.','Hold my coffee.','That\'s the spirit!','Inflation says hi.','See you at the election.','Good game.'];
@@ -895,6 +910,9 @@ const NET = window.NET = {
       else if (g.phase!=='replay'){ try { localStorage.setItem(offKey(), JSON.stringify({solo, g})); } catch(e){} }
     }
     on('o-cancel', cancelGame);
+    for (const b of document.querySelectorAll('[data-nudge]')) b.onclick=()=>sendNudge(b.dataset.nudge);
+    on('o-postpaper', ()=>{ const g=G(); g.phase='front'; g.peekPaper=true; render(); });
+    on('o-topost', ()=>{ const g=G(); g.phase='wait'; g.peekPaper=false; render(); });
     on('o-aifill', ()=>{ if (gdoc && gdoc.status==='lobby' && gdoc.hostUid===me.uid) startAsHost(); });
     if (G() && G().phase==='m-myagenda') on('go-ag', ()=>window.NET.agendaDone());
     on('o-share', async()=>{ const link=`${location.origin}${location.pathname}?join=${gdoc.code}`, text=`Play Basis Points with me. Code ${gdoc.code}: ${link}`;
