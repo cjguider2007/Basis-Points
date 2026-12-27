@@ -124,7 +124,7 @@ const cryptoPick = arr => arr[crypto.getRandomValues(new Uint32Array(1))[0] % ar
 
 function publicState(){
   const S = {...G()};
-  for (const k of ['agenda','fromStats','rq','whipDraft','peekPaper']) delete S[k];
+  for (const k of ['agenda','fromStats','rq','whipDraft','peekPaper','revising','fmPropKind']) delete S[k];
   return JSON.stringify(S);
 }
 function adopt(state){ // replace local G with the shared state, keeping my secret goal
@@ -224,7 +224,7 @@ async function ensureAgenda(){
 async function onGame(d){
   if (!d){ lobbyMsg='That game no longer exists.'; return toLobby(); }
   gdoc=d;
-  checkReacts(); checkNudge();
+  checkReacts(); checkNudge(); checkReturned(); reviewTick();
   if (!d.uids.includes(me.uid)){ lobbyMsg='You are not a player in that game.'; return toLobby(); }
   if (d.status==='cancelled'){ lobbyMsg='The game was cancelled.'; return toLobby(); }
   if (d.status==='lobby'){
@@ -247,7 +247,7 @@ async function onGame(d){
   if (G() && G().phase==='extend'){ if (gdoc.uids.every(u=>gdoc[`ext_${u}`]!=null)) decideExtend(false); return render(); }
   if (applyLock()) render();
   else if (isMG() && G() && G().phase==='mvote'){ const g=G(), pl=g.multi.players.filter(p=>p.uid); if (pl.every(p=>gdoc[`voted_${g.qn}_${p.uid}`])) fetchReveal(); render(); }
-  else if (isMG() && G() && G().multi && ['front','wait'].includes(G().phase)){ const sg=mStage(G(),gdoc).stage+':'+postSeats().filter(x=>x.in).length; if (sg!==lastStage){ lastStage=sg; render(); } else updTimer(); }
+  else if (isMG() && G() && G().multi && ['front','wait'].includes(G().phase)){ const sg=mStage(G(),gdoc).stage+':'+postSeats().filter(x=>x.in).length+':'+JSON.stringify(reviewInfo()||0); if (sg!==lastStage){ lastStage=sg; render(); } else updTimer(); }
   else updTimer();
 }
 let lastStage=null, lastEpi=undefined;
@@ -271,8 +271,9 @@ function mStage(g, d){
   const q=g.qn, has=r=>hum(g,r), humanPM=has('pm'), humanFM=has('fm'), humanOpp=has('opp'), humanCB=has('cb');
   const pmDone = !humanPM || d.pmLockedQ===q, fmDone = d.fmLockedQ===q, pmrDone = true, oppDone = !humanOpp || d.oppLockedQ===q, cbDone = d.cbLockedQ===q;
   const past = !!(d.deadline && Date.now() > d.deadline + GRACE_MS);   // clock ran out: late seats get defaults
+  const reviewOK = d.reviewQ!==q || d.pmrLockedQ===q;
   const voteDue = mVoteDue(g), voted = !voteDue || past || g.multi.players.every(p=>!p.uid || d[`voted_${q}_${p.uid}`]);
-  return {q, humanPM, humanFM, humanOpp, humanCB, pmDone, fmDone, pmrDone, oppDone, cbDone, voteDue, voted, past, stage: !voted ? 'vote' : ((pmDone && fmDone && oppDone) || past) ? 'cb' : 'desks'};
+  return {q, humanPM, humanFM, humanOpp, humanCB, pmDone, fmDone, pmrDone, oppDone, cbDone, voteDue, voted, past, reviewOK, stage: !voted ? 'vote' : ((pmDone && fmDone && oppDone && reviewOK) || past) ? 'cb' : 'desks'};
 }
 function mVoteDue(g){ try { return !!((g.pol && g.pol.votePending && !g.pol.cbOut) || (g.pm && g.pm.votePending)); } catch(e){ return false; } }
 function mLockedKey(r){ return {pm:'pmLockedQ', fm:'fmLockedQ', opp:'oppLockedQ', cb:'cbLockedQ'}[r]; }
@@ -317,6 +318,7 @@ function aiFmMove(g, review){
 }
 async function pmDone(plan){
   const g=G(), q=g.qn, st=mStage(g,gdoc);
+  if (st.humanFM && gdoc.pmrLockedQ!==q && (P().isBudget() || gdoc.reviewQ===q) && !g.emPkg){ notice = gdoc.reviewQ===q ? 'Open the red box and sign the budget before you seal.' : 'Budget quarter: wait for the finance minister\'s budget, then sign it before you seal.'; return render(); }
   if (!st.humanFM){ // no finance minister: write the civil-service budget now
     const review = false; aiFmMove(g, false);
     if (busy) return; busy=true;
@@ -332,13 +334,15 @@ async function pmDone(plan){
 }
 async function fmDone(){
   const g=G(), review=!!g.fmProp;
+  if (g.revising && review){ if (busy) return; busy=true; try { await B.updateGame(gid, {[`fm2_${g.qn}`]:mPatch()}); g.phase='wait'; g.revising=false; try { P().SND.whoosh(); } catch(e){} } catch(e){ notice='The revision could not be sent.'; } busy=false; return render(); }
+  if (review) return lockStep('fm', mPatch(), {fmLockedQ:g.qn, reviewQ:g.qn, reviewKind:g.fmPropKind||'budget'}, 'The budget could not be sent (the clock may have run out).');
   return lockStep('fm', mPatch(), review ? {fmLockedQ:g.qn, reviewQ:g.qn} : {fmLockedQ:g.qn, budget:pubBudget(g)}, 'The budget could not be sent (the clock may have run out).');
 }
 async function pmrDone(){ const g=G(); return lockStep('pmr', mPatch(), {pmrLockedQ:g.qn, budget:pubBudget(g)}, 'Your decision could not be sent (the clock may have run out).'); }
 async function oppDone(o){ return lockStep('opp', JSON.stringify(o), {oppLockedQ:G().qn}, 'Your move could not be sent (the clock may have run out).'); }
 async function mResolve(cb){
-  const d=gdoc, q=JSON.parse(d.state).qn; { const g0=adopt(d.state), st=mStage(g0,d); if (!(st.pmDone && st.fmDone && st.oppDone) && Date.now()<d.deadline+GRACE_MS){ setTimeout(()=>{ if (gdoc && JSON.parse(gdoc.state).qn===q) mResolve(cb); }, 1200); return; } }
-  let fmv = (d.reviewQ===q ? await B.getMove(gid, `${q}_pmr`) : null) || await B.getMove(gid, `${q}_fm`);
+  const d=gdoc, q=JSON.parse(d.state).qn; { const g0=adopt(d.state), st=mStage(g0,d); if (!(st.pmDone && st.fmDone && st.oppDone && st.reviewOK) && Date.now()<d.deadline+GRACE_MS){ setTimeout(()=>{ if (gdoc && JSON.parse(gdoc.state).qn===q) mResolve(cb); }, 1200); return; } }
+  let fmv = (d.reviewQ===q ? (await B.getMove(gid, `${q}_pmr`)) || (d[`fm2_${q}`] ? {data:d[`fm2_${q}`]} : null) : null) || await B.getMove(gid, `${q}_fm`);
   const late = !!(d.deadline && Date.now() > d.deadline + GRACE_MS);
   if (!fmv && !late){ setTimeout(()=>mResolve(cb), 1500); return; }
   const g=adopt(d.state); setG(g);
@@ -348,7 +352,7 @@ async function mResolve(cb){
   const f=JSON.parse(fmv.data), o=om?JSON.parse(om.data):{};
   let rotIn=null; if (P().rotOn && (()=>{ const gg=G(); return gg.multi && gg.multi.n>=3; })()){ try { const pmv=hum(g,'pm') ? await B.getMove(gid, `${q}_pm`) : null, fm2=d.reviewQ===q ? await B.getMove(gid, `${q}_fm`) : fmv;
     rotIn={pm:pmv?(JSON.parse(pmv.data).rotIn||null):null, fm:fm2?(JSON.parse(fm2.data).rot||null):null, opp:o.rot||null, cb:cb.rot||null}; } catch(e){ console.warn(e); } }
-  mTake(g, f); g.fmProp=null; g.rotIn=rotIn;
+  mTake(g, f); if (g.fmProp && !g.passApplied){ P().settleBudget(g.fmProp, 'ok'); notice=notice||'The budget was never signed, so it went to lawmakers as written (within the year\'s cap).'; } g.fmProp=null; g.rotIn=rotIn;
   try { const pmv=hum(g,'pm') ? await B.getMove(gid, `${q}_pm`) : null; if (pmv){ const plan=JSON.parse(pmv.data); g.pmPlan=plan; P().applyPmPlan(plan); } else if (!hum(g,'pm') && g.multi.players.some(p=>p.role==='pm' && p.ai)){ const plan=P().aiPmPlan(); g.pmPlan=plan; P().applyPmPlan(plan); } } catch(e){ console.warn(e); }
   try { if (mVoteDue(g)){ const bal={}; for (const pl of g.multi.players){ if (!pl.uid) continue; const b=await B.getBallot(gid, q, pl.uid); if (b) bal[pl.role]=b; }
       const w=v=>v==='remove'?'against':v==='keep'?'for':null, gov=bal.pm||bal.fm;
@@ -378,9 +382,9 @@ async function mDefaults(){ // the clock ran out: whoever is still here resolves
 function mFrontGo(){
   const g=G(), st=mStage(g,gdoc), r=role(), q=g.qn;
   if (st.voteDue && !gdoc[`voted_${q}_${me.uid}`]) return `<button id="o-tovote">Parliament votes first: cast your ballot</button>`;
-  if (!mMyLocked(g)) return `<button id="go-f">Open your desk</button>`;
+  if (!mMyLocked(g)) return `${returnedBanner()}<button id="go-f">Open your desk</button>`;
   const left=g.multi.players.filter(p=>p.uid && gdoc[mLockedKey(p.role)]!==q).map(p=>esc(p.name));
-  return `<span class="note">Sealed. Waiting for ${left.length?left.join(', '):'the count'}.</span> <button id="o-topost">Back to the post room</button>`;
+  return `${returnedBanner()}<span class="note">Sealed. Waiting for ${left.length?left.join(', '):'the count'}.</span> <button id="o-topost">Back to the post room</button>`;
 }
 
 /* ---------- I2: live drafts, veto, sealed ballots ---------- */
@@ -476,7 +480,7 @@ async function cbDone(i){
   const cb={i, lolr:!!g.lolr, qe:g.qe||'hold', pend:(g.pend||{}).cb||null, breakPeg:!!g.breakPeg, mandC:g.mand?g.mand.cb:null, x:P().pickX(g,P().CB_X), rot:(g.rotIn||{}).cb||null};
   try { await B.createMove(gid, `${g.qn}_cb`, {by:me.uid, role:'cb', q:g.qn, data:JSON.stringify(cb), at:Date.now()}); B.updateGame(gid, {cbLockedQ:g.qn}).catch(()=>{}); }
   catch(e){ busy=false; notice='Your decision could not be sent; the clock had run out.'; return render(); }
-  if (!isMG()){ g.phase='wait'; render(); }
+  g.phase='wait'; try { P().SND.whoosh(); } catch(e){} render();
   await resolveQuarter(cb); busy=false;
 }
 async function resolveQuarter(cb){
@@ -793,6 +797,50 @@ function vWait(){
   const g=G();
   return postRoomView();
 }
+// ---- budget review: the FM's red box goes to the PM, who signs it or sends it back once ----
+function reviewInfo(){ const g=G(); if (!g || !gdoc || !isMG() || gdoc.reviewQ!==g.qn) return null; const q=g.qn; return {q, kind:gdoc.reviewKind||'budget', signed:gdoc.pmrLockedQ===q, ret:gdoc[`ret_${q}`]||null, rev2:!!gdoc[`fm2_${q}`]}; }
+function reviewState(){ const r=reviewInfo(); if (!r || role()!=='pm') return null; return {pending: !r.signed && (!r.ret || r.rev2), kind:r.kind, waiting: !r.signed && r.ret && !r.rev2}; }
+async function reviewProp(){ const r=reviewInfo(); if (!r) return null; if (r.rev2) return JSON.parse(gdoc[`fm2_${r.q}`]); const mv=await B.getMove(gid, `${r.q}_fm`); return mv ? JSON.parse(mv.data) : null; }
+async function openReview(){
+  const r=reviewInfo(); if (!r || r.signed) return; const f=await reviewProp(); if (!f || !f.prop){ toast('The budget has not arrived yet.'); return; }
+  const BP=P(), g=G(), lr=BP.last(g.E), lp=BP.lastParts(lr), x=f.prop, D=(a,b)=>{ const d=a-b; return `<td class="r">${BP.f2(b)}%</td><td class="r ${d>0.001?'up':d<-0.001?'dn':''}">${BP.f2(a)}%</td>`; };
+  let fc=null; try { fc=BP.forecast({i:lr.i, ...x}, g.choice); } catch(e){}
+  const tot=BP.totS(x), tot0=BP.totS(lr), yb=BP.yearBudget();
+  document.querySelector('.reviewov')?.remove(); const d=document.createElement('div'); d.className='reviewov';
+  d.innerHTML=`<div class="rv-box"><div class="rv-sheet"><h3>${r.kind==='over'?'OVER THE YEAR\'S BUDGET':'BUDGET'} · YEAR ${BP.yearNo(g.qn)} (Q${g.qn-((g.qn-1)%4)}–Q${g.qn-((g.qn-1)%4)+3})</h3>
+    <p class="mut">From ${esc(String((g.multi.players.find(p=>p.role==='fm')||{}).name||'the finance minister'))} · ${r.rev2?'revision 2 of 2':'revision 1 of 2'}</p>
+    <table><tr class="mut"><td></td><td class="r">NOW</td><td class="r">PROPOSED</td></tr>
+    ${r.kind==='budget'?`<tr><td>Income tax</td>${D(x.ti,lp.ti)}</tr><tr><td>Corporate tax</td>${D(x.tc,lp.tc)}</tr><tr><td>Sales tax</td>${D(x.ts,lp.ts)}</tr>`:''}
+    <tr><td>Normal spending</td>${D(x.base,lr.base)}</tr><tr><td>Investment</td>${D(x.inv,lr.inv)}</tr><tr><td>Transfers</td>${D(x.tr||0,lr.tr||0)}</tr>
+    <tr><td><b>Total spending</b></td>${D(tot,tot0)}</tr>${yb?`<tr><td>Allowed this quarter</td><td></td><td class="r">${BP.f2(yb.allow)}%</td></tr>`:''}</table>
+    ${fc?`<h3>BANK STAFF FORECAST</h3><table><tr><td>Inflation next year</td><td class="r">${BP.f1(fc.pi)}%</td></tr><tr><td>Output gap</td><td class="r">${BP.sgn(fc.y)}</td></tr></table>`:''}
+    ${r.kind==='budget'?'<p class="mut">Lawmakers then pass their usual share of the change.</p>':'<p class="mut">Signing lets spending go over the year\'s cap this quarter.</p>'}</div>
+    <div class="rv-side">${r.rev2?'<p class="mut">This is the revision. You can only sign it.</p>':`<h3>NOTE TO THE FM</h3><textarea id="rv-note" maxlength="140" placeholder="Only sent if you return it"></textarea>`}
+    <button id="rv-sign" class="rv-ok">Sign · send to lawmakers</button>${r.rev2?'':'<button id="rv-ret" class="rv-no">Return with note</button>'}<button id="rv-close" class="ghostbtn">Close</button></div></div>`;
+  document.body.appendChild(d);
+  d.querySelector('#rv-close').onclick=()=>d.remove();
+  d.querySelector('#rv-sign').onclick=async()=>{ d.remove(); await signReview(f, r); };
+  const rb=d.querySelector('#rv-ret'); if (rb) rb.onclick=async()=>{ const note=(d.querySelector('#rv-note').value||'').trim().slice(0,140); d.remove(); try { await B.updateGame(gid, {[`ret_${r.q}`]:{note, at:Date.now()}}); toast('Returned to the finance minister.'); try { P().SND.whoosh(); } catch(e){} } catch(e){ console.warn(e); } render(); };
+}
+async function signReview(f, r){
+  if (busy) return; busy=true; const keep=G();
+  try { const gg=adopt(gdoc.state); setG(gg); mTake(gg, f); gg.overOK = r.kind==='over'; P().settleBudget(gg.fmProp, 'ok'); gg.fmProp=null; const data=mPatch(), pub=pubBudget(gg); setG(keep);
+    await B.createMove(gid, `${r.q}_pmr`, {by:me.uid, role:'pmr', q:r.q, data, at:Date.now()}); await B.updateGame(gid, {pmrLockedQ:r.q, budget:pub}); toast('Signed. The budget goes to lawmakers.'); try { P().SND.seal(); } catch(e){} }
+  catch(e){ setG(keep); notice='The signature could not be sent.'; console.warn(e); }
+  busy=false; render(); }
+let lastRvKey=null;
+function reviewTick(){ const g=G(); if (!g || !isMG()) return; const r=reviewInfo(), k=JSON.stringify(r||0); if (k===lastRvKey) return; const first=lastRvKey==null; lastRvKey=k; if (first || g.phase!=='mdesk') return;
+  try { P().drawDeskArt(); } catch(e){} const slot=document.getElementById('o-rvslot'); if (slot){ slot.innerHTML=returnedBanner(); const a=slot.querySelector('#o-review'); if (a) a.onclick=()=>openReview(); const b=slot.querySelector('#o-revise'); if (b) b.onclick=()=>{ g.revising=true; render(); }; }
+  const st=reviewState(); if (st && st.pending){ toast('The finance minister\'s red box is on your desk. Open it to review and sign.', 7000); try { P().SND.ring(); } catch(e){} } }
+let lastRetSeen=null;
+function checkReturned(){ const r=reviewInfo(); if (!r || !r.ret || role()!=='fm' || r.rev2) return; if (lastRetSeen===r.ret.at) return; lastRetSeen=r.ret.at; toast(`The prime minister returned your budget${r.ret.note?': "'+r.ret.note+'"':'.'}`, 9000); try { P().SND.ring(); } catch(e){} }
+function returnedBanner(){ const r=reviewInfo(); if (!r) return ''; const me_=role();
+  if (me_==='fm' && r.ret && !r.rev2 && !r.signed && G().revising) return `<div class="retbanner"><b>REVISING</b> The prime minister wrote${r.ret.note?`: “${esc(r.ret.note)}”`:' nothing'}. Change the budget and seal it. Next time the PM can only sign.</div>`;
+  if (me_==='fm' && r.ret && !r.rev2 && !r.signed) return `<div class="retbanner"><b>RETURNED</b> by the prime minister${r.ret.note?`: “${esc(r.ret.note)}”`:'.'} You get one revision. <button id="o-revise">Revise the budget</button></div>`;
+  if (me_==='fm' && !r.signed) return `<div class="retbanner calm">Your budget is with the prime minister${r.rev2?' (revision)':''}.</div>`;
+  if (me_==='pm' && !r.signed && (!r.ret || r.rev2)) return `<div class="retbanner"><b>The budget is on your desk.</b> <button id="o-review">Review and sign</button></div>`;
+  if (me_==='pm' && !r.signed) return `<div class="retbanner calm">Returned to the finance minister. Waiting for the revision.</div>`;
+  return ''; }
 // the post room: one tube per seat, a canister drops when that player seals
 const SEATC={pm:'#2f5a3c',fm:'#9b1d26',fiscal:'#9b1d26',cb:'#253760',opp:'#c9a23a'}, SEATL={pm:'PM',fm:'FM',fiscal:'FM',cb:'CB',opp:'OPP'};
 function postSeats(){ const g=G(), q=g.qn;
@@ -805,7 +853,7 @@ function postRoomView(){
     <div class="postbar"><span class="postcount">Q${g.qn} · ${n} of ${S.length} sealed</span>
       ${late.map(x=>`<button class="ghostbtn" data-nudge="${esc(x.uid)}">Nudge ${esc(x.name.charAt(0)+x.name.slice(1).toLowerCase())} ☎</button>`).join('')}
       <button class="ghostbtn" id="o-postpaper">Paper · data</button></div>
-    <p class="postnote">The quarter resolves when every tube has a canister${gdoc.clock===0?'':', or when the clock runs out'}.</p></section>`; }
+    ${returnedBanner()}<p class="postnote">The quarter resolves when every tube has a canister${gdoc.clock===0?'':', or when the clock runs out'}.</p></section>`; }
 let nudgeAt=0, lastNudgeSeen=null;
 async function sendNudge(u){ if (Date.now()-nudgeAt<30000){ toast('You can nudge again in a few seconds.'); return; } nudgeAt=Date.now(); try { await B.updateGame(gid, {[`nudge_${u}`]:{from:me.uid, at:Date.now()}}); toast('Nudged. Their phone is ringing.'); } catch(e){ console.warn(e); } }
 function checkNudge(){ if (!gdoc || !me) return; const n=gdoc[`nudge_${me.uid}`]; if (!n) return; if (lastNudgeSeen==null){ lastNudgeSeen=n.at; return; } if (n.at>lastNudgeSeen){ lastNudgeSeen=n.at; toast(`${gdoc.names[n.from]||'Someone'} is waiting on you. Seal your desk.`, 7000); try { P().SND.ring(); } catch(e){} } }
@@ -853,7 +901,7 @@ async function publishNow(d){
 async function endRun(){ const d=gdoc, g=adopt(d.state); setG(g); P().endPlay(); await publishNow(d); }
 function chainNext(){ if (local){ const g=G(); return startLocal({profile:g.profile, diff:g.diff, kind:'chain'}); } if (solo){ const g=G(); startSolo({role:g.mode==='soloF'?'fiscal':'cb', profile:g.profile, diff:g.diff, kind:'chain'}); } }
 const VIEWS = {'m-board':vBoard, 'm-myagenda':vMyAgenda, 'm-howto':vHowto, 'm-title':vTitle, 'm-play':vPlay, 'm-multi':vMulti, 'm-modes':vModes, 'm-eras':vEras, 'm-setup':vSetupSheet, 'm-join':vJoin, 'm-signin':vSigninM, 'm-record':vRecord, 'o-waitjoin':vWaitJoin, 'o-loading':vLoading, wait:vWait, mvote:vMVote};
-const NET = window.NET = {
+const NET = window.NET = {reviewState, openReview, returnedBanner,
   _dbg(){ return {gdoc, localVer, role:role(), phase:G()&&G().phase, qn:G()&&G().qn}; },
   myName(){ return me && me.name ? me.name : ''; },
   achSync(st){ if (!me) return; let mug={}; try { mug=JSON.parse(localStorage.getItem('bp_mug')||'{}'); } catch(e){} B.setAch(me.uid, {ach:st, mug}).catch(()=>{}); },
@@ -911,6 +959,8 @@ const NET = window.NET = {
     }
     on('o-cancel', cancelGame);
     for (const b of document.querySelectorAll('[data-nudge]')) b.onclick=()=>sendNudge(b.dataset.nudge);
+    on('o-revise', ()=>{ const g=G(); g.phase='mdesk'; g.seat='fm'; g.revising=true; render(); });
+    on('o-review', ()=>openReview());
     on('o-postpaper', ()=>{ const g=G(); g.phase='front'; g.peekPaper=true; render(); });
     on('o-topost', ()=>{ const g=G(); g.phase='wait'; g.peekPaper=false; render(); });
     on('o-aifill', ()=>{ if (gdoc && gdoc.status==='lobby' && gdoc.hostUid===me.uid) startAsHost(); });
